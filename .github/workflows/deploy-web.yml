@@ -1,0 +1,83 @@
+name: Deploy web demo
+
+# Publishes the web build to GitHub Pages, which is what turns the flagship into
+# something a reviewer can click rather than clone.
+#
+# This workflow is written and ready but has never run, because the repository is
+# not public yet. Two things are needed before it can: the repository must exist
+# on GitHub, and Settings → Pages → Source must be set to "GitHub Actions". The
+# `enablement: true` below asks the deploy action to turn Pages on if it is off,
+# but a repository that has never had Pages configured may still need the
+# setting changed by hand once.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never cancel a deploy midway; let the running one finish so Pages is not left
+# serving a half-uploaded build.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: build and deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Guards the build against a schema change committed without its generated
+      # output, the same check the CI workflow makes.
+      - name: Regenerate drift code and check it is committed
+        run: |
+          dart run build_runner build
+          git diff --exit-code -- lib/data/app_database.g.dart
+
+      # The web database needs these two files; a missing or stale one is a
+      # runtime failure in the browser rather than a build failure, so verify
+      # them before publishing.
+      - name: Verify web assets
+        run: ./tool/fetch_web_assets.sh
+
+      - name: Test
+        run: flutter test
+
+      # Pages serves the app from /<repo>/, not from the domain root. Without the
+      # matching base href the app loads and then 404s every asset, which looks
+      # like a broken deploy rather than a configuration mistake.
+      - name: Build web release
+        run: flutter build web --release --base-href "/${GITHUB_REPOSITORY#*/}/"
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/build/web
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
