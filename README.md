@@ -12,11 +12,13 @@ is under [Design decisions](#design-decisions) rather than buried here.
 
 > **Status: works end to end on web and native, not yet published.** Capture,
 > search and ask-a-question all run, with 166 tests in the retrieval core and
-> 132 in the Flutter app. The web build has been run in a real browser against
-> real browser storage — not just compiled. Two things are deliberately missing
-> rather than half-built: there is **no live demo URL yet** (nothing is pushed)
-> and **no measured retrieval-quality numbers**; both are on the roadmap, and
-> this README does not claim either until they exist.
+> 137 in the Flutter app. The web build has been run in a real browser against
+> real browser storage — not just compiled — and retrieval quality is **measured
+> and gated in the test suite** (recall@5 = 1.00, MRR = 0.82 over nine labelled
+> queries; see [Measured retrieval quality](#measured-retrieval-quality)). One
+> thing is deliberately missing rather than half-built: there is **no live demo
+> URL yet**, because nothing is pushed. The README will not claim one until it
+> resolves.
 >
 > One thing to be clear about up front: with no API key configured, answers come
 > from a **deterministic extractive stand-in**, not a language model. It finds
@@ -173,6 +175,37 @@ Each of these is a choice with a reason, and the tests encode the reason:
   README says it here, because a fake quietly standing in for a model is exactly
   the kind of claim this project exists to avoid.
 
+## Measured retrieval quality
+
+**Recall@5 = 1.00 · MRR = 0.82** over nine hand-labelled queries against the sample
+notebook, with the default on-device embedder, measured through the production ask
+path rather than a reimplementation of it. `app/test/retrieval_eval_test.dart`
+computes these numbers on every test run and **fails the build if recall drops, if
+MRR falls below 0.66, or if the vector half stops carrying paraphrases**.
+
+What the measurement actually shows — and this is more useful than a single score:
+
+| Query | hybrid rank | keyword-only rank | vector-only rank |
+|---|---|---|---|
+| "What is the front door code?" | 1 | 1 | 1 |
+| "What tyre pressure for the road tyres?" | 1 | 1 | 1 |
+| "What temperature for green tea?" | **2** | 1 | 2 |
+| "How hot should the water be?" *(paraphrase)* | **2** | 3 | **1** |
+
+Both halves find an exact token — the door code appears verbatim in one note, and
+either retriever gets it. The interesting cases are the other two. On the
+paraphrase, **keyword ranks the right note third and the vector half ranks it
+first**, which is the entire argument for running both and fusing by rank rather
+than shipping one. On the tea question, keyword is right and the vector half is
+second — the hashing embedder is not a semantic model, and this is what that costs.
+
+Aggregate MRR is close between the halves (keyword 0.80, vector 0.86 on this set),
+so this README does **not** claim the vector half is weaker overall. An earlier
+draft of this file asserted exactly that, and the measurement falsified it; the
+narrower claim above is what the data supports. Nine queries built from the
+notebook they measure is enough to catch a regression and not enough to claim
+general retrieval quality.
+
 ## Testing
 
 ```bash
@@ -281,10 +314,11 @@ notes are saved when they are not.
    enabling Pages, so there is a URL to click. The workflow has never run.
 4. **Embeddings upgrade** — on-device *neural* embeddings so semantic search works
    with no API key, with the hosted provider behind the same port.
-5. **Measured quality** — a committed retrieval-quality threshold enforced in CI,
-   and benchmark numbers at 1k / 5k / 20k chunks in this README. The eval harness
-   already exists in `recall_core`; what is missing is the CI gate and the
-   published numbers.
+5. ~~**Measured quality** — a retrieval-quality threshold enforced in CI.~~
+   **Done for the sample notebook.** Recall@5 and MRR are measured and gated on
+   every test run. Still missing: **scale** numbers at 1k / 5k / 20k chunks, which
+   need a synthetic corpus rather than nine hand-labelled queries over seven
+   notes.
 
 ## License
 
