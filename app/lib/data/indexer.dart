@@ -158,4 +158,38 @@ class DemoNotebook {
       return Err(StorageFailure('could not load the demo notebook: $error'));
     }
   }
+
+  Future<Result<int>> clearAll() async {
+    try {
+      final existing =
+          (await repository.listNotes()).valueOrNull ?? const <Note>[];
+      for (final note in existing) {
+        final deleted = await repository.deleteNote(note.id);
+        if (deleted.isErr) return Err(deleted.failureOrNull!);
+      }
+      return Ok(existing.length);
+    } on Object catch (error) {
+      return Err(StorageFailure('could not clear the notebook: $error'));
+    }
+  }
+}
+
+class DemoStartup {
+  const DemoStartup({required this.demo, required this.seedOnStartup});
+
+  final DemoNotebook demo;
+
+  final bool seedOnStartup;
+
+  Future<Result<int>> run() async {
+    if (!seedOnStartup) return const Ok(0);
+
+    final existing = await demo.repository.listNotes();
+    if (existing.isErr) return Err(existing.failureOrNull!);
+
+    if ((existing.valueOrNull ?? const <Note>[]).isNotEmpty) return const Ok(0);
+
+    final loaded = await demo.load();
+    return loaded.map((_) => demo.noteCount);
+  }
 }

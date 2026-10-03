@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/entities.dart';
 import 'note_editor_screen.dart';
 import 'notes_providers.dart';
+import 'startup_providers.dart';
 
 class NotesScreen extends ConsumerStatefulWidget {
   const NotesScreen({super.key});
@@ -17,6 +18,7 @@ class NotesScreen extends ConsumerStatefulWidget {
 class _NotesScreenState extends ConsumerState<NotesScreen> {
   final _searchController = TextEditingController();
   bool _isSearching = false;
+  bool _sampleBannerDismissed = false;
 
   @override
   void dispose() {
@@ -26,10 +28,17 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final seeded = ref.watch(demoSeedProvider);
     final notes = ref.watch(notesProvider);
 
     return Column(
       children: [
+        if (!_sampleBannerDismissed)
+          if (seeded.asData?.value case final count? when count > 0)
+            _SampleNotebookBanner(
+              count: count,
+              onDismiss: () => setState(() => _sampleBannerDismissed = true),
+            ),
         _SearchBar(
           controller: _searchController,
           isSearching: _isSearching,
@@ -62,6 +71,26 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
       MaterialPageRoute<void>(builder: (_) => NoteEditorScreen(noteId: noteId)),
     );
     await ref.read(notesProvider.notifier).reload();
+  }
+}
+
+class _SampleNotebookBanner extends StatelessWidget {
+  const _SampleNotebookBanner({required this.count, required this.onDismiss});
+
+  final int count;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialBanner(
+      content: Text(
+        'Loaded $count sample notes so there is something to search. They are '
+        'ordinary notes — edit or delete them freely, or clear them from '
+        'Settings.',
+      ),
+      leading: const Icon(Icons.science_outlined),
+      actions: [TextButton(onPressed: onDismiss, child: const Text('Got it'))],
+    );
   }
 }
 

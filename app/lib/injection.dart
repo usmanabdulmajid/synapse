@@ -120,3 +120,12 @@ final demoNotebookProvider = Provider<DemoNotebook>((ref) {
     indexer: ref.watch(noteIndexerProvider),
   );
 });
+
+final isPublicDemoProvider = Provider<bool>((ref) => kIsWeb);
+
+final demoStartupProvider = Provider<DemoStartup>((ref) {
+  return DemoStartup(
+    demo: ref.watch(demoNotebookProvider),
+    seedOnStartup: ref.watch(isPublicDemoProvider),
+  );
+});

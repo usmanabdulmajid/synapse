@@ -6,7 +6,7 @@ passage behind every claim.
 
 > **Status: works end to end on web and native, not yet published.** Capture,
 > search and ask-a-question all run, with 166 tests in the retrieval core and
-> 125 in the Flutter app. The web build has been run in a real browser against
+> 132 in the Flutter app. The web build has been run in a real browser against
 > real browser storage — not just compiled. Two things are deliberately missing
 > rather than half-built: there is **no live demo URL yet** (nothing is pushed)
 > and **no measured retrieval-quality numbers**; both are on the roadmap, and
@@ -82,7 +82,9 @@ What works today:
 - a **loadable sample notebook**, so the app can be tried in one click without
   writing notes first
 - **runs in a browser**: verified by loading the built web app in headless
-  Chrome and confirming it opens its database over IndexedDB, with no exceptions
+  Chrome and confirming it opens its database over IndexedDB, seeds the sample
+  notebook, and lists the result — with no exceptions
+- a **demo mode** that loads the sample notebook on the web, and a one-tap clear
 
 ## What it looks like
 
@@ -95,6 +97,26 @@ model was actually given — tapping it opens that note at the cited span.
 The image is a crop of `app/test/goldens/answer_cited.png`, which the test suite
 verifies pixel-for-pixel, so it cannot drift from the real UI without the build
 failing first.
+
+### Demo mode
+
+The web build loads a **sample notebook** on first run, so there is something to
+search and ask about without writing notes first:
+
+![The web demo on first run: seven sample notes and a banner explaining where they came from](docs/demo-notebook.png)
+
+The samples are ordinary notes in an ordinary local database — editable,
+deletable, and clearable in one tap from Settings — and the list says where they
+came from rather than passing them off as the user's own. Seeding is **web-only**
+and only when the notebook is empty: a native install is someone's real notebook,
+and writing seven notes they did not author into it would not be acceptable.
+
+The sample notes are chosen so the interesting behaviour is demonstrable rather
+than asserted. There are two notes about brewing temperatures, so retrieval has to
+*rank* rather than match; one carries an exact token (a door code) that a keyword
+index finds and a hashing embedder does not; and nothing in the notebook concerns
+taxes, wifi or capital cities, so "your notes do not answer this" can be seen
+rather than taken on trust.
 
 ## Design decisions
 
@@ -162,7 +184,7 @@ flutter test
 The drift-generated database code is committed, so a fresh clone runs the app
 tests with no code-generation step.
 
-**166 core tests** and **125 app tests**, with more test code than implementation
+**166 core tests** and **132 app tests**, with more test code than implementation
 code. The app suite includes golden images of the three answer states, so a
 layout regression in how an answer presents its citations fails the normal
 `flutter test` gate rather than a separate one nobody runs. Alongside unit tests for each area, the pipeline is exercised end to end —

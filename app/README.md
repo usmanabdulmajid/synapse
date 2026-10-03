@@ -70,6 +70,7 @@ shows it under Settings, and warns if the browser offered only in-memory storage
 | `lib/data/` | drift schema and queries, FTS5 keyword search, embedding cache, repository implementation, provider adapters |
 | `lib/presentation/` | Riverpod providers and the screens |
 | `lib/data/sample_notebook.dart` | The curated demo notebook: hand-written so specific retrieval behaviour is demonstrable |
+| `lib/presentation/startup_providers.dart` | Runs startup seeding on the web demo, and refreshes the list once it lands |
 | `tool/` | Helper scripts (web asset verification) |
 | `lib/injection.dart` | The only place implementations are bound to ports |
 | `test/` | Tests against a real in-memory SQLite |

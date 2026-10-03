@@ -17,6 +17,8 @@ ProviderContainer createTestContainer(AppDatabase database) {
       appDatabaseProvider.overrideWithValue(database),
 
       secretStoreProvider.overrideWithValue(InMemorySecretStore()),
+
+      isPublicDemoProvider.overrideWithValue(false),
     ],
   );
   addTearDown(container.dispose);
@@ -32,6 +34,8 @@ Future<void> pumpApp(WidgetTester tester, AppDatabase database) async {
       overrides: [
         appDatabaseProvider.overrideWithValue(database),
         secretStoreProvider.overrideWithValue(InMemorySecretStore()),
+
+        isPublicDemoProvider.overrideWithValue(false),
       ],
       child: const RecallApp(),
     ),

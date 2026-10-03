@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../injection.dart';
 import 'notes_providers.dart';
+import 'startup_providers.dart';
 
 class DataControls extends ConsumerStatefulWidget {
   const DataControls({super.key});
@@ -73,6 +74,11 @@ class _DataControlsState extends ConsumerState<DataControls> {
               icon: const Icon(Icons.restart_alt),
               label: const Text('Replace with sample'),
             ),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _run(_confirmClear),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Clear all notes'),
+            ),
             if (_busy)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
@@ -129,6 +135,43 @@ class _DataControlsState extends ConsumerState<DataControls> {
           : 'Indexed ${summary.embedded} passage'
                 '${summary.embedded == 1 ? '' : 's'}'
                 '${summary.isComplete ? '.' : ', ${summary.remaining} remaining.'}';
+    });
+  }
+
+  Future<void> _confirmClear() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete every note?'),
+        content: const Text(
+          'This removes all notes from this device, including any sample notes. '
+          'It cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete all'),
+          ),
+        ],
+      ),
+    );
+    if (!(confirmed ?? false)) return;
+
+    final result = await ref.read(demoNotebookProvider).clearAll();
+    ref.invalidate(pendingIndexCountProvider);
+    ref.invalidate(demoSeedProvider);
+    ref.invalidate(notesProvider);
+
+    final removed = result.valueOrNull;
+    setState(() {
+      _isError = result.isErr;
+      _message = removed == null
+          ? result.failureOrNull?.userMessage ?? 'Could not clear the notebook.'
+          : 'Deleted $removed note${removed == 1 ? '' : 's'}.';
     });
   }
 
