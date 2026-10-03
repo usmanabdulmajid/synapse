@@ -19,6 +19,22 @@ flutter analyze --fatal-infos
 flutter test
 ```
 
+### Golden tests
+
+`test/answer_card_golden_test.dart` records the three answer states the UI must
+keep distinct — cited, uncited, and ungrounded — plus the refusal card. They run
+as part of `flutter test`, so a layout regression fails the ordinary gate. After
+an intended layout change, re-record them:
+
+```bash
+flutter test --tags golden --update-goldens
+```
+
+Roboto is bundled under `test/fonts/` and loaded explicitly in the test. This is
+not optional: the test engine has no system fonts, and without it every glyph
+renders as a filled box, which makes the golden useless for spotting a text
+layout bug. The golden images themselves are committed under `test/goldens/`.
+
 `app/lib/data/app_database.g.dart` is drift's generated code and **is** committed,
 so a fresh clone can run `flutter test` without a code-generation step. After
 changing `lib/data/tables.dart` or `lib/data/fts.drift`, regenerate it:

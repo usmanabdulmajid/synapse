@@ -46,3 +46,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Golden-test failure output. Flutter writes master/test/diff images here when a
+# golden fails; they are diagnostic artefacts, not sources. Committing them would
+# mean every golden regression added four binary files to the repository.
+/test/failures/

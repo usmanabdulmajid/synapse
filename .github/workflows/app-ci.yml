@@ -55,6 +55,14 @@ jobs:
       - name: Test
         run: flutter test
 
+      # Goldens also run inside `flutter test` above, so a layout regression
+      # fails the ordinary gate. This step names them explicitly so that a
+      # golden failure is identified as such in the CI log rather than buried in
+      # an aggregate test run, and so that recording them can never be silently
+      # skipped.
+      - name: Verify golden images
+        run: flutter test --tags golden
+
       # The web build needs sqlite3.wasm and drift_worker.js in web/. They are
       # committed, so this verifies the committed copies are intact rather than
       # downloading them — a checksum mismatch fails here instead of surfacing
