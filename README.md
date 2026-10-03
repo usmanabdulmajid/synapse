@@ -6,7 +6,7 @@ passage behind every claim.
 
 > **Status: works end to end on web and native, not yet published.** Capture,
 > search and ask-a-question all run, with 166 tests in the retrieval core and
-> 108 in the Flutter app. The web build has been run in a real browser against
+> 121 in the Flutter app. The web build has been run in a real browser against
 > real browser storage — not just compiled. Two things are deliberately missing
 > rather than half-built: there is **no live demo URL yet** (nothing is pushed)
 > and **no measured retrieval-quality numbers**; both are on the roadmap, and
@@ -114,6 +114,12 @@ Each of these is a choice with a reason, and the tests encode the reason:
   otherwise: it matches vocabulary overlap, so it is the offline floor rather than
   the ceiling. It is the default because "your notes stay on your device" is the
   product promise, and a hosted model is an opt-in upgrade behind the same port.
+  Measured against the sample notebook, it is weak enough to be worth stating
+  plainly: for the query *"What temperature for green tea?"* it scores the
+  **coffee** note (0.302) above the **tea** note (0.199), because shorter chunks
+  produce denser vectors. That is why the hybrid runs a keyword retriever
+  alongside it — keyword ranking puts the tea note first — and why the tests
+  assert the answer a visitor sees rather than a vector ranking.
 - **An answer is never presented more confidently than it was verified.** The UI
   distinguishes three states: *cited* (markers resolved, sources tappable),
   *uncited* (text shown but marked untraceable), and *ungrounded* (the model
@@ -144,7 +150,7 @@ flutter test
 The drift-generated database code is committed, so a fresh clone runs the app
 tests with no code-generation step.
 
-**166 core tests** and **108 app tests**, with more test code than implementation
+**166 core tests** and **121 app tests**, with more test code than implementation
 code. Alongside unit tests for each area, the pipeline is exercised end to end —
 text → chunker → embedder → index → fusion → evaluation → context → citation
 validation — over a labelled query set, asserting both the vector-only and hybrid
@@ -171,6 +177,9 @@ quietly:
   when several chunks share it
 - loading the sample notebook refuses to mix itself into a notebook that already
   has notes in it
+- the default, key-free answerer quotes the right note for questions the sample
+  notebook covers, and refuses the ones it does not — asserted through the whole
+  chain, not on a component in isolation
 
 Two properties the core tests deliberately pin down, because they are the ones
 that quietly break:
