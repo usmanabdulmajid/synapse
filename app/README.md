@@ -1,0 +1,53 @@
+# recall_app
+
+The Flutter application layer for [Recall](../README.md). See the repository
+README for what the project is; this file is just how to run and test the app.
+
+## Running
+
+```bash
+flutter pub get
+flutter run          # android / ios
+flutter run -d chrome
+```
+
+## Tests and gates
+
+```bash
+dart format --output=none --set-exit-if-changed .
+flutter analyze --fatal-infos
+flutter test
+```
+
+`app/lib/data/app_database.g.dart` is drift's generated code and **is** committed,
+so a fresh clone can run `flutter test` without a code-generation step. After
+changing `lib/data/tables.dart` or `lib/data/fts.drift`, regenerate it:
+
+```bash
+dart run build_runner build
+```
+
+The generated file must be committed alongside the schema change, or the build
+will not compile.
+
+## Layout
+
+| Directory | Contents |
+|---|---|
+| `lib/core/` | `Failure` hierarchy and `Result<T>` — the typed error contract |
+| `lib/domain/` | Entities and the ports (`NoteRepository`, `EmbeddingProvider`, `LlmProvider`, `SecretStore`) |
+| `lib/data/` | drift schema and queries, FTS5 keyword search, embedding cache, repository implementation, provider adapters |
+| `lib/presentation/` | Riverpod providers and the screens |
+| `lib/injection.dart` | The only place implementations are bound to ports |
+| `test/` | Tests against a real in-memory SQLite |
+
+### Two non-obvious constraints
+
+1. **A drift column must not be named `text`.** `Table` declares a `text()` column
+   builder, so a column called `text` shadows it and drift's generator fails with
+   an internal cast error. The chunk text column is called `content` for this
+   reason.
+2. **The FTS5 table lives in `lib/data/fts.drift`, not in a Dart class.** Drift
+   only recognises a virtual table from `CREATE VIRTUAL TABLE` SQL, and
+   `build.yaml` must register the `fts5` module or the table is silently dropped
+   from the generated schema.

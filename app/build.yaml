@@ -1,0 +1,14 @@
+# Drift build configuration.
+#
+# The FTS5 module has to be declared here or the generator refuses to parse
+# `CREATE VIRTUAL TABLE ... USING fts5` in `lib/data/fts.drift`, which makes the
+# keyword half of hybrid retrieval disappear from the generated schema. The
+# module name must match drift's `SqlModule` enum exactly.
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          sqlite:
+            modules:
+              - fts5

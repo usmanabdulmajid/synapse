@@ -1,0 +1,19 @@
+-- FTS5 index over chunk text: the keyword half of hybrid retrieval.
+--
+-- This lives in SQL rather than in `tables.dart` because drift only recognises
+-- a virtual table when the declaration *is* `CREATE VIRTUAL TABLE`. Declared
+-- here, it is part of the generated schema: `createAll()` creates it, and
+-- drift can diff it in migration tests.
+--
+-- Standard (content-bearing) FTS5, not `contentless`: deleting from a
+-- contentless table requires the special `'delete'` insert command, and every
+-- note edit deletes rows here. Storing a second copy of the chunk text is the
+-- price of a delete that behaves like a delete.
+--
+-- `note_id` is carried in the index so a note-scoped search needs no join back
+-- to `chunks`.
+
+CREATE VIRTUAL TABLE chunk_fts USING fts5(
+  content,
+  note_id UNINDEXED
+);

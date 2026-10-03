@@ -1,0 +1,40 @@
+name: recall_app
+description: "Ask your own notes questions — offline-first semantic search with citations"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # Retrieval core: chunking, hybrid search, citations, eval. Pure Dart.
+  recall_core:
+    path: ../packages/recall_core
+
+  # Local-first storage. Chosen over isar (abandoned) and hive (KV only, no FTS5).
+  drift: ^2.35.1
+  drift_flutter: ^0.3.1
+  sqlite3: ^3.7.0
+
+  # State management.
+  flutter_riverpod: ^3.4.3
+
+  path_provider: ^2.1.6
+  crypto: ^3.0.7
+  uuid: ^4.6.0
+  http: ^1.5.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  build_runner: ^2.16.1
+  drift_dev: ^2.35.1
+
+flutter:
+  uses-material-design: true
