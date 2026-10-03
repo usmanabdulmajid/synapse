@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/test_harness.dart';
@@ -60,6 +61,26 @@ void main() {
     expect(find.text('API key'), findsOneWidget);
     expect(find.text('Save key'), findsOneWidget);
 
+    await tester.scrollUntilVisible(
+      find.textContaining('no secure storage'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.textContaining('no secure storage'), findsOneWidget);
+  });
+
+  testWidgets('the settings screen exposes the indexing controls', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpApp(tester, database);
+    await tester.tap(find.text('Settings'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('Load sample notebook'), findsOneWidget);
+    expect(find.text('Index now'), findsOneWidget);
   });
 }

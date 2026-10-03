@@ -4,11 +4,13 @@
 meaning and answers questions using *your notes as the only source*, citing the
 passage behind every claim.
 
-> **Status: works end to end, not yet published.** Capture, search and
-> ask-a-question all run, with 166 tests in the retrieval core and 89 in the
-> Flutter app. Two things are deliberately missing rather than half-built: there
-> is **no live demo yet**, and **no measured retrieval-quality numbers** — both
-> are on the roadmap, and this README does not claim either until they exist.
+> **Status: works end to end on web and native, not yet published.** Capture,
+> search and ask-a-question all run, with 166 tests in the retrieval core and
+> 108 in the Flutter app. The web build has been run in a real browser against
+> real browser storage — not just compiled. Two things are deliberately missing
+> rather than half-built: there is **no live demo URL yet** (nothing is pushed)
+> and **no measured retrieval-quality numbers**; both are on the roadmap, and
+> this README does not claim either until they exist.
 >
 > One thing to be clear about up front: with no API key configured, answers come
 > from a **deterministic extractive stand-in**, not a language model. It finds
@@ -77,6 +79,10 @@ What works today:
   passage it was actually given is reported as unsupported rather than rendered
   as a source
 - bring your own key for a written answer; without one, the extractive stand-in
+- a **loadable sample notebook**, so the app can be tried in one click without
+  writing notes first
+- **runs in a browser**: verified by loading the built web app in headless
+  Chrome and confirming it opens its database over IndexedDB, with no exceptions
 
 ## Design decisions
 
@@ -138,7 +144,7 @@ flutter test
 The drift-generated database code is committed, so a fresh clone runs the app
 tests with no code-generation step.
 
-**166 core tests** and **89 app tests**, with more test code than implementation
+**166 core tests** and **108 app tests**, with more test code than implementation
 code. Alongside unit tests for each area, the pipeline is exercised end to end —
 text → chunker → embedder → index → fusion → evaluation → context → citation
 validation — over a labelled query set, asserting both the vector-only and hybrid
@@ -161,6 +167,10 @@ quietly:
   discarding the answer
 - a question with no matching passage yields "not in your notes" without ever
   calling the model
+- re-running the indexer does not re-embed text that is already cached, even
+  when several chunks share it
+- loading the sample notebook refuses to mix itself into a notebook that already
+  has notes in it
 
 Two properties the core tests deliberately pin down, because they are the ones
 that quietly break:
@@ -172,6 +182,29 @@ The end-to-end test uses a deterministic bag-of-words embedder standing in for a
 real model. It validates that the plumbing composes; it does not validate
 embedding quality, and it is not presented as doing so.
 
+## Running the web build
+
+The browser has no sqlite3 of its own, so drift on the web needs two files in
+`app/web/`: a WebAssembly build of sqlite3 and a worker script. They are
+committed (no download step for a fresh clone), pinned to the `drift` version in
+`pubspec.lock`:
+
+```bash
+cd app
+./tool/fetch_web_assets.sh      # verifies the committed copies against SHA-256
+flutter run -d chrome
+```
+
+Without them the web build **compiles and then throws** when it opens the
+database — `drift_flutter` will not guess where they are. That failure looks
+like a broken app rather than two missing files, which is why the script and its
+checksums exist.
+
+On the web, drift picks the best storage the browser allows and reports its
+choice; the app surfaces it in Settings. If a browser offers no persistent
+storage, drift falls back to memory and the app says so, rather than implying
+notes are saved when they are not.
+
 ## Roadmap
 
 1. ~~**App layer** — Flutter package, drift/SQLite storage with an FTS5 index for
@@ -180,8 +213,9 @@ embedding quality, and it is not presented as doing so.
 2. ~~**Answers** — streaming generation with the context-only constraint, citation
    validation, and citation tap-through to the source note.~~ **Done** — with the
    caveat that the default answerer is extractive (see the status note above).
-3. **Demo** — a public web build running a sample notebook with pre-computed
-   embeddings, so it can be tried with no setup and no key.
+3. **Demo deploy** — the sample notebook and the web build both exist and run;
+   what is missing is pushing the repository and enabling GitHub Pages, so there
+   is a URL to click.
 4. **Embeddings upgrade** — on-device *neural* embeddings so semantic search works
    with no API key, with the hosted provider behind the same port.
 5. **Measured quality** — a committed retrieval-quality threshold enforced in CI,

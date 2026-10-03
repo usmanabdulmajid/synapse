@@ -79,3 +79,15 @@ final class EmbeddingMismatchFailure extends Failure {
   @override
   bool get isRetryable => true;
 }
+
+final class DemoNotebookConflict extends Failure {
+  const DemoNotebookConflict(this.detail);
+
+  final String detail;
+
+  @override
+  String get userMessage => detail;
+
+  @override
+  bool get isRetryable => false;
+}

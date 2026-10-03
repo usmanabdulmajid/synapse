@@ -55,5 +55,12 @@ jobs:
       - name: Test
         run: flutter test
 
+      # The web build needs sqlite3.wasm and drift_worker.js in web/. They are
+      # committed, so this verifies the committed copies are intact rather than
+      # downloading them — a checksum mismatch fails here instead of surfacing
+      # as a runtime error in the browser.
+      - name: Verify web assets
+        run: ./tool/fetch_web_assets.sh
+
       - name: Build web release
         run: flutter build web --release

@@ -30,6 +30,21 @@ dart run build_runner build
 The generated file must be committed alongside the schema change, or the build
 will not compile.
 
+## Web
+
+The web build needs `sqlite3.wasm` and `drift_worker.js` in `web/`. Both are
+committed and pinned to the `drift` version in `pubspec.lock`:
+
+```bash
+./tool/fetch_web_assets.sh      # verify (re-downloads on checksum mismatch)
+flutter run -d chrome
+```
+
+Without them the web build compiles and then throws on the first database query,
+because a browser has no sqlite3 of its own and `drift_flutter` will not guess
+where the module is. Drift reports which browser storage it settled on; the app
+shows it under Settings, and warns if the browser offered only in-memory storage.
+
 ## Layout
 
 | Directory | Contents |
@@ -38,6 +53,8 @@ will not compile.
 | `lib/domain/` | Entities and the ports (`NoteRepository`, `EmbeddingProvider`, `LlmProvider`, `SecretStore`) |
 | `lib/data/` | drift schema and queries, FTS5 keyword search, embedding cache, repository implementation, provider adapters |
 | `lib/presentation/` | Riverpod providers and the screens |
+| `lib/data/sample_notebook.dart` | The curated demo notebook: hand-written so specific retrieval behaviour is demonstrable |
+| `tool/` | Helper scripts (web asset verification) |
 | `lib/injection.dart` | The only place implementations are bound to ports |
 | `test/` | Tests against a real in-memory SQLite |
 

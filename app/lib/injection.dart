@@ -1,10 +1,12 @@
 library;
 
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:recall_core/recall_core.dart';
 
 import 'data/app_database.dart';
+import 'data/indexer.dart';
 import 'data/note_repository_impl.dart';
 import 'data/providers.dart';
 import 'data/secret_store.dart';
@@ -12,10 +14,33 @@ import 'data/vector_search_service.dart';
 import 'domain/ask_question.dart';
 import 'domain/repositories.dart';
 
+String? lastKnownStorageMode;
+
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
-  final database = AppDatabase(driftDatabase(name: 'recall'));
+  final database = AppDatabase(
+    driftDatabase(
+      name: 'recall',
+      web: DriftWebOptions(
+        sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+        driftWorker: Uri.parse('drift_worker.js'),
+        onResult: (result) {
+          lastKnownStorageMode = '${result.chosenImplementation}';
+
+          debugPrint(
+            'recall: storage mode ${result.chosenImplementation}'
+            '${result.missingFeatures.isEmpty ? '' : ' (missing: ${result.missingFeatures.join(', ')})'}',
+          );
+        },
+      ),
+    ),
+  );
   ref.onDispose(database.close);
   return database;
+});
+
+final storageModeProvider = Provider<String?>((ref) {
+  ref.watch(appDatabaseProvider);
+  return lastKnownStorageMode;
 });
 
 final activeEmbeddingProviderProvider = Provider<EmbeddingProvider>(
@@ -78,5 +103,20 @@ final askQuestionProvider = FutureProvider<AskQuestion>((ref) async {
     vectorSearch: ref.watch(vectorSearchProvider),
     llm: await ref.watch(activeLlmProvider.future),
     embedder: ref.watch(activeEmbeddingProviderProvider),
+  );
+});
+
+final noteIndexerProvider = Provider<NoteIndexer>((ref) {
+  return NoteIndexer(
+    repository: ref.watch(noteRepositoryProvider),
+    embedder: ref.watch(activeEmbeddingProviderProvider),
+    vectorSearch: ref.watch(vectorSearchProvider),
+  );
+});
+
+final demoNotebookProvider = Provider<DemoNotebook>((ref) {
+  return DemoNotebook(
+    repository: ref.watch(noteRepositoryProvider),
+    indexer: ref.watch(noteIndexerProvider),
   );
 });

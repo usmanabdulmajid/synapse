@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../injection.dart';
+import 'data_controls.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -109,6 +110,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ],
         const SizedBox(height: 28),
+        const DataControls(),
+        const Divider(height: 40),
+        const StorageInfo(),
+        const Divider(height: 40),
         Text('Where the key lives', style: theme.textTheme.titleSmall),
         const SizedBox(height: 8),
         Text(
