@@ -258,9 +258,9 @@ notes are saved when they are not.
 2. ~~**Answers** — streaming generation with the context-only constraint, citation
    validation, and citation tap-through to the source note.~~ **Done** — with the
    caveat that the default answerer is extractive (see the status note above).
-3. **Demo deploy** — the sample notebook and the web build both exist and run;
-   what is missing is pushing the repository and enabling GitHub Pages, so there
-   is a URL to click.
+3. **Demo deploy** — the sample notebook, the web build and the Pages workflow
+   all exist and are verified; what is missing is pushing the repository and
+   enabling Pages, so there is a URL to click. The workflow has never run.
 4. **Embeddings upgrade** — on-device *neural* embeddings so semantic search works
    with no API key, with the hosted provider behind the same port.
 5. **Measured quality** — a committed retrieval-quality threshold enforced in CI,
