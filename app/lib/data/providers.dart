@@ -5,10 +5,12 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:recall_core/recall_core.dart';
 
 import '../core/failure.dart';
 import '../core/result.dart';
 import '../domain/repositories.dart';
+import 'sse.dart';
 
 class LocalHashEmbeddingProvider implements EmbeddingProvider {
   LocalHashEmbeddingProvider({this.dimensions = 512});
@@ -210,6 +212,7 @@ class OpenAiCompatibleLlmProvider implements LlmProvider {
   final String baseUrl;
 
   final String apiKey;
+
   final http.Client _client;
 
   @override
@@ -220,23 +223,22 @@ class OpenAiCompatibleLlmProvider implements LlmProvider {
 
   @override
   Stream<Result<String>> streamCompletion(String prompt) async* {
-    http.Response response;
+    http.StreamedResponse response;
     try {
-      response = await _client.post(
-        Uri.parse('$baseUrl/chat/completions'),
-        headers: {
-          'Authorization': 'Bearer $apiKey',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({
-          'model': model,
-          'stream': false,
-          'temperature': 0,
-          'messages': [
-            {'role': 'user', 'content': prompt},
-          ],
-        }),
-      );
+      final request =
+          http.Request('POST', Uri.parse('$baseUrl/chat/completions'))
+            ..headers['Authorization'] = 'Bearer $apiKey'
+            ..headers['Content-Type'] = 'application/json'
+            ..headers['Accept'] = 'text/event-stream'
+            ..body = jsonEncode({
+              'model': model,
+              'stream': true,
+              'temperature': 0,
+              'messages': [
+                {'role': 'user', 'content': prompt},
+              ],
+            });
+      response = await _client.send(request);
     } on Object catch (error) {
       yield Err(NetworkFailure(error.toString()));
       return;
@@ -257,37 +259,235 @@ class OpenAiCompatibleLlmProvider implements LlmProvider {
       return;
     }
 
+    final parser = SseParser();
+    var emittedAnyText = false;
+
     try {
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, Object?>) {
-        yield const Err(ProviderFailure('unexpected chat payload'));
-        return;
+      await for (final bytes in response.stream) {
+        final text = utf8.decode(bytes, allowMalformed: true);
+        for (final event in parser.add(text)) {
+          if (event.isDone) return;
+          final piece = _contentOf(event.data);
+          if (piece.isEmpty) continue;
+          emittedAnyText = true;
+          yield Ok(piece);
+        }
       }
-      final choices = decoded['choices'];
-      if (choices is! List || choices.isEmpty) {
-        yield const Err(ProviderFailure('chat payload had no choices'));
-        return;
+
+      for (final event in parser.flush()) {
+        if (event.isDone) return;
+        final piece = _contentOf(event.data);
+        if (piece.isNotEmpty) {
+          emittedAnyText = true;
+          yield Ok(piece);
+        }
       }
-      final first = choices.first;
-      if (first is! Map<String, Object?>) {
-        yield const Err(ProviderFailure('chat choice was not an object'));
-        return;
-      }
-      final message = first['message'];
-      if (message is! Map<String, Object?>) {
-        yield const Err(ProviderFailure('chat choice had no message'));
-        return;
-      }
-      final content = message['content'];
-      if (content is! String) {
-        yield const Err(ProviderFailure('chat message had no text'));
-        return;
-      }
-      yield Ok(content);
     } on Object catch (error) {
-      yield Err(ProviderFailure(error.toString()));
+      yield Err(NetworkFailure(error.toString()));
+      return;
+    }
+
+    if (!emittedAnyText) {
+      yield const Err(
+        ProviderFailure('the stream completed without producing any text'),
+      );
     }
   }
+
+  String _contentOf(String data) {
+    try {
+      final decoded = jsonDecode(data);
+      if (decoded is! Map<String, Object?>) return '';
+      return deltaTextOf(decoded);
+    } on FormatException {
+      return '';
+    }
+  }
+}
+
+class ExtractiveLlmProvider implements LlmProvider {
+  const ExtractiveLlmProvider();
+
+  @override
+  String get providerId => 'extractive-demo';
+
+  @override
+  Future<bool> isConfigured() async => true;
+
+  @override
+  Stream<Result<String>> streamCompletion(String prompt) async* {
+    final extraction = _bestSentence(prompt);
+    if (extraction == null) {
+      yield const Ok(notInNotesSentinel);
+      return;
+    }
+
+    final text = '${extraction.sentence} [${extraction.marker}]';
+    const step = 12;
+    for (var i = 0; i < text.length; i += step) {
+      final end = i + step < text.length ? i + step : text.length;
+      yield Ok(text.substring(i, end));
+    }
+  }
+
+  _Extraction? _bestSentence(String prompt) {
+    final questionIndex = prompt.lastIndexOf('Question:');
+    final question = questionIndex < 0
+        ? ''
+        : prompt.substring(questionIndex + 'Question:'.length);
+    final questionWords = _contentWords(question);
+    if (questionWords.isEmpty) return null;
+
+    final requiredOverlap = questionWords.length >= 2 ? 2 : 1;
+
+    _Extraction? best;
+    var bestScore = 0.0;
+
+    final linePattern = RegExp(r'^\[(\d+)\]\s+(.*)$', multiLine: true);
+    for (final match in linePattern.allMatches(prompt)) {
+      final marker = int.tryParse(match.group(1) ?? '');
+      final passage = match.group(2) ?? '';
+      if (marker == null || passage.isEmpty) continue;
+
+      for (final sentence in _sentences(passage)) {
+        final sentenceWords = _contentWords(sentence);
+        if (sentenceWords.isEmpty) continue;
+        var overlap = 0;
+        for (final word in questionWords) {
+          if (sentenceWords.contains(word)) overlap++;
+        }
+        if (overlap < requiredOverlap) continue;
+
+        final score = overlap - sentence.length / 100000;
+        if (score > bestScore) {
+          bestScore = score;
+          best = _Extraction(sentence.trim(), marker);
+        }
+      }
+    }
+    return best;
+  }
+
+  static Set<String> _contentWords(String text) =>
+      RegExp(r"[a-z0-9']+")
+          .allMatches(text.toLowerCase())
+          .map((m) => m.group(0)!)
+          .where((w) => w.length > 2 && !_stopwords.contains(w))
+          .toSet();
+
+  static const Set<String> _stopwords = {
+    'the',
+    'and',
+    'are',
+    'was',
+    'were',
+    'for',
+    'from',
+    'with',
+    'that',
+    'this',
+    'these',
+    'those',
+    'what',
+    'when',
+    'where',
+    'which',
+    'who',
+    'whom',
+    'why',
+    'how',
+    'does',
+    'did',
+    'doing',
+    'done',
+    'can',
+    'could',
+    'should',
+    'would',
+    'there',
+    'here',
+    'about',
+    'into',
+    'over',
+    'under',
+    'our',
+    'your',
+    'their',
+    'its',
+    'his',
+    'her',
+    'them',
+    'they',
+    'you',
+    'not',
+    'but',
+    'any',
+    'all',
+    'some',
+    'more',
+    'most',
+    'much',
+    'many',
+    'than',
+    'then',
+    'also',
+    'have',
+    'has',
+    'had',
+    'been',
+    'being',
+    'will',
+    'shall',
+    'may',
+    'might',
+    'must',
+    'explain',
+    'tell',
+    'give',
+    'show',
+    'know',
+    'get',
+    'got',
+    'put',
+    'say',
+    'said',
+    'use',
+    'used',
+    'using',
+    'one',
+    'two',
+    'out',
+    'off',
+    'own',
+    'same',
+    'other',
+    'such',
+    'only',
+    'just',
+    'very',
+    'too',
+    'because',
+    'before',
+    'after',
+    'between',
+    'during',
+    'through',
+    'against',
+    'again',
+    'further',
+  };
+
+  static List<String> _sentences(String text) => text
+      .split(RegExp(r'(?<=[.!?])\s+'))
+      .where((s) => s.trim().isNotEmpty)
+      .toList();
+}
+
+class _Extraction {
+  const _Extraction(this.sentence, this.marker);
+
+  final String sentence;
+  final int marker;
 }
 
 class UnconfiguredLlmProvider implements LlmProvider {

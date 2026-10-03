@@ -1,5 +1,6 @@
 library;
 
+export 'src/answers/answer_prompt.dart';
 export 'src/chunking/chunker.dart';
 export 'src/citations/citation_validator.dart';
 export 'src/context/context_builder.dart';

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'presentation/notes_screen.dart';
+import 'presentation/home_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,7 +28,7 @@ class RecallApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const NotesScreen(),
+      home: const HomeScreen(),
     );
   }
 }

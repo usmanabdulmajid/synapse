@@ -28,58 +28,112 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   Widget build(BuildContext context) {
     final notes = ref.watch(notesProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: _isSearching
-            ? TextField(
-                controller: _searchController,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Search your notes…',
-                  border: InputBorder.none,
+    return Column(
+      children: [
+        _SearchBar(
+          controller: _searchController,
+          isSearching: _isSearching,
+          onToggle: () {
+            setState(() => _isSearching = !_isSearching);
+            if (!_isSearching) {
+              _searchController.clear();
+              ref.read(searchProvider.notifier).clear();
+            }
+          },
+          onChanged: (value) => ref.read(searchProvider.notifier).search(value),
+        ),
+        Expanded(
+          child: _isSearching
+              ? const _SearchResults()
+              : notes.when(
+                  data: (list) => _NoteList(notes: list),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (error, _) => _ErrorState(message: '$error'),
                 ),
-                onChanged: (value) =>
-                    ref.read(searchProvider.notifier).search(value),
-              )
-            : const Text('Recall'),
-        actions: [
-          IconButton(
-            icon: Icon(_isSearching ? Icons.close : Icons.search),
-            tooltip: _isSearching ? 'Close search' : 'Search',
-            onPressed: () {
-              setState(() => _isSearching = !_isSearching);
-              if (!_isSearching) {
-                _searchController.clear();
-                ref.read(searchProvider.notifier).clear();
-              }
-            },
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _createAndOpen(context),
-        icon: const Icon(Icons.add),
-        label: const Text('New note'),
-      ),
-      body: _isSearching
-          ? const _SearchResults()
-          : notes.when(
-              data: (list) => _NoteList(notes: list),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => _ErrorState(message: '$error'),
-            ),
+        ),
+        _NewNoteButton(onCreated: _openEditor),
+      ],
     );
   }
 
-  Future<void> _createAndOpen(BuildContext context) async {
-    final note = await ref.read(notesProvider.notifier).createNote();
-    if (!context.mounted) return;
+  Future<void> _openEditor(String noteId) async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => NoteEditorScreen(noteId: note.id),
-      ),
+      MaterialPageRoute<void>(builder: (_) => NoteEditorScreen(noteId: noteId)),
     );
     await ref.read(notesProvider.notifier).reload();
+  }
+}
+
+class _SearchBar extends StatelessWidget {
+  const _SearchBar({
+    required this.controller,
+    required this.isSearching,
+    required this.onToggle,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final bool isSearching;
+  final VoidCallback onToggle;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: isSearching
+                ? TextField(
+                    controller: controller,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      hintText: 'Search your notes…',
+                      prefixIcon: Icon(Icons.search),
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: onChanged,
+                  )
+                : Text(
+                    'Your notes, searchable by keyword today and by meaning as '
+                    'they are indexed.',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+          ),
+          IconButton(
+            icon: Icon(isSearching ? Icons.close : Icons.search),
+            tooltip: isSearching ? 'Close search' : 'Search',
+            onPressed: onToggle,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NewNoteButton extends ConsumerWidget {
+  const _NewNoteButton({required this.onCreated});
+
+  final Future<void> Function(String noteId) onCreated;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          onPressed: () async {
+            final note = await ref.read(notesProvider.notifier).createNote();
+            await onCreated(note.id);
+          },
+          icon: const Icon(Icons.add),
+          label: const Text('New note'),
+        ),
+      ),
+    );
   }
 }
 
@@ -95,8 +149,8 @@ class _NoteList extends ConsumerWidget {
         icon: Icons.note_add_outlined,
         title: 'No notes yet',
         message:
-            'Write your first note. It gets chunked and embedded on device, '
-            'then you can search it by meaning.',
+            'Write your first note. It is chunked and indexed on this device, '
+            'then you can search it and ask questions about it.',
       );
     }
 
@@ -105,7 +159,6 @@ class _NoteList extends ConsumerWidget {
         const _PendingIndexBanner(),
         Expanded(
           child: ListView.separated(
-            padding: const EdgeInsets.only(bottom: 88),
             itemCount: notes.length,
             separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, index) {
@@ -184,7 +237,7 @@ class _SearchResults extends ConsumerWidget {
             title: 'Search your notes',
             message:
                 'Type a word or a phrase. Results are ranked by relevance and '
-                'link back to the note they came from.',
+                'open the note they came from.',
           );
         }
         return ListView.separated(
@@ -246,7 +299,7 @@ class _PendingIndexBanner extends ConsumerWidget {
         if (count == 0) return const SizedBox.shrink();
         return MaterialBanner(
           content: Text(
-            '$count passage${count == 1 ? '' : 's'} still to be embedded. '
+            '$count passage${count == 1 ? '' : 's'} still to be indexed. '
             'They are searchable by keyword now.',
           ),
           actions: const [SizedBox.shrink()],

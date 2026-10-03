@@ -1,0 +1,168 @@
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:recall_app/core/failure.dart';
+import 'package:recall_app/data/app_database.dart';
+import 'package:recall_app/core/result.dart';
+import 'package:recall_app/domain/entities.dart';
+import 'package:recall_app/domain/repositories.dart';
+import 'package:recall_app/injection.dart';
+import 'package:recall_app/main.dart';
+import 'package:recall_core/recall_core.dart';
+
+import 'support/test_harness.dart';
+
+class FixedReplyLlm implements LlmProvider {
+  FixedReplyLlm(this.reply);
+
+  final String reply;
+
+  @override
+  String get providerId => 'fixed';
+
+  @override
+  Future<bool> isConfigured() async => true;
+
+  @override
+  Stream<Result<String>> streamCompletion(String prompt) async* {
+    yield Ok(reply);
+  }
+}
+
+class FailingLlm implements LlmProvider {
+  const FailingLlm(this.failure);
+
+  final Failure failure;
+
+  @override
+  String get providerId => 'failing';
+
+  @override
+  Future<bool> isConfigured() async => true;
+
+  @override
+  Stream<Result<String>> streamCompletion(String prompt) async* {
+    yield Err(failure);
+  }
+}
+
+Future<void> pumpAskScreen(
+  WidgetTester tester, {
+  required AppDatabase database,
+  required LlmProvider llm,
+}) async {
+  final repository = repositoryOf(createTestContainer(database));
+  await repository.saveNote(
+    Note(
+      id: 'house',
+      title: 'House',
+      body: 'The spare key is under the third flowerpot.',
+      updatedAt: DateTime(2026, 10, 3),
+      createdAt: DateTime(2026, 10, 3),
+    ),
+  );
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(database),
+        activeLlmProvider.overrideWith((ref) async => llm),
+      ],
+      child: const RecallApp(),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+
+  await tester.tap(find.text('Ask'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+
+  await tester.enterText(
+    find.byType(TextField).first,
+    'Where is the spare key?',
+  );
+  await tester.testTextInput.receiveAction(TextInputAction.send);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+}
+
+void main() {
+  testWidgets('a grounded answer shows its citation count', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpAskScreen(
+      tester,
+      database: database,
+      llm: FixedReplyLlm('Under the flowerpot [1].'),
+    );
+
+    expect(find.text('Sources'), findsOneWidget);
+    expect(find.textContaining('flowerpot'), findsWidgets);
+    expect(find.text('1'), findsWidgets);
+
+    expect(find.textContaining('never in the notes searched'), findsNothing);
+  });
+
+  testWidgets('a hallucinated citation is flagged as unsupported', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpAskScreen(
+      tester,
+      database: database,
+      llm: FixedReplyLlm('The key is in the shed [7].'),
+    );
+
+    expect(find.textContaining('never in the notes searched'), findsOneWidget);
+    expect(find.textContaining('[7]'), findsWidgets);
+  });
+
+  testWidgets('an uncited answer is marked untraceable', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpAskScreen(
+      tester,
+      database: database,
+      llm: FixedReplyLlm('The key is somewhere in the house.'),
+    );
+
+    expect(find.textContaining('cites no passage'), findsOneWidget);
+  });
+
+  testWidgets('a refusal is shown as "not in your notes", not as an answer', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpAskScreen(
+      tester,
+      database: database,
+      llm: FixedReplyLlm(notInNotesSentinel),
+    );
+
+    expect(find.textContaining('do not answer this'), findsOneWidget);
+
+    expect(find.text(notInNotesSentinel), findsNothing);
+  });
+
+  testWidgets('a provider failure is reported', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpAskScreen(
+      tester,
+      database: database,
+      llm: const FailingLlm(InvalidKeyFailure()),
+    );
+
+    expect(find.textContaining('API key was rejected'), findsOneWidget);
+  });
+}

@@ -1,25 +1,65 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:recall_app/injection.dart';
-import 'package:recall_app/main.dart';
 
 import 'support/test_harness.dart';
 
 void main() {
-  testWidgets('the app boots into an empty notebook', (tester) async {
+  testWidgets('boots into an empty notebook', (tester) async {
     final database = createTestDatabase();
     addTearDown(database.close);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(database)],
-        child: const RecallApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpApp(tester, database);
 
     expect(find.text('Recall'), findsOneWidget);
     expect(find.text('No notes yet'), findsOneWidget);
     expect(find.text('New note'), findsOneWidget);
+  });
+
+  testWidgets('all three destinations are reachable', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpApp(tester, database);
+
+    expect(find.text('Ask'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+
+    await tester.tap(find.text('Ask'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('Ask your notebook'), findsOneWidget);
+    expect(find.text('Ask your notes a question…'), findsOneWidget);
+  });
+
+  testWidgets('demo mode is disclosed on the ask screen', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpApp(tester, database);
+    await tester.tap(find.text('Ask'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(
+      find.textContaining('Demo mode: answers are extracted'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the settings screen explains where the key lives', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpApp(tester, database);
+    await tester.tap(find.text('Settings'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('API key'), findsOneWidget);
+    expect(find.text('Save key'), findsOneWidget);
+
+    expect(find.textContaining('no secure storage'), findsOneWidget);
   });
 }

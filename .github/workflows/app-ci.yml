@@ -37,10 +37,14 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      # Generated drift code is gitignored, so CI must generate it before it can
-      # analyze or test anything that touches the database.
-      - name: Generate drift code
-        run: dart run build_runner build
+      # The generated drift code is committed so a fresh clone can run the tests
+      # immediately. Regenerating here means a schema change that was not
+      # committed with its generated output fails the build instead of silently
+      # passing against a stale file.
+      - name: Regenerate drift code and check it is committed
+        run: |
+          dart run build_runner build
+          git diff --exit-code -- lib/data/app_database.g.dart
 
       - name: Verify formatting
         run: dart format --output=none --set-exit-if-changed .

@@ -1,0 +1,129 @@
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../injection.dart';
+
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final _controller = TextEditingController();
+  bool _obscured = true;
+  bool _loading = true;
+  String? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadExisting();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadExisting() async {
+    final key = await ref.read(secretStoreProvider).read(apiKeyStorageKey);
+    if (!mounted) return;
+    setState(() {
+      _controller.text = key ?? '';
+      _loading = false;
+    });
+  }
+
+  Future<void> _save() async {
+    final key = _controller.text.trim();
+    final store = ref.read(secretStoreProvider);
+    if (key.isEmpty) {
+      await store.delete(apiKeyStorageKey);
+    } else {
+      await store.write(apiKeyStorageKey, key);
+    }
+    ref.invalidate(apiKeyProvider);
+    if (!mounted) return;
+    setState(() {
+      _status = key.isEmpty
+          ? 'Key removed. Answers will be extracted from your notes.'
+          : 'Key saved. Answers will be written by $llmModel.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('Answer generation', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Text(
+          'Recall works with no key at all: notes, search and answers all run on '
+          'this device, and the answers are extracted from your notes rather '
+          'than written by a model. Adding a key turns the answer into a written '
+          'reply — still built only from your notes, and still cited.',
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 20),
+        TextField(
+          controller: _controller,
+          obscureText: _obscured,
+          decoration: InputDecoration(
+            labelText: 'API key',
+            helperText:
+                'Stored on this device only. Never sent anywhere but the '
+                'provider you choose.',
+            border: const OutlineInputBorder(),
+            suffixIcon: IconButton(
+              icon: Icon(_obscured ? Icons.visibility : Icons.visibility_off),
+              onPressed: () => setState(() => _obscured = !_obscured),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: _save,
+          icon: const Icon(Icons.save_outlined),
+          label: const Text('Save key'),
+        ),
+        if (_status case final status?) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Icon(Icons.check_circle_outline, size: 16),
+              const SizedBox(width: 8),
+              Expanded(child: Text(status, style: theme.textTheme.labelSmall)),
+            ],
+          ),
+        ],
+        const SizedBox(height: 28),
+        Text('Where the key lives', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Text(
+          'On Android and iOS the key is kept in the platform keystore. On the '
+          'web build there is no secure storage available to a page, so a key '
+          'typed into the demo is readable by anything running on that page — '
+          'which is why the demo needs no key and recommendation is to use a '
+          'restricted key there, or none at all.',
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 20),
+        Text('Model', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Text('$llmModel via $llmBaseUrl', style: theme.textTheme.bodySmall),
+      ],
+    );
+  }
+}

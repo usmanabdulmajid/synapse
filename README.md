@@ -4,13 +4,18 @@
 meaning and answers questions using *your notes as the only source*, citing the
 passage behind every claim.
 
-> **Status: early, but runnable.** The retrieval core is built and tested (149
-> tests), and the Flutter application layer now exists alongside it — storage,
-> note editing, keyword search and an on-device embedding pipeline, with 48 more
-> tests. What is **not** built yet is the answer flow: the ports and adapters for
-> a language model exist, but nothing generates prose from your notes yet, so
-> there is no live demo and no measured retrieval-quality number. Both are on the
-> roadmap below, and until they exist this README does not claim them.
+> **Status: works end to end, not yet published.** Capture, search and
+> ask-a-question all run, with 166 tests in the retrieval core and 89 in the
+> Flutter app. Two things are deliberately missing rather than half-built: there
+> is **no live demo yet**, and **no measured retrieval-quality numbers** — both
+> are on the roadmap, and this README does not claim either until they exist.
+>
+> One thing to be clear about up front: with no API key configured, answers come
+> from a **deterministic extractive stand-in**, not a language model. It finds
+> the passage that best matches your question and quotes it with a citation. That
+> exercises the entire retrieval → grounding → citation path honestly, and it is
+> what makes the app work offline with no account — but it is not generation, and
+> the app labels it as a demo rather than passing it off as a model.
 
 ---
 
@@ -60,9 +65,18 @@ A Flutter-free Dart package containing the parts that are pure logic:
 | `data/` | The drift schema and queries, the FTS5 keyword index, the embedding cache, repository implementation, and the embedding/LLM adapters |
 | `presentation/` | Riverpod providers, the notes list with search, and the note editor |
 
-What works today: create, edit and delete notes; they are stored locally and are
-keyword-searchable immediately; they are chunked on save; and an on-device
-embedding pipeline fills a vector index that supports exact similarity search.
+What works today:
+
+- create, edit and delete notes; stored locally, keyword-searchable immediately,
+  chunked on save
+- an on-device embedding pipeline filling an exact vector index
+- **ask a question** and get an answer streamed back, built only from retrieved
+  passages, with every claim cited to the note it came from — or an explicit
+  "your notes do not answer this" instead of a guess
+- **citation validation**: a marker the model emits that does not resolve to a
+  passage it was actually given is reported as unsupported rather than rendered
+  as a source
+- bring your own key for a written answer; without one, the extractive stand-in
 
 ## Design decisions
 
@@ -94,6 +108,18 @@ Each of these is a choice with a reason, and the tests encode the reason:
   otherwise: it matches vocabulary overlap, so it is the offline floor rather than
   the ceiling. It is the default because "your notes stay on your device" is the
   product promise, and a hosted model is an opt-in upgrade behind the same port.
+- **An answer is never presented more confidently than it was verified.** The UI
+  distinguishes three states: *cited* (markers resolved, sources tappable),
+  *uncited* (text shown but marked untraceable), and *ungrounded* (the model
+  cited a passage it was never given — reported as an error). Anything else would
+  let a confident wrong answer look sourced.
+- **Streaming and validation are separate concerns.** Text streams for
+  responsiveness, but a partial answer cannot be validated — a marker may still
+  be in flight — so the grounding verdict is attached when the stream ends.
+- **The demo stand-in is labelled.** With no key, answers are extracted from the
+  retrieved passages rather than generated. The UI says "Demo mode" and the
+  README says it here, because a fake quietly standing in for a model is exactly
+  the kind of claim this project exists to avoid.
 
 ## Testing
 
@@ -112,7 +138,7 @@ flutter test
 The drift-generated database code is committed, so a fresh clone runs the app
 tests with no code-generation step.
 
-**149 core tests** and **48 app tests**, with more test code than implementation
+**166 core tests** and **89 app tests**, with more test code than implementation
 code. Alongside unit tests for each area, the pipeline is exercised end to end —
 text → chunker → embedder → index → fusion → evaluation → context → citation
 validation — over a labelled query set, asserting both the vector-only and hybrid
@@ -129,6 +155,12 @@ quietly:
 - re-running the embedding pass does not grow the cache
 - deleting one note does not invalidate an identical sentence shared with another
 - a vector from a different embedding model is not searched
+- an answer citing a marker that was never offered is reported as ungrounded,
+  in the domain logic *and* in the rendered UI
+- a mid-stream provider failure keeps the text that already arrived instead of
+  discarding the answer
+- a question with no matching passage yields "not in your notes" without ever
+  calling the model
 
 Two properties the core tests deliberately pin down, because they are the ones
 that quietly break:
@@ -145,15 +177,17 @@ embedding quality, and it is not presented as doing so.
 1. ~~**App layer** — Flutter package, drift/SQLite storage with an FTS5 index for
    the keyword half, Riverpod, and the provider ports wired to real
    implementations.~~ **Done** — see [What is here](#what-is-here).
-2. **Answers** — streaming generation with the context-only constraint, and
-   citation tap-through to the source note. The ports and the citation validator
-   already exist; the prompt and the streaming surface do not.
-3. **Embeddings upgrade** — on-device *neural* embeddings so semantic search works
+2. ~~**Answers** — streaming generation with the context-only constraint, citation
+   validation, and citation tap-through to the source note.~~ **Done** — with the
+   caveat that the default answerer is extractive (see the status note above).
+3. **Demo** — a public web build running a sample notebook with pre-computed
+   embeddings, so it can be tried with no setup and no key.
+4. **Embeddings upgrade** — on-device *neural* embeddings so semantic search works
    with no API key, with the hosted provider behind the same port.
-4. **Demo** — a public web build running a sample notebook with pre-computed
-   embeddings, so semantic search can be tried with no setup and no key.
 5. **Measured quality** — a committed retrieval-quality threshold enforced in CI,
-   and benchmark numbers at 1k / 5k / 20k chunks in this README.
+   and benchmark numbers at 1k / 5k / 20k chunks in this README. The eval harness
+   already exists in `recall_core`; what is missing is the CI gate and the
+   published numbers.
 
 ## License
 

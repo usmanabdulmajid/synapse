@@ -193,6 +193,35 @@ class RetrievedPassage {
   String toString() => 'RetrievedPassage($chunkId, $score, $matchReason)';
 }
 
+class VectorHit {
+  const VectorHit({
+    required this.chunkId,
+    required this.noteId,
+    required this.text,
+    required this.start,
+    required this.end,
+    required this.score,
+    required this.rank,
+  });
+
+  final String chunkId;
+
+  final String noteId;
+
+  final String text;
+
+  final int start;
+
+  final int end;
+
+  final double score;
+
+  final int rank;
+
+  @override
+  String toString() => 'VectorHit($chunkId, $score, rank $rank)';
+}
+
 class Answer {
   const Answer({
     required this.text,

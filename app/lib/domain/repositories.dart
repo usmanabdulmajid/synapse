@@ -55,3 +55,11 @@ abstract interface class SecretStore {
 
   Future<void> delete(String key);
 }
+
+abstract interface class VectorSearch {
+  Future<List<VectorHit>> search(
+    List<double> queryVector, {
+    int limit,
+    double minScore,
+  });
+}

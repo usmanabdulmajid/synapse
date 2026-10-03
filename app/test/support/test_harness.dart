@@ -4,14 +4,20 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:recall_app/data/app_database.dart';
+import 'package:recall_app/data/secret_store.dart';
 import 'package:recall_app/domain/repositories.dart';
 import 'package:recall_app/injection.dart';
+import 'package:recall_app/main.dart';
 
 AppDatabase createTestDatabase() => AppDatabase(NativeDatabase.memory());
 
 ProviderContainer createTestContainer(AppDatabase database) {
   final container = ProviderContainer(
-    overrides: [appDatabaseProvider.overrideWithValue(database)],
+    overrides: [
+      appDatabaseProvider.overrideWithValue(database),
+
+      secretStoreProvider.overrideWithValue(InMemorySecretStore()),
+    ],
   );
   addTearDown(container.dispose);
   return container;
@@ -19,3 +25,17 @@ ProviderContainer createTestContainer(AppDatabase database) {
 
 NoteRepository repositoryOf(ProviderContainer container) =>
     container.read(noteRepositoryProvider);
+
+Future<void> pumpApp(WidgetTester tester, AppDatabase database) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(database),
+        secretStoreProvider.overrideWithValue(InMemorySecretStore()),
+      ],
+      child: const RecallApp(),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+}

@@ -7,7 +7,9 @@ import 'package:recall_core/recall_core.dart';
 import 'data/app_database.dart';
 import 'data/note_repository_impl.dart';
 import 'data/providers.dart';
+import 'data/secret_store.dart';
 import 'data/vector_search_service.dart';
+import 'domain/ask_question.dart';
 import 'domain/repositories.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
@@ -39,4 +41,42 @@ final chunkingConfigProvider = Provider<ChunkingConfig>(
   (ref) => const ChunkingConfig(),
 );
 
-final llmConfiguredProvider = Provider<bool>((ref) => false);
+final llmConfiguredProvider = FutureProvider<bool>((ref) async {
+  final llm = await ref.watch(activeLlmProvider.future);
+  return llm.isConfigured();
+});
+
+final secretStoreProvider = Provider<SecretStore>(
+  (ref) => const PlatformSecretStore(),
+);
+
+const String apiKeyStorageKey = 'llm_api_key';
+
+const String llmBaseUrl = 'https://api.openai.com/v1';
+
+const String llmModel = 'gpt-4o-mini';
+
+final apiKeyProvider = FutureProvider<String?>((ref) {
+  return ref.watch(secretStoreProvider).read(apiKeyStorageKey);
+});
+
+final activeLlmProvider = FutureProvider<LlmProvider>((ref) async {
+  final key = await ref.watch(apiKeyProvider.future);
+  if (key == null || key.trim().isEmpty) {
+    return const ExtractiveLlmProvider();
+  }
+  return OpenAiCompatibleLlmProvider(
+    model: llmModel,
+    baseUrl: llmBaseUrl,
+    apiKey: key,
+  );
+});
+
+final askQuestionProvider = FutureProvider<AskQuestion>((ref) async {
+  return AskQuestion(
+    repository: ref.watch(noteRepositoryProvider),
+    vectorSearch: ref.watch(vectorSearchProvider),
+    llm: await ref.watch(activeLlmProvider.future),
+    embedder: ref.watch(activeEmbeddingProviderProvider),
+  );
+});

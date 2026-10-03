@@ -2,35 +2,11 @@ library;
 
 import 'package:recall_core/recall_core.dart';
 
+import '../domain/entities.dart';
+import '../domain/repositories.dart';
 import 'app_database.dart';
 
-class VectorHit {
-  const VectorHit({
-    required this.chunkId,
-    required this.noteId,
-    required this.text,
-    required this.start,
-    required this.end,
-    required this.score,
-    required this.rank,
-  });
-
-  final String chunkId;
-
-  final String noteId;
-
-  final String text;
-
-  final int start;
-
-  final int end;
-
-  final double score;
-
-  final int rank;
-}
-
-class VectorSearchService {
+class VectorSearchService implements VectorSearch {
   VectorSearchService({required this.database, required this.providerId});
 
   final AppDatabase database;
@@ -66,6 +42,7 @@ class VectorSearchService {
     _chunksById = const {};
   }
 
+  @override
   Future<List<VectorHit>> search(
     List<double> queryVector, {
     int limit = 20,
