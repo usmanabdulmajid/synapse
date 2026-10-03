@@ -1,8 +1,14 @@
 # recall
 
-**Ask your own notes questions.** An offline-first notebook that finds notes by
-meaning and answers questions using *your notes as the only source*, citing the
-passage behind every claim.
+**Ask your own notes questions.** An offline-first notebook that searches your
+notes by keyword and by vector, and answers questions using *your notes as the
+only source*, citing the passage behind every claim.
+
+Search quality is honest about itself: out of the box the embedder matches
+vocabulary, not meaning, so retrieval works best when your question shares words
+with your notes. **Semantic** search needs the hosted embedder, which is one
+binding change behind the same port. The measured evidence for that limitation
+is under [Design decisions](#design-decisions) rather than buried here.
 
 > **Status: works end to end on web and native, not yet published.** Capture,
 > search and ask-a-question all run, with 166 tests in the retrieval core and
@@ -184,13 +190,25 @@ flutter test
 The drift-generated database code is committed, so a fresh clone runs the app
 tests with no code-generation step.
 
-**166 core tests** and **132 app tests**, with more test code than implementation
-code. The app suite includes golden images of the three answer states, so a
-layout regression in how an answer presents its citations fails the normal
-`flutter test` gate rather than a separate one nobody runs. Alongside unit tests for each area, the pipeline is exercised end to end —
-text → chunker → embedder → index → fusion → evaluation → context → citation
-validation — over a labelled query set, asserting both the vector-only and hybrid
-paths return the correct note for every query.
+**166 core tests** and **132 app tests**.
+
+Measured test-to-implementation ratio, because the figure is worth stating
+precisely rather than as a boast: the retrieval core has **1.5×** as much test
+code as implementation (2,119 vs 1,432 lines), while the Flutter app is at
+**0.5×** (2,811 vs 5,199). The core is where the algorithms live and where
+testing pays off most; the app layer is mostly widgets and wiring, and 2,367 of
+its lines — 31% — are drift's generated schema code rather than anything hand
+written. Claiming "more tests than code" across the whole repository would be
+false, so this README does not.
+
+The app suite includes golden images of the three answer states, so a layout
+regression in how an answer presents its citations fails the normal `flutter
+test` gate rather than a separate one nobody runs.
+
+Alongside unit tests for each area, the pipeline is exercised end to end — text →
+chunker → embedder → index → fusion → evaluation → context → citation validation
+— over a labelled query set, asserting both the vector-only and hybrid paths
+return the correct note for every query.
 
 The app tests run against a **real in-memory SQLite**, not a mock, because the
 FTS5 index, the chunk offsets and the embedding cache are exactly the parts that
