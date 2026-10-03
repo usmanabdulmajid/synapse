@@ -1,0 +1,21 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Test coverage output
+coverage/
+
+# Library packages do not commit lockfiles; the application will.
+packages/*/pubspec.lock
+
+# Editors and OS cruft
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Internal notes
+NOTES.md

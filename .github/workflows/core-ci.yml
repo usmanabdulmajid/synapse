@@ -1,0 +1,51 @@
+name: Core CI
+
+# The retrieval core is the part of this project that can be verified quickly and
+# deterministically, so it gets the strictest gate: formatting, lints-as-errors,
+# and the full unit suite on every change.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/recall_core/**'
+      - '.github/workflows/core-ci.yml'
+  pull_request:
+    paths:
+      - 'packages/recall_core/**'
+      - '.github/workflows/core-ci.yml'
+
+concurrency:
+  group: core-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: recall_core
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/recall_core
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Verify formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze
+        run: dart analyze --fatal-infos
+
+      - name: Test
+        run: dart test --reporter=expanded
+
+      # Week 2 adds the retrieval-quality gate here: run the labelled
+      # query->note evaluation and fail the build if recall@k regresses below
+      # the committed threshold. Retrieval quality is the thing this project is
+      # actually claiming, so it gets a number in CI rather than a vibe.

@@ -1,0 +1,17 @@
+name: recall_core
+description: >-
+  Pure-Dart retrieval core: offset-accurate chunking, vector similarity,
+  brute-force search, hybrid rank fusion, citation validation, retrieval
+  evaluation and incremental indexing. No Flutter dependency.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  # Content hashing for change detection. Pure Dart, works on web.
+  crypto: ^3.0.0
+
+dev_dependencies:
+  test: ^1.25.0
