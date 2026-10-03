@@ -40,14 +40,20 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # Roboto is bundled for golden tests only. Flutter's test environment has no
-  # system fonts and substitutes a placeholder that draws every glyph as a box,
-  # which makes a golden useless for spotting a layout regression in text. Roboto
-  # is the Material default and ships with the Flutter SDK, so a golden rendered
-  # with it is both readable and identical on a contributor's machine and in CI.
+  # Fonts for golden tests only. Flutter's test environment has no system fonts
+  # and substitutes a placeholder that draws every glyph as a box — text and
+  # icons alike — which makes a golden useless for spotting a layout regression
+  # and makes the UI look broken in images meant to demonstrate it.
+  #
+  # Both are taken from the Flutter SDK, so they are identical on a contributor's
+  # machine and in CI. The test also loads them with `FontLoader`; declaring them
+  # here is necessary but not sufficient.
   fonts:
     - family: Roboto
       fonts:
         - asset: test/fonts/Roboto-Regular.ttf
         - asset: test/fonts/Roboto-Medium.ttf
           weight: 500
+    - family: MaterialIcons
+      fonts:
+        - asset: test/fonts/MaterialIcons-Regular.otf

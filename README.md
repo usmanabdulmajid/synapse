@@ -84,6 +84,18 @@ What works today:
 - **runs in a browser**: verified by loading the built web app in headless
   Chrome and confirming it opens its database over IndexedDB, with no exceptions
 
+## What it looks like
+
+![A question answered from the user's own notes, with the answer cited back to the passage it came from](docs/answer-cited.png)
+
+Ask a question and the answer is built only from retrieved passages, each claim
+citing the note it came from. The source card below the answer is the passage the
+model was actually given — tapping it opens that note at the cited span.
+
+The image is a crop of `app/test/goldens/answer_cited.png`, which the test suite
+verifies pixel-for-pixel, so it cannot drift from the real UI without the build
+failing first.
+
 ## Design decisions
 
 Each of these is a choice with a reason, and the tests encode the reason:

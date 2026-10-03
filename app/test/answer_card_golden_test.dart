@@ -61,10 +61,12 @@ class _DirectoryCreatingComparator implements GoldenFileComparator {
 }
 
 Future<void> loadTestFonts() async {
-  final loader = FontLoader('Roboto')
+  final text = FontLoader('Roboto')
     ..addFont(rootBundle.load('test/fonts/Roboto-Regular.ttf'))
     ..addFont(rootBundle.load('test/fonts/Roboto-Medium.ttf'));
-  await loader.load();
+  final icons = FontLoader('MaterialIcons')
+    ..addFont(rootBundle.load('test/fonts/MaterialIcons-Regular.otf'));
+  await Future.wait([text.load(), icons.load()]);
 }
 
 void main() {
