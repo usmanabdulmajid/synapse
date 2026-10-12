@@ -26,6 +26,13 @@ is under [Design decisions](#design-decisions) rather than buried here.
 > exercises the entire retrieval → grounding → citation path honestly, and it is
 > what makes the app work offline with no account — but it is not generation, and
 > the app labels it as a demo rather than passing it off as a model.
+>
+> It has one limitation worth stating rather than discovering: when a note's topic
+> sentence and its answering sentence each share a *different* single word with the
+> question, it cannot tell them apart and may quote the topic sentence. "What did
+> we agree about pricing?" is the example — the note says both "pricing tiers" and
+> "we agreed", and related words are not spelled alike. Adding a key removes the
+> limitation entirely, because the model is given every sentence in the passage.
 
 ---
 
@@ -78,7 +85,8 @@ A Flutter-free Dart package containing the parts that are pure logic:
 What works today:
 
 - create, edit and delete notes; stored locally, keyword-searchable immediately,
-  chunked on save
+  chunked on save, and **embedded in the background** so semantic search picks
+  them up without any extra step
 - an on-device embedding pipeline filling an exact vector index
 - **ask a question** and get an answer streamed back, built only from retrieved
   passages, with every claim cited to the note it came from — or an explicit
