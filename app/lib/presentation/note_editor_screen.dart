@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/entities.dart';
 import '../injection.dart';
+import 'indexing_providers.dart';
 import 'notes_providers.dart';
 
 class NoteEditorScreen extends ConsumerStatefulWidget {
@@ -86,7 +87,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     await ref.read(noteRepositoryProvider).saveNote(updated);
     _note = updated;
 
-    ref.invalidate(pendingIndexCountProvider);
+    requestReindex(
+      indexer: ref.read(backgroundIndexerProvider),
+      refreshPendingCount: () => ref.invalidate(pendingIndexCountProvider),
+    );
   }
 
   @override

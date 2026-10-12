@@ -4,7 +4,11 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
+
+import 'stemmer.dart';
+
 import 'package:recall_core/recall_core.dart';
 
 import '../core/failure.dart';
@@ -338,27 +342,21 @@ class ExtractiveLlmProvider implements LlmProvider {
     final questionWords = _contentWords(question);
     if (questionWords.isEmpty) return null;
 
-    final requiredOverlap = questionWords.length >= 2 ? 2 : 1;
+    const requiredOverlap = 1;
 
     _Extraction? best;
     var bestScore = 0.0;
 
-    final linePattern = RegExp(r'^\[(\d+)\]\s+(.*)$', multiLine: true);
-    for (final match in linePattern.allMatches(prompt)) {
-      final marker = int.tryParse(match.group(1) ?? '');
-      final passage = match.group(2) ?? '';
-      if (marker == null || passage.isEmpty) continue;
+    for (final (index, passage) in _passagesOf(prompt).indexed) {
+      final marker = index + 1;
 
-      for (final sentence in _sentences(passage)) {
+      for (final (position, sentence) in _sentences(passage).indexed) {
         final sentenceWords = _contentWords(sentence);
         if (sentenceWords.isEmpty) continue;
-        var overlap = 0;
-        for (final word in questionWords) {
-          if (sentenceWords.contains(word)) overlap++;
-        }
+        final overlap = _sharedRootCount(questionWords, sentenceWords);
         if (overlap < requiredOverlap) continue;
 
-        final score = overlap - sentence.length / 100000;
+        final score = overlap * 1000000.0 - position * 1000.0 + sentence.length;
         if (score > bestScore) {
           bestScore = score;
           best = _Extraction(sentence.trim(), marker);
@@ -366,6 +364,58 @@ class ExtractiveLlmProvider implements LlmProvider {
       }
     }
     return best;
+  }
+
+  @visibleForTesting
+  static List<String> passagesOf(String prompt) => _passagesOf(prompt);
+
+  @visibleForTesting
+  static Set<String> contentWordsOf(String text) => _contentWords(text);
+
+  @visibleForTesting
+  static int rootOverlap(Set<String> a, Set<String> b) =>
+      _sharedRootCount(a, b);
+
+  static List<String> _passagesOf(String prompt) {
+    final passages = <int, String>{};
+    int? current;
+    final buffer = StringBuffer();
+
+    void flush() {
+      final marker = current;
+      if (marker != null) passages[marker] = buffer.toString().trim();
+      buffer.clear();
+    }
+
+    for (final line in prompt.split('\n')) {
+      if (line.startsWith('Question:')) break;
+
+      final match = RegExp(r'^\[(\d+)\]\s?(.*)$').firstMatch(line);
+      if (match != null) {
+        flush();
+        current = int.tryParse(match.group(1) ?? '');
+        buffer.write(match.group(2) ?? '');
+        continue;
+      }
+      if (current != null) {
+        buffer
+          ..write('\n')
+          ..write(line);
+      }
+    }
+    flush();
+
+    final ordered = passages.keys.toList()..sort();
+    return [for (final marker in ordered) passages[marker]!];
+  }
+
+  static int _sharedRootCount(Set<String> question, Set<String> sentence) {
+    final sentenceStems = {for (final w in sentence) stemOf(w)};
+    var shared = 0;
+    for (final q in question) {
+      if (sentenceStems.contains(stemOf(q))) shared++;
+    }
+    return shared;
   }
 
   static Set<String> _contentWords(String text) =>

@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../domain/entities.dart';
 import '../injection.dart';
+import 'indexing_providers.dart';
 
 class NotesNotifier extends AsyncNotifier<List<Note>> {
   @override
@@ -31,12 +32,21 @@ class NotesNotifier extends AsyncNotifier<List<Note>> {
       createdAt: now,
     );
     await ref.read(noteRepositoryProvider).saveNote(note);
+
+    requestReindex(
+      indexer: ref.read(backgroundIndexerProvider),
+      refreshPendingCount: () => ref.invalidate(pendingIndexCountProvider),
+    );
     await reload();
     return note;
   }
 
   Future<void> save(Note note) async {
     await ref.read(noteRepositoryProvider).saveNote(note);
+    requestReindex(
+      indexer: ref.read(backgroundIndexerProvider),
+      refreshPendingCount: () => ref.invalidate(pendingIndexCountProvider),
+    );
     await reload();
   }
 
