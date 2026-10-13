@@ -9,6 +9,7 @@ import '../../domain/entities.dart';
 import '../../presentation/notebook/notes_providers.dart';
 import '../../presentation/notebook/startup_providers.dart';
 import 'destinations.dart';
+import 'note_delete.dart';
 
 class NotesScreen extends ConsumerStatefulWidget {
   const NotesScreen({super.key});
@@ -169,6 +170,19 @@ class _NoteList extends ConsumerWidget {
 
   final List<Note> notes;
 
+  Future<void> _confirmAndDelete(
+    BuildContext context,
+    WidgetRef ref,
+    Note note,
+  ) async {
+    final confirmed = await confirmNoteDeletion(context, note);
+    if (!confirmed) return;
+    await ref.read(notesProvider.notifier).delete(note.id);
+    if (!context.mounted) return;
+
+    context.go(const NotesListDestination().location);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (notes.isEmpty) {
@@ -194,6 +208,8 @@ class _NoteList extends ConsumerWidget {
                 title: note.displayTitle,
                 subtitle: note.preview,
                 onTap: () => context.go(NoteDestination(id: note.id).location),
+
+                onLongPress: () => _confirmAndDelete(context, ref, note),
               );
             },
           ),

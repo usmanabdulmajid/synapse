@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/design/design.dart';
 
+import '../support/focus_stops.dart';
+
 Widget hosted(Widget child, {Brightness brightness = Brightness.light}) {
   return MaterialApp(
     theme: brightness == Brightness.light
@@ -129,6 +131,40 @@ void main() {
       expect(
         tester.getSemantics(find.byType(NoteCard)),
         isSemantics(hasTapAction: false),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a long press is a gesture on the same one stop', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+
+      var longPresses = 0;
+      await tester.pumpWidget(
+        hosted(
+          NoteCard(
+            title: 'House',
+            subtitle: 'The key code is 4417.',
+            onTap: () {},
+            onLongPress: () => longPresses++,
+          ),
+        ),
+      );
+      await tester.longPress(find.byType(NoteCard));
+      expect(longPresses, 1);
+
+      final node = tester.getSemantics(find.byType(NoteCard));
+      expect(node, isSemantics(hasTapAction: true, hasLongPressAction: true));
+      final label = node.getSemanticsData().label;
+      expect(label, contains('House'));
+      expect(label, contains('The key code is 4417.'));
+      expect(find.bySemanticsLabel(RegExp('House')), findsOneWidget);
+
+      expect(
+        tapTargetsInside(find.byType(NoteCard)),
+        1,
+        reason: 'the card is one focus stop, not one per gesture and control',
       );
       handle.dispose();
     });

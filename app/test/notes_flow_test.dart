@@ -180,9 +180,66 @@ void main() {
   });
 
   group('deleting a note has an address and asks first', () {
-    testWidgets('cancelling the confirmation keeps the note', (tester) async {
+    testWidgets('long-pressing a card asks, and cancelling keeps the note', (
+      tester,
+    ) async {
       final database = createTestDatabase();
       addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'probe',
+        title: 'Probe note',
+        body: 'The spare key is under the third flowerpot.',
+      );
+
+      await pumpApp(tester, database);
+
+      await tester.longPress(cardTitled('Probe note'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Delete this note?'), findsOneWidget);
+      expect(locationOf(tester), '/notes');
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect((await repositoryFor(database).getNote('probe')).isOk, isTrue);
+      expect(cardTitled('Probe note'), findsOneWidget);
+    });
+
+    testWidgets('long-press, confirm and the note is gone and the list stays', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'probe',
+        title: 'Probe note',
+        body: 'The spare key is under the third flowerpot.',
+      );
+
+      await pumpApp(tester, database);
+
+      await tester.longPress(cardTitled('Probe note'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Delete this note?'), findsOneWidget);
+
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(locationOf(tester), '/notes');
+      expect((await repositoryFor(database).getNote('probe')).isErr, isTrue);
+      expect(cardTitled('Probe note'), findsNothing);
+      expect(find.text('No notes yet'), findsOneWidget);
+    });
+
+    testWidgets('cancelling the confirmation keeps the note', (tester) async {
+      final database = createTestDatabase();
       await seedNote(
         database,
         id: 'probe',

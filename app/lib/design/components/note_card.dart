@@ -12,6 +12,7 @@ class NoteCard extends StatelessWidget {
     this.subtitle,
     this.citation,
     this.onTap,
+    this.onLongPress,
     super.key,
   });
 
@@ -22,6 +23,8 @@ class NoteCard extends StatelessWidget {
   final CitationChip? citation;
 
   final VoidCallback? onTap;
+
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +52,7 @@ class NoteCard extends StatelessWidget {
               ? null
               : Text(subtitle, style: theme.textTheme.labelSmall),
           onTap: onTap,
+          onLongPress: onLongPress,
         ),
       ),
     );

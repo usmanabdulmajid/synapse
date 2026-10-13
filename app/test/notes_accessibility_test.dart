@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/entities.dart';
 
+import 'support/focus_stops.dart';
 import 'support/test_harness.dart';
 
 const double minimumTarget = 44;
@@ -106,6 +107,31 @@ void main() {
       );
       handle.dispose();
     });
+
+    testWidgets('the list asks the same question, and names the same control', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedOneNote(database);
+
+      await pumpApp(tester, database);
+
+      await tester.longPress(probeCard());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Delete this note?'), findsOneWidget);
+
+      final confirming = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Delete'),
+      );
+      expect(confirming, findsOneWidget);
+      expectAnnounced(tester, confirming, 'Delete');
+      handle.dispose();
+    });
   });
 
   group('the controls on the notes list', () {
@@ -138,6 +164,35 @@ void main() {
       await expectFocusable(tester, card);
       expectMinimumTarget(tester, card);
 
+      handle.dispose();
+    });
+
+    testWidgets('a card with a long press is still exactly one focus stop', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedOneNote(database);
+
+      await pumpApp(tester, database);
+
+      final card = probeCard();
+      final data = tester.getSemantics(card).getSemanticsData();
+
+      expect(
+        data.label,
+        'Probe note\nThe spare key is under the third flowerpot.',
+      );
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+      expect(data.hasAction(SemanticsAction.longPress), isTrue);
+
+      expect(find.bySemanticsLabel(RegExp('Probe note')), findsOneWidget);
+      expect(
+        tapTargetsInside(card),
+        1,
+        reason: 'the card is one focus stop, so the long press added no second',
+      );
       handle.dispose();
     });
 
