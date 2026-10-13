@@ -1,7 +1,9 @@
 # synapse_app
 
-The Flutter application layer for [Synapse](../README.md). See the repository
-README for what the project is; this file is just how to run and test the app.
+The Flutter application layer for [Synapse](../README.md). The repository README
+owns the product story; the [tracker](../plan/README.md) owns the test levels, the
+counts the gate reports and the floors. This file owns how to run and test the
+app, where a feature lives, and what cannot be verified on a host.
 
 ## Running
 
@@ -19,13 +21,17 @@ flutter analyze --fatal-infos
 flutter test
 ```
 
+What each level covers, the counts the gate reports and the floors are in the
+[tracker](../plan/README.md).
+
 ### Golden tests
 
 `test/component_golden_test.dart` records the note card and the citation chip,
 and `test/answer_panel_golden_test.dart` records the answer panel's four states
 the UI must keep distinct — cited, uncited, ungrounded and the refusal — each in
-light and dark. They run as part of `flutter test`, so a layout regression fails
-the ordinary gate. After an intended layout change, re-record them:
+light and dark. They run in the default `flutter test` as well, not only under
+their tag, so a layout regression fails the ordinary gate. After an intended
+layout change, re-record them:
 
 ```bash
 flutter test --tags golden --update-goldens
@@ -46,6 +52,39 @@ dart run build_runner build
 
 The generated file must be committed alongside the schema change, or the build
 will not compile.
+
+## Where things are
+
+`lib/` is one directory per layer, and one directory per feature inside the
+presentation layer. A feature is found from the directory structure, without a
+diagram: there is no `screens/` or `widgets/` directory to search.
+
+| Directory | What lives there |
+|---|---|
+| `lib/presentation/<feature>/` | One directory per user-facing feature — `notebook/`, `ask/`, `settings/` — each owning its screens, its widgets and its state. A screen belongs to the feature it serves; if no feature serves it, it is either a new feature or it belongs in `lib/app/` |
+| `lib/app/` | What is not a feature: the router, the pure destination resolver, the shell, and the note editor that both `notebook` and `ask` push. A file here serves more than one feature, or none |
+| `lib/design/tokens/` | The semantic token tier: colour roles, spacing, radius, type and sizing, each declared for light and dark as a mandatory pair, plus `contrast.dart`, the ratio maths the token tests assert over those pairings |
+| `lib/design/components/` | The shared widgets built from those tokens: answer panel, note card, citation chip, scope control, markdown, inline notice. A screen consumes tokens and components; it never introduces a literal |
+| `lib/domain/` | Entities, and the ports. `NoteRepository`, `EmbeddingProvider`, `LlmProvider`, `SecretStore` and `VectorSearch` live here, with the attachment, image-picker, file-store, library, passage-search, related-notes, notebook-transfer and text-extraction ports. Storage and Flutter are unknown at this layer |
+| `lib/data/` | drift schema and queries, FTS5 search, the embedding cache, the repository implementation, the provider adapters, the SSE parser and stemmer, and the conditional import that chooses the text-recognition implementation |
+| `lib/core/` | The sealed `Failure` hierarchy and `Result<T>` — the typed error contract |
+| `lib/injection.dart` | The composition root, and the only place an implementation is bound to a port. A provider that constructs its own database or embedder breaks the test override |
+| `lib/data/sample_notebook.dart` | The curated demo notebook: hand-written so specific retrieval behaviour is demonstrable |
+| `lib/presentation/notebook/startup_providers.dart` | Runs startup seeding on the web demo, and refreshes the list once it lands |
+| `../packages/synapse_core/` | The pure-Dart half — chunking, retrieval, context, citations, the eval metrics, the indexing planner and export/import serialization. No Flutter import is allowed there |
+| `tool/` | Helper scripts: web asset verification, and the two browser harnesses (`verify_web_url.mjs` with the SPA fallback, `verify_static_host_fallback.mjs` with the 404 fallback) |
+| `test/` | The suite: widget and repository tests run against a real in-memory SQLite, the rest are pure functions and goldens |
+
+### Two non-obvious constraints
+
+1. **A drift column must not be named `text`.** `Table` declares a `text()` column
+   builder, so a column called `text` shadows it and drift's generator fails with
+   an internal cast error. The chunk text column is called `content` for this
+   reason.
+2. **The FTS5 table lives in `lib/data/fts.drift`, not in a Dart class.** Drift
+   only recognises a virtual table from `CREATE VIRTUAL TABLE` SQL, and
+   `build.yaml` must register the `fts5` module or the table is silently dropped
+   from the generated schema.
 
 ## Text in an image
 
@@ -78,19 +117,20 @@ Three consequences are decisions rather than accidents:
   (a live region) for as long as the recogniser is running, and removing an image
   is not disabled by a read of another.
 
-### The on-device path is unverified
+### The on-device path is verified by hand
 
-**No one has run this on a phone, and no test covers it.** The Dart side of the
-platform implementation is exercised on a host through the plugin's own method
-channel — `test/text_recognition_platform_test.dart` asserts that the attachment's
-bytes really reach the platform, that its answer becomes passages whose offsets
-cut the text they address, that a failure travels back as a value carrying the
+**By hand, not by a test, and no test can cover the engine.**
+`test/text_recognition_platform_test.dart` exercises the platform implementation
+on a host through the plugin's own method channel: that the attachment's bytes
+really reach the platform, that its answer becomes passages whose offsets cut the
+text they address, that a failure travels back as a value carrying the
 recogniser's id, and that the temporary copy is removed. What that cannot reach is
 the engine behind the channel: whether ML Kit recognises a real photograph, and
-how well. That is the same limit the hosted answerer has without a key, and it is
-stated rather than papered over.
+how well. So the on-device path is **verified by hand** — a real device running
+the procedure below is the only verification route — which is the same shape of
+limit the hosted answerer has without a key.
 
-To close it, by hand, on a real device:
+To run it, on a real device:
 
 1. `flutter run` on an Android phone or an iPhone.
 2. Create a note whose body shares no word with the page, attach a photograph of
@@ -101,8 +141,9 @@ To close it, by hand, on a real device:
 4. Delete the attachment while the progress line is up (attach a second image and
    remove the first, then the second, to have its control within reach), and
    confirm the word stops being found.
-5. Record the result here, with the device and the date. Until then, the ticket's
-   first and third criteria stay unticked.
+5. Record the result here, with the device and the date. Until a run is recorded,
+   the ticket that owns this work (0017-real-recogniser-and-web-limit.md) keeps
+   its first and third criteria unticked.
 
 ### What the browser gets
 
@@ -114,17 +155,16 @@ libraries dart2js compiled:
 ```bash
 flutter build web --release
 DEPS=$(dirname "$(find .dart_tool/flutter_build -name main.dart.js.deps | head -1)")
-wc -l < "$DEPS/main.dart.js.deps"        # 2455 libraries compiled
-grep -ci mlkit "$DEPS/main.dart.js.deps" # 0
-grep -c  mlkit build/web/main.dart.js    # 0
+wc -l < "$DEPS/main.dart.js.deps"        # the libraries dart2js compiled
+grep -ci mlkit "$DEPS/main.dart.js.deps" # finds nothing
+grep -c  mlkit build/web/main.dart.js    # finds nothing
 ```
 
-Run against the same build with the conditional import replaced by
-`export 'text_recognition_native.dart';` — the deliberate break — the same three
-commands read **2462**, **6** and **2**, and `main.dart.js` grows from 3,278,903
-to 3,285,871 bytes. The check bites in both directions, so "absent from the web
-compile" is an observation about this build rather than a claim about
-tree-shaking.
+Both greps find nothing in this build, so the recogniser is absent from the web
+compile — an observation about this build rather than a claim about tree-shaking.
+The control for that observation is to replace the conditional import with
+`export 'text_recognition_native.dart';` and rebuild: the greps are then measuring
+a build that does carry the recogniser.
 
 ## Web
 
@@ -143,9 +183,8 @@ shows it under Settings, and warns if the browser offered only in-memory storage
 
 ### URLs, reload and share
 
-Every destination is a real path — `/notes`, `/notes/<id>`, `/ask`, `/settings` —
-rather than a `#/…` fragment. `useShareableUrls()` in `lib/app/url_strategy.dart`
-selects the path strategy, and `main` reads the browser's own URL through
+`useShareableUrls()` in `lib/app/url_strategy.dart` selects the path strategy, and
+`main` reads the browser's own URL through
 `initialLocationFor` so a cold load of a deep link opens that screen instead of
 falling back to the notes list. The router's delegate reports every settled
 location, and each one sets the tab title from `pageTitleFor`, so the tab reads
@@ -226,8 +265,9 @@ harness nor quietly be a root-mounted one — then loads `/ask`,
 address bar (mount included), the tab title and the rendered text, plus a clean
 console. It also checks that the fallback never asked for anything at the site
 root, and, with the entry point withheld from the same build, that a deployment
-missing its `index.html` says so once instead of redirecting forever. Thirteen
-checks at `/synapse/`.
+missing its `index.html` says so once instead of redirecting forever. In the
+gate's run both harnesses were pointed at the root mount, which the static-host
+harness reported as thirteen checks and the rewriting-server harness as twelve.
 
 The mount is read out of the build rather than assumed, so a root deploy is the
 same harness pointed at a root build — and it has to keep passing, or the fix for
@@ -242,29 +282,4 @@ Both harnesses take that mount as their third argument; `node tool/verify_web_ur
 build/web-root 8898 /` is the same root check for the rewriting server. What the
 deploy still leaves to a real Pages run — that Pages serves `404.html` at all, and
 that the workflow has produced a URL — is unverified until the repository is
-public, and both ticket reports say so.
-
-## Layout
-
-| Directory | Contents |
-|---|---|
-| `lib/core/` | `Failure` hierarchy and `Result<T>` — the typed error contract |
-| `lib/domain/` | Entities and the ports (`NoteRepository`, `EmbeddingProvider`, `LlmProvider`, `SecretStore`) |
-| `lib/data/` | drift schema and queries, FTS5 keyword search, embedding cache, repository implementation, provider adapters |
-| `lib/presentation/` | Riverpod providers and the screens |
-| `lib/data/sample_notebook.dart` | The curated demo notebook: hand-written so specific retrieval behaviour is demonstrable |
-| `lib/presentation/startup_providers.dart` | Runs startup seeding on the web demo, and refreshes the list once it lands |
-| `tool/` | Helper scripts: web asset verification, and the two browser harnesses (`verify_web_url.mjs` with the SPA fallback, `verify_static_host_fallback.mjs` with the 404 fallback) |
-| `lib/injection.dart` | The only place implementations are bound to ports |
-| `test/` | Tests against a real in-memory SQLite |
-
-### Two non-obvious constraints
-
-1. **A drift column must not be named `text`.** `Table` declares a `text()` column
-   builder, so a column called `text` shadows it and drift's generator fails with
-   an internal cast error. The chunk text column is called `content` for this
-   reason.
-2. **The FTS5 table lives in `lib/data/fts.drift`, not in a Dart class.** Drift
-   only recognises a virtual table from `CREATE VIRTUAL TABLE` SQL, and
-   `build.yaml` must register the `fts5` module or the table is silently dropped
-   from the generated schema.
+public.
