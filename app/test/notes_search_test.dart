@@ -12,6 +12,7 @@ import 'package:synapse_app/data/note_repository_impl.dart';
 import 'package:synapse_app/data/providers.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/entities.dart';
+import 'package:synapse_app/domain/library.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/injection.dart';
 import 'package:synapse_core/synapse_core.dart';
@@ -101,6 +102,10 @@ class FailingSearchRepository implements NoteRepository {
   }) async => const Err(StorageFailure('the keyword index could not be read'));
 
   @override
+  Future<Result<Set<String>>> noteIdsForScope(SearchScope scope) =>
+      inner.noteIdsForScope(scope);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -125,6 +130,10 @@ class NeverAnsweringSearchRepository implements NoteRepository {
     await _never.future;
     return const Ok(<RetrievedPassage>[]);
   }
+
+  @override
+  Future<Result<Set<String>>> noteIdsForScope(SearchScope scope) =>
+      inner.noteIdsForScope(scope);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -7,6 +7,7 @@ export 'components/marked_text.dart';
 export 'components/markdown_text.dart';
 export 'components/markdown_view.dart';
 export 'components/note_card.dart';
+export 'components/scope_control.dart';
 export 'synapse_theme.dart';
 export 'tokens/color_tokens.dart';
 export 'tokens/contrast.dart';

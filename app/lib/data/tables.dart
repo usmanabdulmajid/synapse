@@ -16,8 +16,49 @@ class Notes extends Table {
 
   IntColumn get revision => integer().withDefault(const Constant(1))();
 
+  TextColumn get notebookId => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
+}
+
+@DataClassName('NotebookRow')
+class Notebooks extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get name => text()();
+
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DataClassName('TagRow')
+class Tags extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get name => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {name},
+  ];
+}
+
+@DataClassName('NoteTagRow')
+class NoteTags extends Table {
+  TextColumn get noteId =>
+      text().references(Notes, #id, onDelete: KeyAction.cascade)();
+
+  TextColumn get tagId =>
+      text().references(Tags, #id, onDelete: KeyAction.cascade)();
+
+  @override
+  Set<Column<Object>> get primaryKey => {noteId, tagId};
 }
 
 @DataClassName('ChunkRow')

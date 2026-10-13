@@ -135,6 +135,8 @@ abstract final class SynapseSizing {
 
   static const double tapTargetMin = 48;
 
+  static const double fieldSm = 160;
+
   static const List<ScaleStep> steps = [
     ScaleStep('glyphSm', glyphSm),
     ScaleStep('glyphMd', glyphMd),
@@ -145,6 +147,7 @@ abstract final class SynapseSizing {
     ScaleStep('barSm', barSm),
     ScaleStep('barLg', barLg),
     ScaleStep('tapTargetMin', tapTargetMin),
+    ScaleStep('fieldSm', fieldSm),
   ];
 }
 

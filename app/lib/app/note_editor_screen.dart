@@ -14,6 +14,7 @@ import '../presentation/notebook/indexing_providers.dart';
 import '../presentation/notebook/notes_providers.dart';
 import 'destinations.dart';
 import 'note_delete.dart';
+import 'note_library.dart';
 import 'related_notes_region.dart';
 
 class NoteEditorScreen extends ConsumerStatefulWidget {
@@ -357,6 +358,9 @@ class _EditorBody extends StatelessWidget {
                     ),
                   ),
           ),
+          const SizedBox(height: SynapseSpacing.md),
+
+          NoteLibraryRegion(noteId: noteId),
           const SizedBox(height: SynapseSpacing.md),
 
           RelatedNotesRegion(noteId: noteId),

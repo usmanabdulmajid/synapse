@@ -3,6 +3,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
 
 import 'tables.dart';
 import 'vector_codec.dart';
@@ -81,16 +82,32 @@ class PendingChunk {
   final int end;
 }
 
-@DriftDatabase(tables: [Notes, Chunks, EmbeddingCache], include: {'fts.drift'})
+@DriftDatabase(
+  tables: [Notes, Chunks, EmbeddingCache, Notebooks, Tags, NoteTags],
+  include: {'fts.drift'},
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
+
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
     onCreate: (m) async {
       await m.createAll();
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.createTable(notebooks);
+        await m.createTable(tags);
+        await m.createTable(noteTags);
+
+        await m.addColumn(notes, notes.notebookId);
+      }
     },
   );
 
@@ -141,8 +158,141 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  Future<void> setNoteNotebook(String noteId, String? notebookId) async {
+    await (update(notes)..where((t) => t.id.equals(noteId))).write(
+      NotesCompanion(notebookId: Value(notebookId)),
+    );
+  }
+
   Future<ChunkRow?> chunkById(String id) {
     return (select(chunks)..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
+  Future<List<NotebookRow>> allNotebooks() {
+    return (select(
+      notebooks,
+    )..orderBy([(t) => OrderingTerm.asc(t.updatedAt)])).get();
+  }
+
+  Future<String> upsertNotebook({String? id, required String name}) async {
+    final notebookId = id ?? const Uuid().v4();
+    await into(notebooks).insertOnConflictUpdate(
+      NotebooksCompanion.insert(
+        id: notebookId,
+        name: name,
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    return notebookId;
+  }
+
+  Future<int> deleteNotebook(String id) {
+    return transaction(() async {
+      final unfiled =
+          await (update(notes)..where((t) => t.notebookId.equals(id))).write(
+            const NotesCompanion(notebookId: Value(null)),
+          );
+      await (delete(notebooks)..where((t) => t.id.equals(id))).go();
+      return unfiled;
+    });
+  }
+
+  Future<Map<String, int>> noteCountByNotebook() async {
+    final rows = await customSelect(
+      '''
+      SELECT notebook_id AS notebook_id, COUNT(*) AS n
+      FROM notes
+      WHERE notebook_id IS NOT NULL
+      GROUP BY notebook_id
+      ''',
+      readsFrom: {notes},
+    ).get();
+    return {
+      for (final row in rows)
+        row.read<String>('notebook_id'): row.read<int>('n'),
+    };
+  }
+
+  Future<List<TagRow>> allTags() {
+    return (select(tags)..orderBy([(t) => OrderingTerm.asc(t.name)])).get();
+  }
+
+  Future<List<TagRow>> tagsForNote(String noteId) {
+    return customSelect(
+      '''
+      SELECT t.id AS id, t.name AS name
+      FROM note_tags nt
+      JOIN tags t ON t.id = nt.tag_id
+      WHERE nt.note_id = ?1
+      ORDER BY t.name
+      ''',
+      variables: [Variable.withString(noteId)],
+      readsFrom: {tags, noteTags},
+    ).map(_readTag).get();
+  }
+
+  TagRow _readTag(QueryRow row) =>
+      TagRow(id: row.read<String>('id'), name: row.read<String>('name'));
+
+  Future<void> setNoteTags(String noteId, Iterable<String> names) {
+    final wanted = <String>{};
+    for (final name in names) {
+      final folded = name.trim().toLowerCase();
+      if (folded.isNotEmpty) wanted.add(folded);
+    }
+
+    return transaction(() async {
+      await (delete(noteTags)..where((t) => t.noteId.equals(noteId))).go();
+
+      for (final name in wanted) {
+        final existing = await (select(
+          tags,
+        )..where((t) => t.name.equals(name))).getSingleOrNull();
+        final tagId = existing?.id ?? const Uuid().v4();
+        if (existing == null) {
+          await into(tags).insert(TagsCompanion.insert(id: tagId, name: name));
+        }
+        await into(noteTags).insert(
+          NoteTagsCompanion.insert(noteId: noteId, tagId: tagId),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+
+      await _pruneUnusedTags();
+    });
+  }
+
+  Future<void> _pruneUnusedTags() async {
+    await customUpdate(
+      '''
+      DELETE FROM tags
+      WHERE NOT EXISTS (
+        SELECT 1 FROM note_tags nt WHERE nt.tag_id = tags.id
+      )
+      ''',
+      updates: {tags},
+    );
+  }
+
+  Future<List<String>> noteIdsInNotebook(String notebookId) {
+    return customSelect(
+      'SELECT id FROM notes WHERE notebook_id = ?1',
+      variables: [Variable.withString(notebookId)],
+      readsFrom: {notes},
+    ).map((row) => row.read<String>('id')).get();
+  }
+
+  Future<List<String>> noteIdsWithTag(String tagName) {
+    return customSelect(
+      '''
+      SELECT nt.note_id AS note_id
+      FROM note_tags nt
+      JOIN tags t ON t.id = nt.tag_id
+      WHERE t.name = ?1
+      ''',
+      variables: [Variable.withString(tagName.trim().toLowerCase())],
+      readsFrom: {noteTags, tags},
+    ).map((row) => row.read<String>('note_id')).get();
   }
 
   Future<List<KeywordHit>> searchKeyword(String ftsQuery, int limit) {

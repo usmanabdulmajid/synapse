@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../design/design.dart';
 import '../../domain/entities.dart';
+import '../../domain/library.dart';
+import '../../presentation/notebook/library_providers.dart';
 import '../../presentation/notebook/notes_providers.dart';
 import '../../presentation/notebook/startup_providers.dart';
 import 'destinations.dart';
@@ -50,10 +52,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
             if (!_isSearching) {
               _searchController.clear();
               ref.read(searchProvider.notifier).clear();
+
+              ref.read(searchScopeProvider.notifier).clear();
             }
           },
           onChanged: (value) => ref.read(searchProvider.notifier).search(value),
         ),
+        if (_isSearching) const _ScopeRow(),
         Expanded(
           child: _isSearching
               ? const _SearchResults()
@@ -71,6 +76,40 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ScopeRow extends ConsumerWidget {
+  const _ScopeRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scope = ref.watch(searchScopeProvider);
+    final notebooks = ref.watch(notebooksProvider).value ?? const <Notebook>[];
+    final tags = ref.watch(allTagsProvider).value ?? const <Tag>[];
+
+    final options = <ScopeOption<SearchScope>>[
+      const ScopeOption(label: 'All notes', scope: SearchScope.all),
+      for (final notebook in notebooks)
+        ScopeOption(
+          label: notebook.name,
+          scope: SearchScope.notebook(notebook.id),
+        ),
+      for (final tag in tags)
+        ScopeOption(label: '#${tag.name}', scope: SearchScope.tag(tag.name)),
+    ];
+
+    final selected = options.firstWhere(
+      (option) => option.scope == scope,
+      orElse: () => options.first,
+    );
+
+    return ScopeControl<SearchScope>(
+      options: options,
+      selected: selected,
+      onSelected: (option) =>
+          ref.read(searchScopeProvider.notifier).set(option.scope),
     );
   }
 }

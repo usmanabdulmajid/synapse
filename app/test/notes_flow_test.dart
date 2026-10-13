@@ -23,6 +23,16 @@ String locationOf(WidgetTester tester) {
       .toString();
 }
 
+Finder editorTitleField() => find.byWidgetPredicate(
+  (widget) =>
+      widget is TextField && widget.decoration?.labelText == 'Note title',
+);
+
+Finder editorBodyField() => find.byWidgetPredicate(
+  (widget) =>
+      widget is TextField && widget.decoration?.labelText == 'Note body',
+);
+
 DriftNoteRepository repositoryFor(AppDatabase database) => DriftNoteRepository(
   database: database,
   embeddingProviderId: LocalHashEmbeddingProvider().providerId,
@@ -104,9 +114,9 @@ void main() {
       await pumpApp(tester, database);
       await startNewNote(tester);
 
-      await tester.enterText(find.byType(TextField).first, 'Bike chain');
+      await tester.enterText(editorTitleField(), 'Bike chain');
       await tester.enterText(
-        find.byType(TextField).last,
+        editorBodyField(),
         'Replace the chain at two thousand kilometres.',
       );
       await settleSave(tester);
@@ -162,7 +172,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      await tester.enterText(find.byType(TextField).last, 'Now it says more.');
+      await tester.enterText(editorBodyField(), 'Now it says more.');
       await settleSave(tester);
 
       expect(locationOf(tester), '/notes/probe');

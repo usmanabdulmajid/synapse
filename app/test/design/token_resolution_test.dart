@@ -219,6 +219,8 @@ void main() {
           'barSm': 56,
           'barLg': 64,
           'tapTargetMin': 48,
+
+          'fieldSm': 160,
         },
       };
 

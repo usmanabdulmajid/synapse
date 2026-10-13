@@ -4,8 +4,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/entities.dart';
+import '../../domain/library.dart';
 import '../../injection.dart';
 import 'indexing_providers.dart';
+import 'library_providers.dart';
+
+final libraryRevisionProvider = NotifierProvider<LibraryRevision, int>(
+  LibraryRevision.new,
+);
+
+class LibraryRevision extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state = state + 1;
+}
 
 class NotesNotifier extends AsyncNotifier<List<Note>> {
   @override
@@ -61,16 +74,23 @@ final notesProvider = AsyncNotifierProvider<NotesNotifier, List<Note>>(
 );
 
 class SearchResults {
-  const SearchResults({required this.query, required this.passages});
+  const SearchResults({
+    required this.query,
+    required this.passages,
+    this.scope = SearchScope.all,
+  });
 
   final String query;
 
   final List<RetrievedPassage> passages;
 
+  final SearchScope scope;
+
   bool get isUnsearched => query.trim().isEmpty;
 
   @override
-  String toString() => 'SearchResults("$query", ${passages.length} passages)';
+  String toString() =>
+      'SearchResults("$query", ${passages.length} passages, $scope)';
 }
 
 class SearchNotifier extends AsyncNotifier<SearchResults> {
@@ -79,16 +99,29 @@ class SearchNotifier extends AsyncNotifier<SearchResults> {
   @override
   Future<SearchResults> build() async {
     final query = _query;
+    final scope = ref.watch(searchScopeProvider);
     if (query.trim().isEmpty) {
       return const SearchResults(query: '', passages: <RetrievedPassage>[]);
     }
-    final passages = await ref.watch(passageSearchProvider)(query);
-    return SearchResults(query: query, passages: passages);
+
+    final ids = await ref.watch(noteRepositoryProvider).noteIdsForScope(scope);
+    final inScope = ids.getOrElse((failure) => throw failure.userMessage);
+
+    final passages = await ref.watch(passageSearchProvider)(
+      query,
+      noteIds: inScope,
+    );
+    return SearchResults(query: query, passages: passages, scope: scope);
   }
 
   void search(String query) {
     _query = query;
     ref.invalidateSelf();
+  }
+
+  Future<void> rerun() async {
+    ref.invalidateSelf();
+    await future.then<void>((_) {}, onError: (Object _) {});
   }
 
   void clear() {
