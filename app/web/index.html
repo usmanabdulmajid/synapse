@@ -20,6 +20,47 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
 
   <!--
+    The other end of `web/404.html`, and half of why a deep link survives a
+    static host.
+
+    A static host serves `404.html` for a path it cannot find, and that page
+    navigates here — the app's real entry point — carrying the original location
+    in `synapse_path` and `synapse_query`. This runs before anything else: the
+    Flutter loader is `async` and this is not, so by the time the app reads
+    `Uri.base` the address bar holds the shared link again and the router opens
+    the destination on its first frame.
+
+    `history.replaceState`, not a second navigation: the fallback must not add a
+    history entry, or the browser's Back button would bounce between the app and
+    the redirect instead of leaving the app. It also means the entry point's own
+    `<base href>` is left alone — `Uri.base` on the web is the document's base
+    URL, so rewriting the location without touching the base is exactly the
+    combination the app needs.
+
+    A normal load of this page carries no such parameters and this block does
+    nothing. It is deliberately tiny and dependency-free: it is the only
+    Dart-free logic the deploy depends on.
+  -->
+  <script>
+    (function () {
+      'use strict';
+      var params = new URLSearchParams(window.location.search);
+      // Only the pair `404.html` writes restores anything.
+      if (!params.has('synapse_path')) return;
+      var path = params.get('synapse_path');
+      // A path, not an absolute URL: anything else is not a location this app
+      // can open, and is left for the router's own unknown-location redirect.
+      if (path.charAt(0) !== '/') return;
+      var query = params.get('synapse_query');
+      window.history.replaceState(
+        null,
+        '',
+        path + (query ? '?' + query : ''),
+      );
+    })();
+  </script>
+
+  <!--
     What the app is, for a shared link.
 
     The tab title follows the destination at runtime, but the description cannot:

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    The static-host fallback, and the reason a deep link works on GitHub Pages.
+
+    Ticket 0010 gave every destination a real path — `/notes`, `/ask`,
+    `/notes/<id>` — and verified it against a local server, which answers an
+    unknown path with `index.html`. A static host does not: a path is a request
+    for a file, and there is no `/notes/house` on disk. GitHub Pages has no
+    rewrite rule, so for a path it cannot find it serves this file, `404.html`,
+    out of the published output.
+
+    This page's whole job is to hand the browser to the app without losing the
+    location that was asked for:
+
+      1. read the path and the query string the request carried;
+      2. go to the app's entry point, carrying both in parameters;
+      3. leave `index.html` to put the original path back in the address bar
+         before Flutter boots. The restore lives there because a document's URL
+         belongs to the document that is loading: rewriting it here and then
+         navigating away discards the rewrite, which is the trap that makes a
+         first attempt at this look like it works and then open the wrong screen.
+
+    `location.replace`, not `assign`: the dead link is replaced by the app
+    rather than left behind in the history stack, so Back still leaves the app.
+
+    No relative URL is used here and no base href is set here, so this file is
+    correct at any depth it is served from. The entry point is the site root:
+    that is where `index.html` is in the published output. A deploy under a
+    sub-path (`--base-href /synapse/`) would need that path here as well, and is
+    called out in `app/README.md` rather than guessed at, because the path a
+    site is served from is not something a 404 page can see.
+
+    The fragment is deliberately not carried across. This app routes on the
+    path — that is the whole point of ticket 0010 — so `#…` names nothing, and
+    passing it on would suggest a fragment route the app does not have. The
+    query string is carried, because that is what a citation span uses.
+  -->
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <title>Synapse</title>
+  <script>
+    (function () {
+      'use strict';
+
+      var path = window.location.pathname;
+      var query = window.location.search.replace(/^\?/, '');
+
+      // Already at the entry point: the app itself is missing from this
+      // deployment. There is nothing left to redirect to, and redirecting to
+      // this page again would loop, so stop and say so.
+      if (path === '/' || path === '/index.html') {
+        document.write(
+          '<p>Synapse could not load: the app entry point is missing from this ' +
+            'deployment.</p>',
+        );
+        return;
+      }
+
+      window.location.replace(
+        '/?synapse_redirect=1' +
+          '&synapse_path=' +
+          encodeURIComponent(path) +
+          (query ? '&synapse_query=' + encodeURIComponent(query) : ''),
+      );
+    })();
+  </script>
+</head>
+<body>
+  <p>Opening Synapse…</p>
+</body>
+</html>

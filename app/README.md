@@ -72,12 +72,26 @@ falling back to the notes list. The router's delegate reports every settled
 location, and each one sets the tab title from `pageTitleFor`, so the tab reads
 `Ask · Synapse` rather than the package name.
 
-Two consequences worth knowing before you deploy:
+Consequences worth knowing before you deploy:
 
-- **The server has to serve `index.html` for a path that is not a file.** A deep
-  link is not a file on disk. `flutter run -d chrome` does this; a plain static
-  host does not, and GitHub Pages in particular has no rewrite rule. This is
-  unverified for Pages, because the deploy workflow has never run.
+- **A static host serves `404.html` for a path that is not a file, so the fallback
+  is what makes a deep link work there.** `flutter run -d chrome` serves
+  `index.html` for an unknown path; a plain static host does not, and GitHub Pages
+  in particular has no rewrite rule. `web/404.html` is that fallback: it reads the
+  path and query the request carried, navigates to the entry point with both in
+  parameters, and the small inline script in `web/index.html` puts the original
+  location back with `history.replaceState` before Flutter boots, so the shared
+  link still reads as the screen it opens.
+- **That fallback is verified against a local static server, not against Pages.**
+  `tool/verify_static_host_fallback.mjs` serves `build/web` with no rewrite rule —
+  unknown path means `404.html` and HTTP 404 — so the fallback is the thing that
+  runs. It cannot verify that Pages is configured to serve `404.html`, or that the
+  deploy has ever run: that is unverified until the repository is public and the
+  Pages workflow has produced a URL.
+- **It assumes the site root.** `web/404.html` sends the browser to `/`, which is
+  where `index.html` is in the published output. A deploy under a sub-path
+  (`--base-href /synapse/`) would need that path in `web/404.html` too; the path a
+  site is served from is not something a 404 page can see.
 - **The title follows the destination; the description does not.** A crawler that
   unfurls a link never runs the app, so `web/index.html` carries the description
   and Open Graph tags that say what the app is.
@@ -108,6 +122,22 @@ each screen renders its own text; an unknown deep link lands on the notes list; 
 reload keeps the screen; the browser's back and forward move the app; and no page
 logs an uncaught exception. That command is the evidence for this section.
 
+That harness serves `build/web` with a **rewriting** server, which answers an
+unknown path with `index.html`. A static host does not, so the fallback is checked
+by a second command that serves the same build the other way:
+
+```bash
+node tool/verify_static_host_fallback.mjs   # 404.html for unknown paths, with HTTP 404
+```
+
+It asserts the premise first — that an unknown path really was answered with
+`404.html`, so the run cannot silently become the rewriting harness — then loads
+`/ask`, `/notes/<id>?start=10&end=20` and `/settings` through it and reads back the
+address bar, the tab title and the rendered text, plus a clean console. It also
+checks the served fallback is byte-identical to the one committed under `web/`.
+Nine checks; the ticket-0021 report names which acceptance criteria that leaves to
+the deploy.
+
 ## Layout
 
 | Directory | Contents |
@@ -118,7 +148,7 @@ logs an uncaught exception. That command is the evidence for this section.
 | `lib/presentation/` | Riverpod providers and the screens |
 | `lib/data/sample_notebook.dart` | The curated demo notebook: hand-written so specific retrieval behaviour is demonstrable |
 | `lib/presentation/startup_providers.dart` | Runs startup seeding on the web demo, and refreshes the list once it lands |
-| `tool/` | Helper scripts (web asset verification) |
+| `tool/` | Helper scripts: web asset verification, and the two browser harnesses (`verify_web_url.mjs` with the SPA fallback, `verify_static_host_fallback.mjs` with the 404 fallback) |
 | `lib/injection.dart` | The only place implementations are bound to ports |
 | `test/` | Tests against a real in-memory SQLite |
 

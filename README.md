@@ -324,8 +324,15 @@ The app uses **path** URLs, not `#/…` fragments: `/notes/house` identifies a
 screen, not a document. That has one deployment consequence. A deep link is not a
 file on disk, so the server has to answer an unknown path with `index.html`. A
 development server does this; a plain static host does not, and **GitHub Pages has
-no rewrite rule** — so the deep links this app now has are unverified on Pages,
-and unverified means unclaimed until the deploy workflow has actually run.
+no rewrite rule**.
+
+`app/web/404.html` is the fallback for that host: Pages serves it for any path it
+cannot find, and it hands the path and its query string back to the app's entry
+point, which restores the original location in the address bar before Flutter
+boots. That mechanism is verified against a local server that really does answer an
+unknown path with `404.html` and a 404. What remains unverified is the deployment:
+that Pages serves this file the same way, and that the workflow has produced a URL
+— both need the repository public, and neither is claimed until then.
 
 The host suite cannot see a URL. `flutter test --platform chrome` does not
 compile, because the database layer reaches `dart:ffi`, which the browser test
@@ -336,7 +343,8 @@ title, the address bar, the rendered text and the console:
 ```bash
 cd app
 flutter build web --release
-node tool/verify_web_url.mjs
+node tool/verify_web_url.mjs                # the SPA-fallback harness
+node tool/verify_static_host_fallback.mjs   # the 404.html harness
 ```
 
 `app/test/url_strategy_test.dart` and `app/test/url_title_wiring_test.dart` cover
