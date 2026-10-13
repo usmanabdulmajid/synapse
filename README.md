@@ -12,7 +12,7 @@ is under [Design decisions](#design-decisions) rather than buried here.
 
 > **Status: works end to end on web and native, not yet published.** Capture,
 > search and ask-a-question all run, with 166 tests in the retrieval core and
-> 137 in the Flutter app. The web build has been run in a real browser against
+> 169 in the Flutter app. The web build has been run in a real browser against
 > real browser storage — not just compiled — and retrieval quality is **measured
 > and gated in the test suite** (recall@5 = 1.00, MRR = 0.82 over nine labelled
 > queries; see [Measured retrieval quality](#measured-retrieval-quality)). One
@@ -231,14 +231,14 @@ flutter test
 The drift-generated database code is committed, so a fresh clone runs the app
 tests with no code-generation step.
 
-**166 core tests** and **132 app tests**.
+**166 core tests** and **169 app tests**.
 
 Measured test-to-implementation ratio, because the figure is worth stating
 precisely rather than as a boast: the retrieval core has **1.5×** as much test
 code as implementation (2,119 vs 1,432 lines), while the Flutter app is at
-**0.5×** (2,811 vs 5,199). The core is where the algorithms live and where
+**0.6×** (3,487 vs 5,473). The core is where the algorithms live and where
 testing pays off most; the app layer is mostly widgets and wiring, and 2,367 of
-its lines — 31% — are drift's generated schema code rather than anything hand
+its lines — 30% — are drift's generated schema code rather than anything hand
 written. Claiming "more tests than code" across the whole repository would be
 false, so this README does not.
 
