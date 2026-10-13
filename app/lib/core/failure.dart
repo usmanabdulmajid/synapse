@@ -103,3 +103,37 @@ final class DemoNotebookConflict extends Failure {
   @override
   bool get isRetryable => false;
 }
+
+final class ImagePickCancelled extends Failure {
+  const ImagePickCancelled();
+
+  @override
+  String get userMessage => 'No image was chosen.';
+
+  @override
+  bool get isRetryable => true;
+}
+
+final class UnreadableAttachmentFailure extends Failure {
+  const UnreadableAttachmentFailure(this.detail);
+
+  final String detail;
+
+  @override
+  String get userMessage => detail;
+
+  @override
+  bool get isRetryable => true;
+}
+
+final class AttachmentTooLargeFailure extends Failure {
+  const AttachmentTooLargeFailure(this.detail);
+
+  final String detail;
+
+  @override
+  String get userMessage => detail;
+
+  @override
+  bool get isRetryable => false;
+}

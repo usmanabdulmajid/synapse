@@ -61,6 +61,26 @@ class NoteTags extends Table {
   Set<Column<Object>> get primaryKey => {noteId, tagId};
 }
 
+@DataClassName('AttachmentRow')
+class Attachments extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get noteId => text()();
+
+  TextColumn get description => text().nullable()();
+
+  TextColumn get mimeType => text()();
+
+  BlobColumn get bytes => blob()();
+
+  IntColumn get byteLength => integer()();
+
+  IntColumn get createdAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DataClassName('ChunkRow')
 class Chunks extends Table {
   TextColumn get id => text()();

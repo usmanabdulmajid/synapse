@@ -83,14 +83,22 @@ class PendingChunk {
 }
 
 @DriftDatabase(
-  tables: [Notes, Chunks, EmbeddingCache, Notebooks, Tags, NoteTags],
+  tables: [
+    Notes,
+    Chunks,
+    EmbeddingCache,
+    Notebooks,
+    Tags,
+    NoteTags,
+    Attachments,
+  ],
   include: {'fts.drift'},
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -107,6 +115,9 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(noteTags);
 
         await m.addColumn(notes, notes.notebookId);
+      }
+      if (from < 3) {
+        await m.createTable(attachments);
       }
     },
   );
@@ -154,6 +165,7 @@ class AppDatabase extends _$AppDatabase {
     await transaction(() async {
       await (delete(chunks)..where((t) => t.noteId.equals(id))).go();
       await (delete(chunkFts)..where((t) => t.noteId.equals(id))).go();
+      await (delete(attachments)..where((t) => t.noteId.equals(id))).go();
       await (delete(notes)..where((t) => t.id.equals(id))).go();
     });
   }
@@ -166,6 +178,41 @@ class AppDatabase extends _$AppDatabase {
 
   Future<ChunkRow?> chunkById(String id) {
     return (select(chunks)..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
+  Future<List<AttachmentRow>> attachmentsFor(String noteId) {
+    return (select(attachments)
+          ..where((t) => t.noteId.equals(noteId))
+          ..orderBy([(t) => OrderingTerm.asc(t.rowId)]))
+        .get();
+  }
+
+  Future<AttachmentRow?> attachmentById(String id) {
+    return (select(
+      attachments,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
+  Future<int> attachmentCount() async {
+    final row = await customSelect(
+      'SELECT COUNT(*) AS n FROM attachments',
+      readsFrom: {attachments},
+    ).getSingle();
+    return row.read<int>('n');
+  }
+
+  Future<AttachmentRow> insertAttachment(
+    AttachmentsCompanion attachment,
+  ) async {
+    await into(attachments).insert(attachment);
+    return (await attachmentById(attachment.id.value))!;
+  }
+
+  Future<bool> deleteAttachment(String id) async {
+    final removed = await (delete(
+      attachments,
+    )..where((t) => t.id.equals(id))).go();
+    return removed > 0;
   }
 
   Future<List<NotebookRow>> allNotebooks() {

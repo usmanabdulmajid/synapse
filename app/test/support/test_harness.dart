@@ -2,9 +2,11 @@ library;
 
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/secret_store.dart';
+import 'package:synapse_app/domain/attachment_picker.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/injection.dart';
 import 'package:synapse_app/main.dart';
@@ -41,6 +43,7 @@ Future<void> pumpApp(
   bool settle = true,
   NoteRepository? repository,
   EmbeddingProvider? embedder,
+  ImagePicker? imagePicker,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -53,6 +56,8 @@ Future<void> pumpApp(
           noteRepositoryProvider.overrideWithValue(repository),
         if (embedder != null)
           activeEmbeddingProviderProvider.overrideWithValue(embedder),
+        if (imagePicker != null)
+          imagePickerProvider.overrideWithValue(imagePicker),
       ],
       child: SynapseApp(initialLocation: initialLocation),
     ),

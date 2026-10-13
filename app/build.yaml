@@ -4,11 +4,19 @@
 # `CREATE VIRTUAL TABLE ... USING fts5` in `lib/data/fts.drift`, which makes the
 # keyword half of hybrid retrieval disappear from the generated schema. The
 # module name must match drift's `SqlModule` enum exactly.
+#
+# The module lives under `sql.options`, not in the older top-level `sqlite:`
+# block: drift_dev 2.35 rejects `sqlite:` when a `sql:` dialect is also present,
+# and `drift_dev schema dump` — the command that captures a version's schema
+# before the next migration — reads this file through that stricter path and
+# fails on the old shape.
 targets:
   $default:
     builders:
       drift_dev:
         options:
-          sqlite:
-            modules:
-              - fts5
+          sql:
+            dialect: sqlite
+            options:
+              modules:
+                - fts5

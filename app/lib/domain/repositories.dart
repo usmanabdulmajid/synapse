@@ -3,6 +3,8 @@ library;
 import 'dart:typed_data';
 
 import '../core/result.dart';
+import 'attachment_picker.dart';
+import 'attachments.dart';
 import 'entities.dart';
 import 'library.dart';
 
@@ -45,6 +47,16 @@ abstract interface class NoteRepository {
   Future<Result<void>> setNotebookOn(String noteId, String? notebookId);
 
   Future<Result<Set<String>>> noteIdsForScope(SearchScope scope);
+
+  Future<Result<NoteAttachments>> attachmentsOn(String noteId);
+
+  Future<Result<String>> attachImage({
+    required String noteId,
+    required ImagePickResult picked,
+    String? description,
+  });
+
+  Future<Result<void>> removeAttachment(String attachmentId);
 }
 
 abstract interface class EmbeddingProvider {

@@ -11,6 +11,8 @@ import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/note_repository_impl.dart';
 import 'package:synapse_app/data/providers.dart';
 import 'package:synapse_app/data/vector_search_service.dart';
+import 'package:synapse_app/domain/attachment_picker.dart';
+import 'package:synapse_app/domain/attachments.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/library.dart';
 import 'package:synapse_app/domain/passage_search.dart';
@@ -484,4 +486,23 @@ class _AlwaysFailingRepository implements NoteRepository {
 
   @override
   Future<Result<Chunk>> getChunk(String chunkId) => _real.getChunk(chunkId);
+
+  @override
+  Future<Result<NoteAttachments>> attachmentsOn(String noteId) =>
+      _real.attachmentsOn(noteId);
+
+  @override
+  Future<Result<String>> attachImage({
+    required String noteId,
+    required ImagePickResult picked,
+    String? description,
+  }) => _real.attachImage(
+    noteId: noteId,
+    picked: picked,
+    description: description,
+  );
+
+  @override
+  Future<Result<void>> removeAttachment(String attachmentId) =>
+      _real.removeAttachment(attachmentId);
 }

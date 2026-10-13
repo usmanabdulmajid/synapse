@@ -72,6 +72,8 @@ final class Err<T> extends Result<T> {
 Result<T> guard<T>(T Function() body) {
   try {
     return Ok(body());
+  } on Failure catch (failure) {
+    return Err(failure);
   } on Object catch (error) {
     return Err(StorageFailure(error.toString()));
   }
@@ -80,6 +82,8 @@ Result<T> guard<T>(T Function() body) {
 Future<Result<T>> guardAsync<T>(Future<T> Function() body) async {
   try {
     return Ok(await body());
+  } on Failure catch (failure) {
+    return Err(failure);
   } on Object catch (error) {
     return Err(StorageFailure(error.toString()));
   }

@@ -6,12 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import 'data/app_database.dart';
+import 'data/image_picker.dart';
 import 'data/indexer.dart';
 import 'data/note_repository_impl.dart';
 import 'data/providers.dart';
 import 'data/secret_store.dart';
 import 'data/vector_search_service.dart';
 import 'domain/ask_question.dart';
+import 'domain/attachment_picker.dart';
 import 'domain/passage_search.dart';
 import 'domain/repositories.dart';
 
@@ -64,6 +66,10 @@ final noteRepositoryProvider = Provider<NoteRepository>((ref) {
     embeddingProviderId: ref.watch(activeEmbeddingProviderProvider).providerId,
   );
 });
+
+final imagePickerProvider = Provider<ImagePicker>(
+  (ref) => PlatformImagePicker(),
+);
 
 final chunkingConfigProvider = Provider<ChunkingConfig>(
   (ref) => const ChunkingConfig(),

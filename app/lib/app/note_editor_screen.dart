@@ -11,6 +11,7 @@ import '../design/design.dart';
 import '../domain/entities.dart';
 import '../injection.dart';
 import '../presentation/notebook/indexing_providers.dart';
+import '../presentation/notebook/note_attachments.dart';
 import '../presentation/notebook/notes_providers.dart';
 import 'destinations.dart';
 import 'note_delete.dart';
@@ -361,6 +362,12 @@ class _EditorBody extends StatelessWidget {
           const SizedBox(height: SynapseSpacing.md),
 
           NoteLibraryRegion(noteId: noteId),
+          const SizedBox(height: SynapseSpacing.md),
+
+          NoteAttachmentsRegion(
+            noteId: noteId,
+            noteTitle: title.text.trim().isEmpty ? null : title.text,
+          ),
           const SizedBox(height: SynapseSpacing.md),
 
           RelatedNotesRegion(noteId: noteId),

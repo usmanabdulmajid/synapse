@@ -4,9 +4,12 @@ import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
 import 'package:synapse_core/synapse_core.dart';
+import 'package:uuid/uuid.dart';
 
 import '../core/failure.dart';
 import '../core/result.dart';
+import '../domain/attachment_picker.dart';
+import '../domain/attachments.dart';
 import '../domain/entities.dart';
 import '../domain/library.dart';
 import '../domain/repositories.dart';
@@ -246,6 +249,100 @@ class DriftNoteRepository implements NoteRepository {
             narrow.tagName,
           )).toSet(),
         };
+      });
+
+  @override
+  Future<Result<NoteAttachments>> attachmentsOn(String noteId) =>
+      guardAsync(() async {
+        final rows = await database.attachmentsFor(noteId);
+        final outcomes = <AttachmentOutcome>[];
+        var showable = 0;
+
+        for (final row in rows) {
+          final format = ImageFormat.detect(row.bytes);
+          if (format == null) {
+            outcomes.add(
+              UnreadableAttachment(
+                id: row.id,
+                reason:
+                    'The stored image on this note could not be read, so it is '
+                    'not shown.',
+              ),
+            );
+            continue;
+          }
+          showable++;
+          outcomes.add(
+            ShowableAttachment(
+              ImageAttachment(
+                id: row.id,
+                noteId: row.noteId,
+                description: row.description,
+                mimeType: row.mimeType,
+                bytes: row.bytes,
+              ),
+            ),
+          );
+        }
+
+        return NoteAttachments(
+          outcomes: outcomes,
+          summary: AttachmentSummary(total: rows.length, showable: showable),
+        );
+      });
+
+  @override
+  Future<Result<String>> attachImage({
+    required String noteId,
+    required ImagePickResult picked,
+    String? description,
+  }) => guardAsync(() async {
+    final bytes = switch (picked) {
+      PickedImage(:final bytes) => bytes,
+
+      CancelledPick() => throw const ImagePickCancelled(),
+      FailedPick(:final detail) => throw UnreadableAttachmentFailure(detail),
+    };
+
+    if (bytes.length > maxAttachmentBytes) {
+      throw AttachmentTooLargeFailure(
+        'That image is ${inMebibytes(bytes.length)}, which is over the '
+        '${inMebibytes(maxAttachmentBytes)} limit for one attachment.',
+      );
+    }
+
+    final format = ImageFormat.detect(bytes);
+    if (format == null) {
+      throw const UnreadableAttachmentFailure(
+        'That file is not an image this app can show. Attach a PNG, JPEG, GIF '
+        'or WebP.',
+      );
+    }
+
+    final id = const Uuid().v4();
+    final cleaned = description?.trim();
+
+    await database.insertAttachment(
+      AttachmentsCompanion.insert(
+        id: id,
+        noteId: noteId,
+        description: Value(cleaned == null || cleaned.isEmpty ? null : cleaned),
+        mimeType: format.mimeType,
+        bytes: bytes,
+        byteLength: bytes.length,
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    return id;
+  });
+
+  @override
+  Future<Result<void>> removeAttachment(String attachmentId) =>
+      guardAsync(() async {
+        final removed = await database.deleteAttachment(attachmentId);
+        if (!removed) {
+          throw StateError('No attachment with id "$attachmentId".');
+        }
       });
 
   Note _toNote(NoteRow row) => Note(

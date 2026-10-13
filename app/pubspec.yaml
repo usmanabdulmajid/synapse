@@ -41,6 +41,16 @@ dependencies:
   http: ^1.5.0
   flutter_secure_storage: ^11.2.0
 
+  # The platform's own image chooser, behind the `ImagePicker` port.
+  #
+  # The one dependency ticket 0015 adds, and the reason it earns its place: it is
+  # already implemented for every target this app builds for — on web it is an
+  # `<input type="file">` — so the alternative is three hand-written channels for
+  # the same thing. Nothing else in the app depends on it: the port is the
+  # boundary, the fake the tests use is not this package, and the bytes it returns
+  # are validated by code that never sees it.
+  image_picker: ^1.2.4
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
