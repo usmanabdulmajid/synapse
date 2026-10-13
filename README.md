@@ -11,8 +11,9 @@ binding change behind the same port. The measured evidence for that limitation
 is under [Design decisions](#design-decisions) rather than buried here.
 
 > **Status: works end to end on web and native, not yet published.** Capture,
-> search and ask-a-question all run, with 188 tests in the retrieval core and
-> 343 in the Flutter app. The web build has been run in a real browser against
+> search and ask-a-question all run, and the gate that proves it is green — the
+> counts live in [Testing](#testing), in one place, so they cannot disagree with
+> themselves. The web build has been run in a real browser against
 > real browser storage — not just compiled — and retrieval quality is **measured
 > and gated in the test suite** (recall@5 = 1.00, MRR = 0.82 over nine labelled
 > queries; see [Measured retrieval quality](#measured-retrieval-quality)). One
@@ -235,7 +236,7 @@ flutter test
 The drift-generated database code is committed, so a fresh clone runs the app
 tests with no code-generation step.
 
-**188 core tests** and **343 app tests**, plus 12 golden images.
+**188 core tests** and **357 app tests**, plus 12 golden images.
 
 Measured test-to-implementation ratio, because the figure is worth stating
 precisely rather than as a boast: the retrieval core has **1.2×** as much test
