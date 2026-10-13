@@ -33,6 +33,8 @@ Future<void> pumpApp(
   WidgetTester tester,
   AppDatabase database, {
   String initialLocation = defaultLocation,
+  bool settle = true,
+  NoteRepository? repository,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -41,10 +43,13 @@ Future<void> pumpApp(
         secretStoreProvider.overrideWithValue(InMemorySecretStore()),
 
         isPublicDemoProvider.overrideWithValue(false),
+        if (repository != null)
+          noteRepositoryProvider.overrideWithValue(repository),
       ],
       child: SynapseApp(initialLocation: initialLocation),
     ),
   );
+  if (!settle) return;
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
 }

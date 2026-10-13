@@ -54,12 +54,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         Expanded(
           child: _isSearching
               ? const _SearchResults()
-              : notes.when(
-                  data: (list) => _NoteList(notes: list),
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (error, _) => _ErrorState(message: '$error'),
-                ),
+              : _NotesBody(notes: notes),
         ),
         _NewNoteButton(onCreated: _openEditor),
       ],
@@ -163,6 +158,22 @@ class _NewNoteButton extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+class _NotesBody extends StatelessWidget {
+  const _NotesBody({required this.notes});
+
+  final AsyncValue<List<Note>> notes;
+
+  @override
+  Widget build(BuildContext context) {
+    if (notes.hasError) return _ErrorState(message: '${notes.error}');
+    final list = notes.value;
+    if (list == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return _NoteList(notes: list);
   }
 }
 

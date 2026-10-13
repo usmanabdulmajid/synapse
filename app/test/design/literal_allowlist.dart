@@ -1,7 +1,6 @@
 library;
 
 const Map<String, int> allowedScreenLiterals = {
-  'lib/presentation/ask/ask_screen.dart|radius|radius: 14': 1,
   'lib/presentation/ask/ask_screen.dart|sizing|size: 16': 2,
   'lib/presentation/ask/ask_screen.dart|sizing|size: 48': 1,
   'lib/presentation/ask/ask_screen.dart|spacing|EdgeInsets.all(12)': 1,
@@ -12,7 +11,6 @@ const Map<String, int> allowedScreenLiterals = {
       1,
   'lib/presentation/ask/ask_screen.dart|spacing|EdgeInsets.fromLTRB(16, 8, 16, 8)':
       1,
-  'lib/presentation/ask/ask_screen.dart|spacing|EdgeInsets.only(bottom: 8)': 1,
   'lib/presentation/ask/ask_screen.dart|spacing|EdgeInsets.symmetric(horizontal: 32)':
       1,
   'lib/presentation/ask/ask_screen.dart|spacing|height: 12': 2,

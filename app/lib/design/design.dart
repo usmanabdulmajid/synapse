@@ -1,5 +1,7 @@
 library;
 
+export 'components/citation_chip.dart';
+export 'components/note_card.dart';
 export 'synapse_theme.dart';
 export 'tokens/color_tokens.dart';
 export 'tokens/contrast.dart';

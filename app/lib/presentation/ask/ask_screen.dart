@@ -3,6 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../design/design.dart';
 import '../../domain/entities.dart';
 import '../../injection.dart';
 import 'ask_providers.dart';
@@ -240,41 +241,23 @@ class _SourceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final marker = citations.isEmpty ? null : citations.first.marker;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: CircleAvatar(
-          radius: 14,
-          child: Text(
-            marker == null ? '–' : '$marker',
-            style: theme.textTheme.labelSmall,
-          ),
-        ),
-        title: Text(
-          passage.text,
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall,
-        ),
-        subtitle: Text(
-          'matched on ${passage.matchReason}',
-          style: theme.textTheme.labelSmall,
-        ),
-        onTap: marker == null
-            ? null
-            : () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => NoteEditorScreen(
-                    noteId: passage.noteId,
-                    highlightStart: passage.start,
-                    highlightEnd: passage.end,
-                  ),
+    return NoteCard(
+      citation: CitationChip(marker: marker),
+      title: passage.text,
+      subtitle: 'matched on ${passage.matchReason}',
+      onTap: marker == null
+          ? null
+          : () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => NoteEditorScreen(
+                  noteId: passage.noteId,
+                  highlightStart: passage.start,
+                  highlightEnd: passage.end,
                 ),
               ),
-      ),
+            ),
     );
   }
 }
