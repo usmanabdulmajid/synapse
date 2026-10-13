@@ -60,42 +60,46 @@ final notesProvider = AsyncNotifierProvider<NotesNotifier, List<Note>>(
   NotesNotifier.new,
 );
 
-class SearchNotifier extends AsyncNotifier<List<RetrievedPassage>> {
-  String _query = '';
+class SearchResults {
+  const SearchResults({required this.query, required this.passages});
 
-  String get query => _query;
+  final String query;
+
+  final List<RetrievedPassage> passages;
+
+  bool get isUnsearched => query.trim().isEmpty;
 
   @override
-  Future<List<RetrievedPassage>> build() async => const <RetrievedPassage>[];
+  String toString() => 'SearchResults("$query", ${passages.length} passages)';
+}
 
-  Future<void> search(String query) async {
-    _query = query;
+class SearchNotifier extends AsyncNotifier<SearchResults> {
+  String _query = '';
+
+  @override
+  Future<SearchResults> build() async {
+    final query = _query;
     if (query.trim().isEmpty) {
-      state = const AsyncValue.data(<RetrievedPassage>[]);
-      return;
+      return const SearchResults(query: '', passages: <RetrievedPassage>[]);
     }
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
-      final repository = ref.read(noteRepositoryProvider);
-      final keyword = await repository.searchKeyword(query, limit: 30);
-      if (keyword.isErr) throw keyword.failureOrNull!.userMessage;
+    final passages = await ref.watch(passageSearchProvider)(query);
+    return SearchResults(query: query, passages: passages);
+  }
 
-      final hits = keyword.valueOrNull ?? const <RetrievedPassage>[];
-
-      return hits;
-    });
+  void search(String query) {
+    _query = query;
+    ref.invalidateSelf();
   }
 
   void clear() {
     _query = '';
-    state = const AsyncValue.data(<RetrievedPassage>[]);
+    ref.invalidateSelf();
   }
 }
 
-final searchProvider =
-    AsyncNotifierProvider<SearchNotifier, List<RetrievedPassage>>(
-      SearchNotifier.new,
-    );
+final searchProvider = AsyncNotifierProvider<SearchNotifier, SearchResults>(
+  SearchNotifier.new,
+);
 
 final pendingIndexCountProvider = FutureProvider<int>((ref) async {
   final repository = ref.watch(noteRepositoryProvider);

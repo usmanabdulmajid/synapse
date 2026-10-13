@@ -213,4 +213,118 @@ void main() {
       handle.dispose();
     });
   });
+
+  group('MarkedText', () {
+    List<String> marked(List<InlineSpan> spans) {
+      final runs = <String>[];
+      void walk(InlineSpan span) {
+        if (span is! TextSpan) return;
+        if (span.style?.backgroundColor != null &&
+            (span.text ?? '').isNotEmpty) {
+          runs.add(span.text!);
+        }
+        for (final child in span.children ?? const <InlineSpan>[]) {
+          walk(child);
+        }
+      }
+
+      for (final span in spans) {
+        walk(span);
+      }
+      return runs;
+    }
+
+    TextStyle? firstMarkStyle(WidgetTester tester) {
+      TextStyle? found;
+      final rich = tester.widget<RichText>(
+        find.descendant(
+          of: find.byType(MarkedText),
+          matching: find.byType(RichText),
+        ),
+      );
+      void walk(InlineSpan span) {
+        if (span is! TextSpan || found != null) return;
+        if (span.style?.backgroundColor != null) {
+          found = span.style;
+          return;
+        }
+        for (final child in span.children ?? const <InlineSpan>[]) {
+          walk(child);
+        }
+      }
+
+      walk(rich.text);
+      return found;
+    }
+
+    testWidgets('marks the named range and leaves the rest alone', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        hosted(
+          const MarkedText(
+            'the flowerpot by the door',
+            marks: [TextRange(start: 4, end: 13)],
+          ),
+        ),
+      );
+
+      final rich = tester.widget<RichText>(
+        find.descendant(
+          of: find.byType(MarkedText),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(rich.text.toPlainText(), 'the flowerpot by the door');
+      expect(marked([rich.text]), ['flowerpot']);
+    });
+
+    testWidgets('a range past the end is clamped rather than thrown', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        hosted(
+          const MarkedText('short', marks: [TextRange(start: 3, end: 99)]),
+        ),
+      );
+
+      final rich = tester.widget<RichText>(
+        find.descendant(
+          of: find.byType(MarkedText),
+          matching: find.byType(RichText),
+        ),
+      );
+
+      expect(marked([rich.text]), ['rt']);
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('the mark is a declared role pair in ${brightness.name}', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          hosted(
+            const MarkedText(
+              'the flowerpot',
+              marks: [TextRange(start: 4, end: 13)],
+            ),
+            brightness: brightness,
+          ),
+        );
+
+        final scheme = brightness == Brightness.light
+            ? SynapseTheme.lightScheme
+            : SynapseTheme.darkScheme;
+        final mark = firstMarkStyle(tester);
+
+        expect(
+          mark?.backgroundColor,
+          ColorRole.primaryContainer.resolve(scheme),
+        );
+        expect(mark?.color, ColorRole.onPrimaryContainer.resolve(scheme));
+
+        expect(mark?.fontWeight, FontWeight.w600);
+      });
+    }
+  });
 }

@@ -89,6 +89,9 @@ What works today:
   chunked on save, and **embedded in the background** so semantic search picks
   them up without any extra step
 - an on-device embedding pipeline filling an exact vector index
+- **search that runs both retrievers at once** and explains each result: your
+  words are marked in the passage that matched, and the result says whether
+  words, meaning or both found it — the same fusion the answer flow uses
 - **ask a question** and get an answer streamed back, built only from retrieved
   passages, with every claim cited to the note it came from — or an explicit
   "your notes do not answer this" instead of a guess
@@ -236,20 +239,20 @@ flutter test
 The drift-generated database code is committed, so a fresh clone runs the app
 tests with no code-generation step.
 
-**188 core tests** and **357 app tests**, plus 12 golden images.
+**203 core tests** and **379 app tests**, plus 12 golden images.
 
 Measured test-to-implementation ratio, because the figure is worth stating
 precisely rather than as a boast: the retrieval core has **1.2×** as much test
-code as implementation (2,431 vs 1,961 lines), and the Flutter app has reached
-**1.0×** (7,906 vs 8,101). The core is where the algorithms live and where
+code as implementation (2,619 vs 2,146 lines), and the Flutter app has reached
+**1.1×** (9,304 vs 8,567). The core is where the algorithms live and where
 testing pays off most; the app layer is mostly widgets and wiring, and 2,367 of
-its lines — 23% — are drift's generated schema code rather than anything hand
+its lines — 22% — are drift's generated schema code rather than anything hand
 written.
 
-So the repository now has slightly more test code than implementation — 10,337
-lines against 10,062 — but only because the generated schema is excluded from
-the count. Include it and the claim inverts. That is why the number is stated
-with its boundary rather than as a headline.
+So the repository has more test code than implementation — 11,923 lines against
+10,713 — but only because the generated schema is excluded from the count.
+Include it and the claim inverts. That is why the number is stated with its
+boundary rather than as a headline.
 
 The app suite includes golden images of the four answer states, in both light and dark,, so a layout
 regression in how an answer presents its citations fails the normal `flutter
@@ -268,6 +271,13 @@ quietly:
 - every chunk's stored offsets reproduce its text from the note body, so a
   citation highlights the right span
 - a search for `c++` or `"unclosed` is sanitised rather than thrown at FTS5
+- the notes list searches the same way the answer flow does — a query with no
+  word in common with a note still finds it, each result says which half found
+  it, and the marked words come from the passage offsets rather than from a
+  second string search
+- a search whose storage fails says so, rather than spinning forever on a failed
+  provider build that Riverpod reports as a loading state
+- a search narrowed to a scope never returns a note outside it
 - re-running the embedding pass does not grow the cache
 - deleting one note does not invalidate an identical sentence shared with another
 - a vector from a different embedding model is not searched

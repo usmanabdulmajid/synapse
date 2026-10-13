@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/scales.dart';
 import 'citation_chip.dart';
+import 'marked_text.dart';
 import 'markdown_text.dart';
 
 class NoteCard extends StatelessWidget {
   const NoteCard({
     required this.title,
     this.subtitle,
+    this.titleMarks = const <TextRange>[],
     this.citation,
     this.onTap,
     this.onLongPress,
@@ -18,6 +20,8 @@ class NoteCard extends StatelessWidget {
   });
 
   final String title;
+
+  final List<TextRange> titleMarks;
 
   final String? subtitle;
 
@@ -43,12 +47,20 @@ class NoteCard extends StatelessWidget {
         ),
         child: ListTile(
           leading: citation,
-          title: Text(
-            title,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall,
-          ),
+          title: titleMarks.isEmpty
+              ? Text(
+                  title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
+                )
+              : MarkedText(
+                  title,
+                  marks: titleMarks,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
+                ),
           subtitle: subtitle == null
               ? null
               : MarkdownText(subtitle, style: theme.textTheme.labelSmall),

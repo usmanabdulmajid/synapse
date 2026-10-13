@@ -6,6 +6,7 @@ import 'package:synapse_core/synapse_core.dart';
 
 import '../core/failure.dart';
 import 'entities.dart';
+import 'passage_search.dart';
 import 'repositories.dart';
 
 sealed class AskEvent {
@@ -46,7 +47,15 @@ class AskQuestion {
     required this.embedder,
     this.promptBuilder = const AnswerPromptBuilder(),
     this.retrievalLimit = 8,
-  });
+    PassageSearch? search,
+  }) : search =
+           search ??
+           PassageSearch(
+             repository: repository,
+             vectorSearch: vectorSearch,
+             embedder: embedder,
+             limit: retrievalLimit,
+           );
 
   final NoteRepository repository;
 
@@ -59,6 +68,8 @@ class AskQuestion {
   final AnswerPromptBuilder promptBuilder;
 
   final int retrievalLimit;
+
+  final PassageSearch search;
 
   Stream<AskEvent> call(String question) async* {
     final trimmed = question.trim();
@@ -155,72 +166,7 @@ class AskQuestion {
     }
   }
 
-  Future<List<RetrievedPassage>> _retrieve(String question) async {
-    final keywordResult = await repository.searchKeyword(
-      question,
-      limit: retrievalLimit,
-    );
-    final keywordHits = keywordResult.valueOrNull ?? const <RetrievedPassage>[];
-
-    var vectorHits = const <RetrievedPassage>[];
-    final embedding = await embedder.embedOne(question);
-    if (embedding.isOk) {
-      final vector = embedding.valueOrNull;
-      if (vector != null && vector.isNotEmpty) {
-        final hits = await vectorSearch.search(vector, limit: retrievalLimit);
-        vectorHits = [
-          for (final hit in hits)
-            RetrievedPassage(
-              chunkId: hit.chunkId,
-              noteId: hit.noteId,
-              text: hit.text,
-              start: hit.start,
-              end: hit.end,
-              score: hit.score,
-              vectorRank: hit.rank,
-            ),
-        ];
-      }
-    }
-
-    if (vectorHits.isEmpty) return keywordHits;
-    if (keywordHits.isEmpty) return vectorHits;
-
-    final byId = <String, RetrievedPassage>{
-      for (final hit in keywordHits) hit.chunkId: hit,
-      for (final hit in vectorHits) hit.chunkId: hit,
-    };
-    final fused = reciprocalRankFusion([
-      [for (final hit in keywordHits) hit.chunkId],
-      [for (final hit in vectorHits) hit.chunkId],
-    ], limit: retrievalLimit);
-
-    final keywordRank = <String, int>{
-      for (final hit in keywordHits) hit.chunkId: hit.keywordRank ?? 0,
-    };
-    final vectorRank = <String, int>{
-      for (final hit in vectorHits) hit.chunkId: hit.vectorRank ?? 0,
-    };
-
-    return [
-      for (final scored in fused)
-        if (byId[scored.id] case final hit?)
-          RetrievedPassage(
-            chunkId: hit.chunkId,
-            noteId: hit.noteId,
-            text: hit.text,
-            start: hit.start,
-            end: hit.end,
-            score: scored.score,
-            vectorRank: vectorRank[hit.chunkId] == 0
-                ? null
-                : vectorRank[hit.chunkId],
-            keywordRank: keywordRank[hit.chunkId] == 0
-                ? null
-                : keywordRank[hit.chunkId],
-          ),
-    ];
-  }
+  Future<List<RetrievedPassage>> _retrieve(String question) => search(question);
 
   List<Citation> _toCitations(
     ValidatedAnswer validated,

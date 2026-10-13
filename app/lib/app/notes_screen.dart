@@ -133,8 +133,7 @@ class _SearchBar extends StatelessWidget {
                     onChanged: onChanged,
                   )
                 : Text(
-                    'Your notes, searchable by keyword today and by meaning as '
-                    'they are indexed.',
+                    'Your notes, searched by word and by meaning at once.',
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
           ),
@@ -224,39 +223,63 @@ class _SearchResults extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final results = ref.watch(searchProvider);
+    final search = ref.watch(searchProvider);
+    final notes = ref.watch(notesProvider).value ?? const <Note>[];
 
-    return results.when(
-      data: (hits) {
-        if (hits.isEmpty) {
-          return const _EmptyState(
-            icon: Icons.search,
-            title: 'Search your notes',
-            message:
-                'Type a word or a phrase. Results are ranked by relevance and '
-                'open the note they came from.',
-          );
-        }
-        return ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.sm),
-          itemCount: hits.length,
-          itemBuilder: (context, index) {
-            final hit = hits[index];
-            return NoteCard(
-              title: hit.text,
-              subtitle:
-                  'matched on ${hit.matchReason} · score '
-                  '${hit.score.toStringAsFixed(3)}',
-              onTap: () => context.go(
-                '${NoteDestination(id: hit.noteId).location}'
-                '?start=${hit.start}&end=${hit.end}',
-              ),
-            );
-          },
+    if (search.hasError) return _ErrorState(message: '${search.error}');
+
+    final results = search.value;
+    if (search.isLoading || results == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (results.passages.isEmpty) {
+      if (results.isUnsearched) {
+        return const _EmptyState(
+          icon: Icons.search,
+          title: 'Search your notes',
+          message:
+              'Type a word or a phrase. Results are ranked by relevance and '
+              'open the note they came from.',
+        );
+      }
+      return _EmptyState(
+        icon: Icons.search_off,
+        title: 'No matches',
+        message:
+            'Nothing in your notes matches “${results.query}”. Try different '
+            'words, or a phrase you remember writing.',
+      );
+    }
+
+    final titles = <String, String>{
+      for (final note in notes) note.id: note.displayTitle,
+    };
+
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.sm),
+      itemCount: results.passages.length,
+      itemBuilder: (context, index) {
+        final hit = results.passages[index];
+        final source = titles[hit.noteId] ?? hit.noteId;
+
+        final marks = <TextRange>[
+          for (final mark in hit.marksForQuery(results.query))
+            TextRange(start: mark.start - hit.start, end: mark.end - hit.start),
+        ];
+
+        return NoteCard(
+          title: hit.text,
+          titleMarks: marks,
+          subtitle:
+              'From “$source” · matched on ${hit.matchReason} · score '
+              '${hit.score.toStringAsFixed(3)}',
+          onTap: () => context.go(
+            '${NoteDestination(id: hit.noteId).location}'
+            '?start=${hit.start}&end=${hit.end}',
+          ),
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => _ErrorState(message: '$error'),
     );
   }
 }

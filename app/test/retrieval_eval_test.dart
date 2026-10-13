@@ -6,6 +6,7 @@ import 'package:synapse_app/data/note_repository_impl.dart';
 import 'package:synapse_app/data/providers.dart';
 import 'package:synapse_app/data/vector_search_service.dart';
 import 'package:synapse_app/domain/ask_question.dart';
+import 'package:synapse_app/domain/passage_search.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import 'support/test_harness.dart';
@@ -231,5 +232,51 @@ void main() {
         );
       },
     );
+  });
+
+  group('a narrowed search cannot return an out-of-scope note', () {
+    late PassageSearch search;
+
+    setUp(() {
+      search = PassageSearch(
+        repository: repository,
+        vectorSearch: vectorSearch,
+        embedder: embedder,
+        limit: 8,
+      );
+    });
+
+    test('the same query, unnarrowed, does reach outside the scope', () async {
+      final wide = await search('water');
+      final notes = {for (final passage in wide) passage.noteId};
+
+      expect(
+        notes,
+        containsAll(<String>{'demo-coffee', 'demo-tea'}),
+        reason: 'the wide search must reach both temperature notes',
+      );
+
+      // ignore: avoid_print
+      print(
+        'narrowing: unnarrowed "water" -> ${notes.join(", ")} '
+        '(${wide.length} passages)',
+      );
+    });
+
+    test('narrowed to one note, nothing outside it comes back', () async {
+      final narrow = await search('water', noteIds: {'demo-tea'});
+      final notes = {for (final passage in narrow) passage.noteId};
+
+      expect(narrow, isNotEmpty, reason: 'the scope contains the right note');
+      expect(notes, {
+        'demo-tea',
+      }, reason: 'a narrowed search returned a note that is out of scope');
+
+      // ignore: avoid_print
+      print(
+        'narrowing: "water" narrowed to demo-tea -> ${notes.join(", ")} '
+        '(${narrow.length} passages)',
+      );
+    });
   });
 }

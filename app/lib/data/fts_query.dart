@@ -1,24 +1,21 @@
-abstract final class FtsQuery {
-  static final RegExp _token = RegExp(r'[A-Za-z0-9_]+');
+library;
 
+import 'package:synapse_core/synapse_core.dart';
+
+abstract final class FtsQuery {
   static String? sanitize(String input, {int maxTokens = 16}) {
-    final tokens = _token
-        .allMatches(input)
-        .map((m) => m.group(0)!)
-        .where((t) => t.isNotEmpty)
-        .take(maxTokens)
-        .toList();
+    final tokens = queryTokens(input, maxTokens: maxTokens);
     if (tokens.isEmpty) return null;
 
     final buffer = StringBuffer();
     for (var i = 0; i < tokens.length; i++) {
       if (i > 0) buffer.write(' OR ');
-      final isLast = i == tokens.length - 1;
-      buffer.write(isLast ? '"${tokens[i]}"*' : '"${tokens[i]}"');
+      final token = tokens[i];
+      buffer.write(token.prefixMatch ? '"${token.text}"*' : '"${token.text}"');
     }
     return buffer.toString();
   }
 
   static String? fallbackTerm(String input) =>
-      _token.firstMatch(input)?.group(0);
+      queryTokens(input, maxTokens: 1).firstOrNull?.text;
 }

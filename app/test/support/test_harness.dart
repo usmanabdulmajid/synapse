@@ -12,7 +12,10 @@ import 'package:synapse_app/app/destinations.dart';
 
 AppDatabase createTestDatabase() => AppDatabase(NativeDatabase.memory());
 
-ProviderContainer createTestContainer(AppDatabase database) {
+ProviderContainer createTestContainer(
+  AppDatabase database, {
+  EmbeddingProvider? embedder,
+}) {
   final container = ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(database),
@@ -20,6 +23,8 @@ ProviderContainer createTestContainer(AppDatabase database) {
       secretStoreProvider.overrideWithValue(InMemorySecretStore()),
 
       isPublicDemoProvider.overrideWithValue(false),
+      if (embedder != null)
+        activeEmbeddingProviderProvider.overrideWithValue(embedder),
     ],
   );
   addTearDown(container.dispose);
@@ -35,6 +40,7 @@ Future<void> pumpApp(
   String? initialLocation = defaultLocation,
   bool settle = true,
   NoteRepository? repository,
+  EmbeddingProvider? embedder,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -45,6 +51,8 @@ Future<void> pumpApp(
         isPublicDemoProvider.overrideWithValue(false),
         if (repository != null)
           noteRepositoryProvider.overrideWithValue(repository),
+        if (embedder != null)
+          activeEmbeddingProviderProvider.overrideWithValue(embedder),
       ],
       child: SynapseApp(initialLocation: initialLocation),
     ),

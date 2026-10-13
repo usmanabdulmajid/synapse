@@ -189,6 +189,9 @@ class RetrievedPassage {
     return 'unknown';
   }
 
+  List<QueryTermMark> marksForQuery(String query) =>
+      markQueryTerms(passage: text, passageStart: start, query: query);
+
   @override
   String toString() => 'RetrievedPassage($chunkId, $score, $matchReason)';
 }

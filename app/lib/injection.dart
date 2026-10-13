@@ -12,6 +12,7 @@ import 'data/providers.dart';
 import 'data/secret_store.dart';
 import 'data/vector_search_service.dart';
 import 'domain/ask_question.dart';
+import 'domain/passage_search.dart';
 import 'domain/repositories.dart';
 
 String? lastKnownStorageMode;
@@ -105,6 +106,17 @@ final askQuestionProvider = FutureProvider<AskQuestion>((ref) async {
     vectorSearch: ref.watch(vectorSearchProvider),
     llm: await ref.watch(activeLlmProvider.future),
     embedder: ref.watch(activeEmbeddingProviderProvider),
+  );
+});
+
+const int notesSearchLimit = 30;
+
+final passageSearchProvider = Provider<PassageSearch>((ref) {
+  return PassageSearch(
+    repository: ref.watch(noteRepositoryProvider),
+    vectorSearch: ref.watch(vectorSearchProvider),
+    embedder: ref.watch(activeEmbeddingProviderProvider),
+    limit: notesSearchLimit,
   );
 });
 

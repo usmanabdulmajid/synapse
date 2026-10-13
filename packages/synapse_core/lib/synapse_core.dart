@@ -8,6 +8,7 @@ export 'src/eval/metrics.dart';
 export 'src/indexing/indexing_planner.dart';
 export 'src/markdown/markdown.dart';
 export 'src/retrieval/hybrid.dart';
+export 'src/retrieval/query_marks.dart';
 export 'src/retrieval/retriever.dart';
 export 'src/retrieval/similarity.dart';
 export 'src/retrieval/vector_index.dart';
