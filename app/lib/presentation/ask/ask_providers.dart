@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/failure.dart';
+import '../../design/design.dart';
 import '../../domain/ask_question.dart';
 import '../../domain/entities.dart';
 import '../../injection.dart';
@@ -46,6 +47,13 @@ class AskState {
   bool get hasRejectedMarkers => rejectedMarkers.isNotEmpty;
 
   bool get isGrounded => citations.isNotEmpty && rejectedMarkers.isEmpty;
+
+  AnswerVerdict get verdict {
+    if (isNotInNotes && !isStreaming) return AnswerVerdict.refusal;
+    if (rejectedMarkers.isNotEmpty) return AnswerVerdict.ungrounded;
+    if (isUncited) return AnswerVerdict.uncited;
+    return AnswerVerdict.cited;
+  }
 
   AskState copyWith({
     String? question,

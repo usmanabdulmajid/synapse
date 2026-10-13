@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/core/failure.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/core/result.dart';
+import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/injection.dart';
@@ -164,5 +165,65 @@ void main() {
     );
 
     expect(find.textContaining('API key was rejected'), findsOneWidget);
+  });
+
+  group('an answer is shown as sourced only when it is', () {
+    Finder sourcedChips() => find.byWidgetPredicate(
+      (widget) => widget is CitationChip && widget.marker != null,
+      description: 'a numbered CitationChip',
+    );
+
+    testWidgets('a cited answer shows the sourced affordance', (tester) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
+      await pumpAskScreen(
+        tester,
+        database: database,
+        llm: FixedReplyLlm('Under the flowerpot [1].'),
+      );
+
+      expect(find.byType(AnswerCitationSummary), findsOneWidget);
+      expect(sourcedChips(), findsWidgets);
+      expect(find.byType(AnswerUnsourcedNotice), findsNothing);
+    });
+
+    testWidgets('an uncited answer shows the unsourced one instead', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
+      await pumpAskScreen(
+        tester,
+        database: database,
+        llm: FixedReplyLlm('The key is somewhere in the house.'),
+      );
+
+      expect(
+        find.byType(AnswerCitationSummary),
+        findsNothing,
+        reason: 'an uncited answer was presented with a citation affordance',
+      );
+      expect(sourcedChips(), findsNothing);
+      expect(find.byType(AnswerUnsourcedNotice), findsOneWidget);
+    });
+
+    testWidgets('a hallucinated citation shows the unsourced one instead', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
+      await pumpAskScreen(
+        tester,
+        database: database,
+        llm: FixedReplyLlm('The key is in the shed [7].'),
+      );
+
+      expect(find.byType(AnswerCitationSummary), findsNothing);
+      expect(sourcedChips(), findsNothing);
+      expect(find.byType(AnswerUnsourcedNotice), findsOneWidget);
+    });
   });
 }

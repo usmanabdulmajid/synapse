@@ -21,10 +21,11 @@ flutter test
 
 ### Golden tests
 
-`test/answer_card_golden_test.dart` records the three answer states the UI must
-keep distinct — cited, uncited, and ungrounded — plus the refusal card. They run
-as part of `flutter test`, so a layout regression fails the ordinary gate. After
-an intended layout change, re-record them:
+`test/component_golden_test.dart` records the note card and the citation chip,
+and `test/answer_panel_golden_test.dart` records the answer panel's four states
+the UI must keep distinct — cited, uncited, ungrounded and the refusal — each in
+light and dark. They run as part of `flutter test`, so a layout regression fails
+the ordinary gate. After an intended layout change, re-record them:
 
 ```bash
 flutter test --tags golden --update-goldens

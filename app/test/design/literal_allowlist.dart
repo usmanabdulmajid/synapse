@@ -1,25 +1,6 @@
 library;
 
 const Map<String, int> allowedScreenLiterals = {
-  'lib/presentation/ask/ask_screen.dart|sizing|size: 16': 2,
-  'lib/presentation/ask/ask_screen.dart|sizing|size: 48': 1,
-  'lib/presentation/ask/ask_screen.dart|spacing|EdgeInsets.all(12)': 1,
-  'lib/presentation/ask/ask_screen.dart|spacing|EdgeInsets.all(16)': 3,
-  'lib/presentation/ask/ask_screen.dart|spacing|EdgeInsets.fromLTRB(16, 0, 16, 8)':
-      1,
-  'lib/presentation/ask/ask_screen.dart|spacing|EdgeInsets.fromLTRB(16, 8, 16, 24)':
-      1,
-  'lib/presentation/ask/ask_screen.dart|spacing|EdgeInsets.fromLTRB(16, 8, 16, 8)':
-      1,
-  'lib/presentation/ask/ask_screen.dart|spacing|EdgeInsets.symmetric(horizontal: 32)':
-      1,
-  'lib/presentation/ask/ask_screen.dart|spacing|height: 12': 2,
-  'lib/presentation/ask/ask_screen.dart|spacing|height: 16': 1,
-  'lib/presentation/ask/ask_screen.dart|spacing|height: 20': 1,
-  'lib/presentation/ask/ask_screen.dart|spacing|height: 8': 2,
-  'lib/presentation/ask/ask_screen.dart|spacing|width: 12': 3,
-  'lib/presentation/ask/ask_screen.dart|spacing|width: 8': 2,
-
   'lib/presentation/settings/data_controls.dart|sizing|size: 16': 1,
   'lib/presentation/settings/data_controls.dart|sizing|strokeWidth: 2': 1,
   'lib/presentation/settings/data_controls.dart|spacing|EdgeInsets.only(top: 8)':

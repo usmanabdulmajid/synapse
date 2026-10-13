@@ -110,9 +110,9 @@ Ask a question and the answer is built only from retrieved passages, each claim
 citing the note it came from. The source card below the answer is the passage the
 model was actually given — tapping it opens that note at the cited span.
 
-The image is a crop of `app/test/goldens/answer_cited.png`, which the test suite
-verifies pixel-for-pixel, so it cannot drift from the real UI without the build
-failing first.
+The image is `app/test/goldens/answer_panel_cited_light.png`, which the test
+suite verifies pixel-for-pixel, so it cannot drift from the real UI without the
+build failing first.
 
 ### Demo mode
 

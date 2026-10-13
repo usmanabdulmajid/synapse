@@ -2,12 +2,13 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../app/destinations.dart';
 import '../../design/design.dart';
 import '../../domain/entities.dart';
 import '../../injection.dart';
 import 'ask_providers.dart';
-import '../../app/note_editor_screen.dart';
 
 class AskScreen extends ConsumerStatefulWidget {
   const AskScreen({super.key});
@@ -28,18 +29,24 @@ class _AskScreenState extends ConsumerState<AskScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(askProvider);
-    final theme = Theme.of(context);
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: const EdgeInsets.fromLTRB(
+            SynapseSpacing.lg,
+            SynapseSpacing.sm,
+            SynapseSpacing.lg,
+            SynapseSpacing.sm,
+          ),
           child: TextField(
             controller: _controller,
             textInputAction: TextInputAction.send,
-            onSubmitted: (value) => _ask(value),
+            onSubmitted: _ask,
             decoration: InputDecoration(
               hintText: 'Ask your notes a question…',
+
+              labelText: 'Ask your notes a question',
               prefixIcon: const Icon(Icons.help_outline),
               suffixIcon: IconButton(
                 icon: const Icon(Icons.send),
@@ -55,29 +62,55 @@ class _AskScreenState extends ConsumerState<AskScreen> {
           child: !state.hasAsked
               ? const _AskEmptyState()
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(
+                    SynapseSpacing.lg,
+                    SynapseSpacing.sm,
+                    SynapseSpacing.lg,
+                    SynapseSpacing.xxl,
+                  ),
                   children: [
                     if (state.failure case final failure?)
                       _FailureCard(message: failure.userMessage),
-                    _AnswerCard(state: state),
-                    if (state.hasRejectedMarkers)
-                      _UngroundedWarning(markers: state.rejectedMarkers),
-                    if (state.sources.isNotEmpty) ...[
-                      const SizedBox(height: 20),
-                      Text('Sources', style: theme.textTheme.titleSmall),
-                      const SizedBox(height: 8),
-                      for (final passage in state.sources)
-                        _SourceTile(
-                          passage: passage,
-                          citations: state.citations
-                              .where((c) => c.chunkId == passage.chunkId)
-                              .toList(),
-                        ),
-                    ],
+                    AnswerPanel(
+                      text: state.answerText,
+                      verdict: state.verdict,
+                      citedMarkers: [
+                        for (final citation in state.citations) citation.marker,
+                      ],
+                      rejectedMarkers: state.rejectedMarkers,
+                      sources: _sourcesFor(state),
+                      isStreaming: state.isStreaming,
+                    ),
                   ],
                 ),
         ),
       ],
+    );
+  }
+
+  List<AnswerSource> _sourcesFor(AskState state) {
+    final sources = <AnswerSource>[];
+    for (final passage in state.sources) {
+      final citations = state.citations.where(
+        (citation) => citation.chunkId == passage.chunkId,
+      );
+      final marker = citations.isEmpty ? null : citations.first.marker;
+      sources.add(
+        AnswerSource(
+          marker: marker,
+          title: passage.text,
+          subtitle: 'matched on ${passage.matchReason}',
+          onTap: marker == null ? null : () => _open(passage),
+        ),
+      );
+    }
+    return sources;
+  }
+
+  void _open(RetrievedPassage passage) {
+    context.go(
+      '${NoteDestination(id: passage.noteId).location}'
+      '?start=${passage.start}&end=${passage.end}',
     );
   }
 
@@ -94,170 +127,39 @@ class _ProviderNotice extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final llm = ref.watch(activeLlmProvider);
     final theme = Theme.of(context);
+    final colors = context.synapseColors;
 
-    return llm.maybeWhen(
-      data: (provider) {
-        final isExtractive = provider.providerId == 'extractive-demo';
-        if (!isExtractive) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Row(
-            children: [
-              Icon(
-                Icons.science_outlined,
-                size: 16,
-                color: theme.colorScheme.outline,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Demo mode: answers are extracted from your notes, not '
-                  'generated. Add an API key in Settings for a written answer.',
-                  style: theme.textTheme.labelSmall,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-      orElse: () => const SizedBox.shrink(),
-    );
-  }
-}
-
-class _AnswerCard extends StatelessWidget {
-  const _AnswerCard({required this.state});
-
-  final AskState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    if (state.isNotInNotes && !state.isStreaming) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Icon(Icons.search_off, color: theme.colorScheme.outline),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Your notes do not answer this. Nothing was generated, '
-                  'because the answer would not have come from them.',
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+    if (llm.hasError) return const SizedBox.shrink();
+    final provider = llm.value;
+    if (provider == null) return const SizedBox.shrink();
+    if (provider.providerId != 'extractive-demo') {
+      return const SizedBox.shrink();
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              state.answerText.isEmpty && state.isStreaming
-                  ? 'Thinking…'
-                  : state.answerText,
-              style: theme.textTheme.bodyLarge,
-            ),
-            if (state.isStreaming) ...[
-              const SizedBox(height: 12),
-              const LinearProgressIndicator(),
-            ],
-            if (state.isUncited) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Icon(
-                    Icons.help_outline,
-                    size: 16,
-                    color: theme.colorScheme.error,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'This answer cites no passage, so it cannot be traced '
-                      'back to a note.',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        SynapseSpacing.lg,
+        SynapseSpacing.none,
+        SynapseSpacing.lg,
+        SynapseSpacing.sm,
       ),
-    );
-  }
-}
-
-class _UngroundedWarning extends StatelessWidget {
-  const _UngroundedWarning({required this.markers});
-
-  final List<int> markers;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      color: theme.colorScheme.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.report_gmailerrorred, color: theme.colorScheme.error),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'Part of this answer cites ${markers.length == 1 ? 'a passage' : 'passages'} '
-                '${markers.map((m) => '[$m]').join(', ')} that '
-                '${markers.length == 1 ? 'was' : 'were'} never in the notes '
-                'searched. Treat those claims as unsupported.',
-                style: theme.textTheme.bodySmall,
-              ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.science_outlined,
+            size: SynapseSizing.glyphSm,
+            color: colors.onSurfaceVariant,
+          ),
+          const SizedBox(width: SynapseSpacing.sm),
+          Expanded(
+            child: Text(
+              'Demo mode: answers are extracted from your notes, not '
+              'generated. Add an API key in Settings for a written answer.',
+              style: theme.textTheme.labelSmall,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
-}
-
-class _SourceTile extends StatelessWidget {
-  const _SourceTile({required this.passage, required this.citations});
-
-  final RetrievedPassage passage;
-  final List<Citation> citations;
-
-  @override
-  Widget build(BuildContext context) {
-    final marker = citations.isEmpty ? null : citations.first.marker;
-
-    return NoteCard(
-      citation: CitationChip(marker: marker),
-      title: passage.text,
-      subtitle: 'matched on ${passage.matchReason}',
-      onTap: marker == null
-          ? null
-          : () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => NoteEditorScreen(
-                  noteId: passage.noteId,
-                  highlightStart: passage.start,
-                  highlightEnd: passage.end,
-                ),
-              ),
-            ),
     );
   }
 }
@@ -268,20 +170,21 @@ class _AskEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = context.synapseColors;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.huge),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               Icons.forum_outlined,
-              size: 48,
-              color: theme.colorScheme.outline,
+              size: SynapseSizing.glyphLg,
+              color: colors.onSurfaceVariant,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: SynapseSpacing.lg),
             Text('Ask your notebook', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
+            const SizedBox(height: SynapseSpacing.sm),
             Text(
               'Answers are built only from your own notes, and every answer '
               'links back to the passage it came from. If your notes do not '
@@ -304,15 +207,27 @@ class _FailureCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = context.synapseColors;
     return Card(
-      color: theme.colorScheme.errorContainer,
+      color: colors.errorContainer,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(SynapseSpacing.md),
         child: Row(
           children: [
-            Icon(Icons.error_outline, color: theme.colorScheme.error),
-            const SizedBox(width: 12),
-            Expanded(child: Text(message, style: theme.textTheme.bodySmall)),
+            Icon(
+              Icons.error_outline,
+              size: SynapseSizing.glyphMd,
+              color: colors.onErrorContainer,
+            ),
+            const SizedBox(width: SynapseSpacing.md),
+            Expanded(
+              child: Text(
+                message,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onErrorContainer,
+                ),
+              ),
+            ),
           ],
         ),
       ),
