@@ -11,8 +11,8 @@ binding change behind the same port. The measured evidence for that limitation
 is under [Design decisions](#design-decisions) rather than buried here.
 
 > **Status: works end to end on web and native, not yet published.** Capture,
-> search and ask-a-question all run, with 166 tests in the retrieval core and
-> 169 in the Flutter app. The web build has been run in a real browser against
+> search and ask-a-question all run, with 188 tests in the retrieval core and
+> 343 in the Flutter app. The web build has been run in a real browser against
 > real browser storage — not just compiled — and retrieval quality is **measured
 > and gated in the test suite** (recall@5 = 1.00, MRR = 0.82 over nine labelled
 > queries; see [Measured retrieval quality](#measured-retrieval-quality)). One
@@ -235,18 +235,22 @@ flutter test
 The drift-generated database code is committed, so a fresh clone runs the app
 tests with no code-generation step.
 
-**166 core tests** and **304 app tests**, plus 8 golden images.
+**188 core tests** and **343 app tests**, plus 12 golden images.
 
 Measured test-to-implementation ratio, because the figure is worth stating
-precisely rather than as a boast: the retrieval core has **1.5×** as much test
-code as implementation (2,119 vs 1,432 lines), while the Flutter app is at
-**0.6×** (3,487 vs 5,473). The core is where the algorithms live and where
+precisely rather than as a boast: the retrieval core has **1.2×** as much test
+code as implementation (2,431 vs 1,961 lines), and the Flutter app has reached
+**1.0×** (7,906 vs 8,101). The core is where the algorithms live and where
 testing pays off most; the app layer is mostly widgets and wiring, and 2,367 of
-its lines — 30% — are drift's generated schema code rather than anything hand
-written. Claiming "more tests than code" across the whole repository would be
-false, so this README does not.
+its lines — 23% — are drift's generated schema code rather than anything hand
+written.
 
-The app suite includes golden images of the three answer states, so a layout
+So the repository now has slightly more test code than implementation — 10,337
+lines against 10,062 — but only because the generated schema is excluded from
+the count. Include it and the claim inverts. That is why the number is stated
+with its boundary rather than as a headline.
+
+The app suite includes golden images of the four answer states, in both light and dark,, so a layout
 regression in how an answer presents its citations fails the normal `flutter
 test` gate rather than a separate one nobody runs.
 
