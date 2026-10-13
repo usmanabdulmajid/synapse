@@ -2,7 +2,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../injection.dart';
+import '../../injection.dart';
 import 'notes_providers.dart';
 
 final demoSeedProvider = FutureProvider<int>((ref) async {

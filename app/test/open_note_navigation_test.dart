@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/domain/entities.dart';
-import 'package:synapse_app/presentation/note_editor_screen.dart';
+import 'package:synapse_app/app/note_editor_screen.dart';
 
 import 'support/test_harness.dart';
 

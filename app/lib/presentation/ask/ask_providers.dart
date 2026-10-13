@@ -4,10 +4,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/failure.dart';
-import '../domain/ask_question.dart';
-import '../domain/entities.dart';
-import '../injection.dart';
+import '../../core/failure.dart';
+import '../../domain/ask_question.dart';
+import '../../domain/entities.dart';
+import '../../injection.dart';
 
 class AskState {
   const AskState({

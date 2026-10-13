@@ -6,11 +6,29 @@ import 'package:flutter/foundation.dart';
 
 const List<String> screenedPaths = [
   'lib/main.dart',
+  'lib/app',
   'lib/presentation',
   'lib/design',
 ];
 
 const List<String> excludedPaths = ['lib/design/tokens'];
+
+void assertScreenedPathsExist(
+  Directory packageRoot, {
+  List<String> paths = screenedPaths,
+}) {
+  for (final path in paths) {
+    final asFile = File('${packageRoot.path}/$path');
+    final asDirectory = Directory('${packageRoot.path}/$path');
+    if (!asFile.existsSync() && !asDirectory.existsSync()) {
+      throw StateError(
+        'token guard: screened path `$path` does not exist under '
+        '${packageRoot.path}, so the scan would silently screen nothing. Fix '
+        'screenedPaths in test/design/token_guard.dart to name the new home.',
+      );
+    }
+  }
+}
 
 enum LiteralKind { colour, spacing, radius, sizing }
 
@@ -52,9 +70,13 @@ final class TokenReference {
   String toString() => '$file|$scale.$step';
 }
 
-List<String> screenedFiles(Directory packageRoot) {
+List<String> screenedFiles(
+  Directory packageRoot, {
+  List<String> paths = screenedPaths,
+}) {
+  assertScreenedPathsExist(packageRoot, paths: paths);
   final files = <String>[];
-  for (final path in screenedPaths) {
+  for (final path in paths) {
     final entry = File('${packageRoot.path}/$path');
     if (entry.existsSync()) {
       files.add(path);
@@ -92,9 +114,12 @@ final _tokenReference = RegExp(
   r'\.([A-Za-z_][A-Za-z0-9_]*)',
 );
 
-List<LiteralFinding> scanScreenLiterals(Directory packageRoot) {
+List<LiteralFinding> scanScreenLiterals(
+  Directory packageRoot, {
+  List<String> paths = screenedPaths,
+}) {
   final findings = <LiteralFinding>[];
-  for (final file in screenedFiles(packageRoot)) {
+  for (final file in screenedFiles(packageRoot, paths: paths)) {
     final lines = File('${packageRoot.path}/$file').readAsLinesSync();
     for (final line in lines) {
       void record(LiteralKind kind, String literal) {
@@ -141,9 +166,12 @@ List<LiteralFinding> scanScreenLiterals(Directory packageRoot) {
   return findings;
 }
 
-List<TokenReference> scanScreenTokenReferences(Directory packageRoot) {
+List<TokenReference> scanScreenTokenReferences(
+  Directory packageRoot, {
+  List<String> paths = screenedPaths,
+}) {
   final references = <TokenReference>[];
-  for (final file in screenedFiles(packageRoot)) {
+  for (final file in screenedFiles(packageRoot, paths: paths)) {
     final lines = File('${packageRoot.path}/$file').readAsLinesSync();
     for (final line in lines) {
       for (final match in _tokenReference.allMatches(line)) {

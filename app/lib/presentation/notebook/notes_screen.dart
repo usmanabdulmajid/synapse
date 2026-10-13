@@ -3,8 +3,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../domain/entities.dart';
-import 'note_editor_screen.dart';
+import '../../domain/entities.dart';
+import '../../app/note_editor_screen.dart';
 import 'notes_providers.dart';
 import 'startup_providers.dart';
 

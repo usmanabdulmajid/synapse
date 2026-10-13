@@ -3,12 +3,12 @@ library;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import 'ask_screen.dart';
+import '../presentation/ask/ask_screen.dart';
 import 'destinations.dart';
 import 'home_screen.dart';
 import 'note_editor_screen.dart';
-import 'notes_screen.dart';
-import 'settings_screen.dart';
+import '../presentation/notebook/notes_screen.dart';
+import '../presentation/settings/settings_screen.dart';
 
 GoRouter createAppRouter({String initialLocation = defaultLocation}) {
   final rootNavigatorKey = GlobalKey<NavigatorState>();

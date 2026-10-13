@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'design/design.dart';
-import 'presentation/app_router.dart';
-import 'presentation/destinations.dart';
+import 'app/app_router.dart';
+import 'app/destinations.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();

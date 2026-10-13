@@ -17,8 +17,14 @@ void main() {
   test('the scan actually reaches the screens', () {
     expect(
       files,
-      contains('lib/presentation/ask_screen.dart'),
+      contains('lib/presentation/ask/ask_screen.dart'),
       reason: 'the guard is not looking at the screens (ran from ${root.path})',
+    );
+
+    expect(
+      files,
+      contains('lib/app/note_editor_screen.dart'),
+      reason: 'the guard is not looking at the shared home (lib/app)',
     );
     expect(files.length, greaterThanOrEqualTo(12));
     expect(
@@ -128,6 +134,7 @@ Icon(Icons.add, size: 19),
 
     final found = scanScreenLiterals(
       sandbox,
+      paths: ['lib/presentation'],
     ).map((finding) => finding.key).toList()..sort();
 
     expect(found, [

@@ -1,7 +1,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:synapse_app/presentation/destinations.dart';
+import 'package:synapse_app/app/destinations.dart';
 
 void main() {
   const resolver = RouteResolver();

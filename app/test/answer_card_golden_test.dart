@@ -13,7 +13,7 @@ import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/injection.dart';
-import 'package:synapse_app/presentation/ask_screen.dart';
+import 'package:synapse_app/presentation/ask/ask_screen.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import 'support/test_harness.dart';

@@ -3,9 +3,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../injection.dart';
-import 'notes_providers.dart';
-import 'startup_providers.dart';
+import '../../injection.dart';
+import '../notebook/notes_providers.dart';
+import '../notebook/startup_providers.dart';
 
 class DataControls extends ConsumerStatefulWidget {
   const DataControls({super.key});

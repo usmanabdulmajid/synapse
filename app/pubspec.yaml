@@ -25,8 +25,8 @@ dependencies:
   flutter_riverpod: ^3.4.3
 
   # Navigation. Every destination is a real location, so a URL identifies a
-  # screen. Confined to `presentation/app_router.dart`; resolution itself is
-  # plain Dart in `presentation/destinations.dart`.
+  # screen. Confined to `app/app_router.dart`; resolution itself is
+  # plain Dart in `app/destinations.dart`.
   go_router: ^18.0.2
 
   path_provider: ^2.1.6

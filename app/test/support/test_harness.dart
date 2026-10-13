@@ -8,7 +8,7 @@ import 'package:synapse_app/data/secret_store.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/injection.dart';
 import 'package:synapse_app/main.dart';
-import 'package:synapse_app/presentation/destinations.dart';
+import 'package:synapse_app/app/destinations.dart';
 
 AppDatabase createTestDatabase() => AppDatabase(NativeDatabase.memory());
 

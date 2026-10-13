@@ -3,10 +3,10 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../domain/entities.dart';
-import '../injection.dart';
+import '../../domain/entities.dart';
+import '../../injection.dart';
 import 'ask_providers.dart';
-import 'note_editor_screen.dart';
+import '../../app/note_editor_screen.dart';
 
 class AskScreen extends ConsumerStatefulWidget {
   const AskScreen({super.key});

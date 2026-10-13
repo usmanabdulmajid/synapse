@@ -4,8 +4,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/indexer.dart';
-import '../injection.dart';
+import '../../data/indexer.dart';
+import '../../injection.dart';
 
 class BackgroundIndexer {
   BackgroundIndexer(this._indexer);

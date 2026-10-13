@@ -3,7 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../injection.dart';
+import '../../injection.dart';
 import 'data_controls.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {

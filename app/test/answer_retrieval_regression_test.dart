@@ -11,7 +11,7 @@ import 'package:synapse_app/data/vector_search_service.dart';
 import 'package:synapse_app/domain/ask_question.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/repositories.dart';
-import 'package:synapse_app/presentation/indexing_providers.dart';
+import 'package:synapse_app/presentation/notebook/indexing_providers.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import 'support/test_harness.dart';

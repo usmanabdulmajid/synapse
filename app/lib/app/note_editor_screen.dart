@@ -7,8 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/entities.dart';
 import '../injection.dart';
-import 'indexing_providers.dart';
-import 'notes_providers.dart';
+import '../presentation/notebook/indexing_providers.dart';
+import '../presentation/notebook/notes_providers.dart';
 
 class NoteEditorScreen extends ConsumerStatefulWidget {
   const NoteEditorScreen({
