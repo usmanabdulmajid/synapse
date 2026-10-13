@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/scales.dart';
 import 'citation_chip.dart';
+import 'markdown_text.dart';
 
 class NoteCard extends StatelessWidget {
   const NoteCard({
@@ -50,7 +51,7 @@ class NoteCard extends StatelessWidget {
           ),
           subtitle: subtitle == null
               ? null
-              : Text(subtitle, style: theme.textTheme.labelSmall),
+              : MarkdownText(subtitle, style: theme.textTheme.labelSmall),
           onTap: onTap,
           onLongPress: onLongPress,
         ),

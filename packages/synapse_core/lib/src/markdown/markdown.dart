@@ -1,0 +1,372 @@
+library;
+
+final class InlineMarkdownSpan {
+  const InlineMarkdownSpan(
+    this.text, {
+    this.strong = false,
+    this.emphasis = false,
+    this.code = false,
+  });
+
+  final String text;
+
+  final bool strong;
+
+  final bool emphasis;
+
+  final bool code;
+
+  @override
+  bool operator ==(Object other) =>
+      other is InlineMarkdownSpan &&
+      other.text == text &&
+      other.strong == strong &&
+      other.emphasis == emphasis &&
+      other.code == code;
+
+  @override
+  int get hashCode => Object.hash(text, strong, emphasis, code);
+
+  @override
+  String toString() {
+    final marks = [
+      if (strong) 'strong',
+      if (emphasis) 'emphasis',
+      if (code) 'code',
+    ];
+    return marks.isEmpty
+        ? 'InlineMarkdownSpan(${_quoted(text)})'
+        : 'InlineMarkdownSpan(${_quoted(text)}, ${marks.join('+')})';
+  }
+}
+
+sealed class MarkdownBlock {
+  const MarkdownBlock();
+}
+
+final class MarkdownHeading extends MarkdownBlock {
+  const MarkdownHeading(this.level, this.spans);
+
+  final int level;
+
+  final List<InlineMarkdownSpan> spans;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MarkdownHeading &&
+      other.level == level &&
+      _sameSpans(other.spans, spans);
+
+  @override
+  int get hashCode => Object.hash(level, Object.hashAll(spans));
+
+  @override
+  String toString() => 'MarkdownHeading($level, $spans)';
+}
+
+final class MarkdownParagraph extends MarkdownBlock {
+  const MarkdownParagraph(this.spans);
+
+  final List<InlineMarkdownSpan> spans;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MarkdownParagraph && _sameSpans(other.spans, spans);
+
+  @override
+  int get hashCode => Object.hashAll(spans);
+
+  @override
+  String toString() => 'MarkdownParagraph($spans)';
+}
+
+final class MarkdownListItem extends MarkdownBlock {
+  const MarkdownListItem(this.spans, {required this.ordered, this.ordinal});
+
+  final List<InlineMarkdownSpan> spans;
+
+  final bool ordered;
+
+  final int? ordinal;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MarkdownListItem &&
+      other.ordered == ordered &&
+      other.ordinal == ordinal &&
+      _sameSpans(other.spans, spans);
+
+  @override
+  int get hashCode => Object.hash(ordered, ordinal, Object.hashAll(spans));
+
+  @override
+  String toString() =>
+      'MarkdownListItem($spans, ordered: $ordered, ordinal: $ordinal)';
+}
+
+final class MarkdownCodeBlock extends MarkdownBlock {
+  const MarkdownCodeBlock(this.code);
+
+  final String code;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MarkdownCodeBlock && other.code == code;
+
+  @override
+  int get hashCode => code.hashCode;
+
+  @override
+  String toString() => 'MarkdownCodeBlock(${_quoted(code)})';
+}
+
+bool _sameSpans(List<InlineMarkdownSpan> a, List<InlineMarkdownSpan> b) {
+  if (a.length != b.length) return false;
+  for (var index = 0; index < a.length; index++) {
+    if (a[index] != b[index]) return false;
+  }
+  return true;
+}
+
+final class MarkdownParser {
+  const MarkdownParser();
+
+  List<MarkdownBlock> parse(String source) {
+    try {
+      return _parseBlocks(source);
+    } on Object {
+      return [
+        MarkdownParagraph([InlineMarkdownSpan(source)]),
+      ];
+    }
+  }
+
+  List<MarkdownBlock> _parseBlocks(String source) {
+    final blocks = <MarkdownBlock>[];
+    final lines = source.split('\n');
+    var index = 0;
+
+    while (index < lines.length) {
+      final line = lines[index];
+      final trimmed = line.trim();
+
+      if (trimmed.isEmpty) {
+        index++;
+        continue;
+      }
+
+      if (_isFence(line)) {
+        index++;
+        final code = <String>[];
+        while (index < lines.length && !_isFence(lines[index])) {
+          code.add(lines[index]);
+          index++;
+        }
+
+        if (index < lines.length) index++;
+        blocks.add(MarkdownCodeBlock(code.join('\n')));
+        continue;
+      }
+
+      final heading = _heading(line);
+      if (heading != null) {
+        blocks.add(heading);
+        index++;
+        continue;
+      }
+
+      final listItem = _listItem(line);
+      if (listItem != null) {
+        blocks.add(listItem);
+        index++;
+        continue;
+      }
+
+      final run = <String>[];
+      while (index < lines.length) {
+        final candidate = lines[index];
+        if (candidate.trim().isEmpty ||
+            _isFence(candidate) ||
+            _heading(candidate) != null ||
+            _listItem(candidate) != null) {
+          break;
+        }
+        run.add(candidate.trim());
+        index++;
+      }
+      blocks.add(MarkdownParagraph(parseInline(run.join(' '))));
+    }
+
+    return blocks;
+  }
+
+  List<InlineMarkdownSpan> parseInline(String text) {
+    final spans = <InlineMarkdownSpan>[];
+    final buffer = StringBuffer();
+    var index = 0;
+
+    void flush() {
+      final value = buffer.toString();
+      buffer.clear();
+      if (value.trim().isEmpty) {
+        buffer.write(value);
+        return;
+      }
+      spans.add(InlineMarkdownSpan(value));
+    }
+
+    while (index < text.length) {
+      final char = text[index];
+
+      if (char == '\\' &&
+          index + 1 < text.length &&
+          _escapable.contains(text[index + 1])) {
+        buffer.write(text[index + 1]);
+        index += 2;
+        continue;
+      }
+
+      final marker = _startsMarker(text, index);
+      if (marker != null) {
+        flush();
+        if (marker.startsWith('`')) {
+          spans.add(
+            InlineMarkdownSpan(
+              marker.substring(1, marker.length - 1),
+              code: true,
+            ),
+          );
+        } else if (marker.startsWith('**')) {
+          spans.add(
+            InlineMarkdownSpan(
+              marker.substring(2, marker.length - 2),
+              strong: true,
+            ),
+          );
+        } else if (marker.startsWith('*')) {
+          spans.add(
+            InlineMarkdownSpan(
+              marker.substring(1, marker.length - 1),
+              emphasis: true,
+            ),
+          );
+        } else {
+          buffer.write(marker.substring(1));
+        }
+        index += marker.length;
+        continue;
+      }
+
+      buffer.write(char);
+      index++;
+    }
+
+    flush();
+    return spans;
+  }
+
+  bool _isFence(String line) => line.trimLeft().startsWith('```');
+
+  MarkdownHeading? _heading(String line) {
+    final match = _headingPattern.firstMatch(line);
+    if (match == null) return null;
+
+    final body = match.group(2)!.replaceFirst(RegExp(r'\s*#+\s*$'), '').trim();
+    return MarkdownHeading(match.group(1)!.length, parseInline(body));
+  }
+
+  MarkdownListItem? _listItem(String line) {
+    final bullet = _bulletPattern.firstMatch(line);
+    if (bullet != null) {
+      return MarkdownListItem(
+        parseInline(bullet.group(1)!.trim()),
+        ordered: false,
+      );
+    }
+    final numbered = _numberedPattern.firstMatch(line);
+    if (numbered != null) {
+      return MarkdownListItem(
+        parseInline(numbered.group(2)!.trim()),
+        ordered: true,
+        ordinal: int.parse(numbered.group(1)!),
+      );
+    }
+    return null;
+  }
+}
+
+bool containsMarkup(String source) =>
+    containsInlineMarkup(source) || _hasBlock(source);
+
+bool containsInlineMarkup(String source) {
+  for (final line in source.split('\n')) {
+    if (line.trimLeft().startsWith('```')) continue;
+    for (var index = 0; index < line.length; index++) {
+      if (_startsMarker(line, index) != null) return true;
+    }
+  }
+  return false;
+}
+
+bool _hasBlock(String source) {
+  for (final line in source.split('\n')) {
+    if (line.trimLeft().startsWith('```')) return true;
+    if (_headingPattern.hasMatch(line)) return true;
+    if (_bulletPattern.hasMatch(line) || _numberedPattern.hasMatch(line)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+String? _startsMarker(String line, int index) {
+  final char = line[index];
+  if (char == r'\') {
+    if (index + 1 < line.length && _escapable.contains(line[index + 1])) {
+      return line.substring(index, index + 2);
+    }
+    return null;
+  }
+  if (char == '`') {
+    final close = line.indexOf('`', index + 1);
+    return close == -1 ? null : line.substring(index, close + 1);
+  }
+  if (char == '*') {
+    if (line.startsWith('**', index)) {
+      final close = line.indexOf('**', index + 2);
+
+      if (close == -1 || close == index + 2) return null;
+      return line.substring(index, close + 2);
+    }
+    final close = line.indexOf('*', index + 1);
+
+    if (close <= index + 1) return null;
+    return line.substring(index, close + 1);
+  }
+  return null;
+}
+
+final RegExp _headingPattern = RegExp(r'^(#{1,6})[ \t]+(\S.*)$');
+
+final RegExp _bulletPattern = RegExp(r'^[ \t]*[-*+][ \t]+(\S.*)$');
+
+final RegExp _numberedPattern = RegExp(r'^[ \t]*(\d{1,9})\.[ \t]+(\S.*)$');
+
+const Set<String> _escapable = {
+  '\\',
+  '*',
+  '_',
+  '`',
+  '#',
+  '-',
+  '+',
+  '.',
+  '!',
+  '[',
+  ']',
+  '(',
+  ')',
+  '>',
+};
+
+String _quoted(String value) => "'$value'";

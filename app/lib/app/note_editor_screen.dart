@@ -45,6 +45,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   _LoadState _state = _LoadState.loading;
   String _failureMessage = '';
 
+  bool _reading = false;
+
+  bool _showsEscapingHint = true;
+
   @override
   void initState() {
     super.initState();
@@ -128,6 +132,17 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _debounce = Timer(const Duration(milliseconds: 600), _save);
   }
 
+  Future<void> _toggleReading() async {
+    if (_reading) {
+      setState(() => _reading = false);
+      return;
+    }
+    _debounce?.cancel();
+    await _save();
+    if (!mounted) return;
+    setState(() => _reading = true);
+  }
+
   Future<void> _save() async {
     final note = _note;
     if (note == null) return;
@@ -187,6 +202,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               tooltip: 'Delete note',
               onPressed: _state == _LoadState.ready ? _delete : null,
             ),
+
+          if (_state == _LoadState.ready)
+            IconButton(
+              icon: Icon(
+                _reading ? Icons.edit_outlined : Icons.visibility_outlined,
+              ),
+              tooltip: _reading ? 'Edit the note' : 'Read the note',
+              onPressed: _toggleReading,
+            ),
           IconButton(
             icon: const Icon(Icons.check),
             tooltip: 'Save and close',
@@ -212,6 +236,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           title: _title,
           body: _body,
           highlightStart: widget.highlightStart,
+          reading: _reading,
+          showsEscapingHint: _showsEscapingHint,
+          onDismissEscapingHint: () =>
+              setState(() => _showsEscapingHint = false),
         ),
       },
     );
@@ -219,7 +247,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   String get _appBarTitle {
     if (_state != _LoadState.ready) return 'Note';
-    return _title.text.trim().isEmpty ? 'Untitled note' : 'Edit note';
+    if (_title.text.trim().isEmpty) return 'Untitled note';
+
+    return _reading ? 'Read note' : 'Edit note';
   }
 }
 
@@ -228,34 +258,57 @@ class _EditorBody extends StatelessWidget {
     required this.title,
     required this.body,
     this.highlightStart,
+    this.reading = false,
+    this.showsEscapingHint = false,
+    this.onDismissEscapingHint,
   });
 
   final TextEditingController title;
   final TextEditingController body;
 
+  final bool reading;
+
+  final bool showsEscapingHint;
+
+  final VoidCallback? onDismissEscapingHint;
+
   final int? highlightStart;
 
   @override
   Widget build(BuildContext context) {
+    final reading = this.reading;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (reading && showsEscapingHint)
+            _EscapingHint(onDismiss: onDismissEscapingHint),
+
           ConstrainedBox(
             constraints: const BoxConstraints(
               minHeight: SynapseSizing.tapTargetMin,
             ),
-            child: TextField(
-              controller: title,
+            child: reading
+                ? Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text.rich(
+                      renderedInline(
+                        title.text,
+                        Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                  )
+                : TextField(
+                    controller: title,
 
-              decoration: const InputDecoration(
-                hintText: 'Title',
-                labelText: 'Note title',
-                border: InputBorder.none,
-              ),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+                    decoration: const InputDecoration(
+                      hintText: 'Title',
+                      labelText: 'Note title',
+                      border: InputBorder.none,
+                    ),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
           ),
           const Divider(),
           if (highlightStart != null)
@@ -267,22 +320,61 @@ class _EditorBody extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: TextField(
-              controller: body,
-              maxLines: null,
-              expands: true,
-              textAlignVertical: TextAlignVertical.top,
-              keyboardType: TextInputType.multiline,
-              decoration: const InputDecoration(
-                hintText: 'Write a note…',
-                labelText: 'Note body',
-                border: InputBorder.none,
-              ),
-            ),
+            child: reading
+                ? _RenderedNote(body: body.text)
+                : TextField(
+                    controller: body,
+                    maxLines: null,
+                    expands: true,
+                    textAlignVertical: TextAlignVertical.top,
+                    keyboardType: TextInputType.multiline,
+                    decoration: const InputDecoration(
+                      hintText: 'Write a note…',
+                      labelText: 'Note body',
+                      border: InputBorder.none,
+                    ),
+                  ),
           ),
           const _IndexStatusBar(),
         ],
       ),
+    );
+  }
+}
+
+class _RenderedNote extends StatelessWidget {
+  const _RenderedNote({required this.body});
+
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final rendered = renderedBody(body);
+    return SingleChildScrollView(
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        child:
+            rendered ??
+            Text(body, style: Theme.of(context).textTheme.bodyMedium),
+      ),
+    );
+  }
+}
+
+class _EscapingHint extends StatelessWidget {
+  const _EscapingHint({this.onDismiss});
+
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialBanner(
+      content: Text(
+        'Markdown is rendered here. To show a marker as text, put a backslash '
+        r'before it (\*), or wrap it in backticks (`*`).',
+      ),
+      leading: const Icon(Icons.help_outline),
+      actions: [TextButton(onPressed: onDismiss, child: const Text('Got it'))],
     );
   }
 }
