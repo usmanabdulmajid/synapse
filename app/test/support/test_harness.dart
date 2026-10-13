@@ -8,6 +8,7 @@ import 'package:synapse_app/data/secret_store.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/injection.dart';
 import 'package:synapse_app/main.dart';
+import 'package:synapse_app/presentation/destinations.dart';
 
 AppDatabase createTestDatabase() => AppDatabase(NativeDatabase.memory());
 
@@ -28,7 +29,11 @@ ProviderContainer createTestContainer(AppDatabase database) {
 NoteRepository repositoryOf(ProviderContainer container) =>
     container.read(noteRepositoryProvider);
 
-Future<void> pumpApp(WidgetTester tester, AppDatabase database) async {
+Future<void> pumpApp(
+  WidgetTester tester,
+  AppDatabase database, {
+  String initialLocation = defaultLocation,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -37,7 +42,7 @@ Future<void> pumpApp(WidgetTester tester, AppDatabase database) async {
 
         isPublicDemoProvider.overrideWithValue(false),
       ],
-      child: const SynapseApp(),
+      child: SynapseApp(initialLocation: initialLocation),
     ),
   );
   await tester.pump();

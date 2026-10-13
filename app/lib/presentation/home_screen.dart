@@ -1,34 +1,23 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
-import 'ask_screen.dart';
-import 'notes_screen.dart';
-import 'settings_screen.dart';
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({required this.navigationShell, super.key});
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
-
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  int _index = 0;
+  final StatefulNavigationShell navigationShell;
 
   static const _titles = ['Synapse', 'Ask', 'Settings'];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_titles[_index])),
-      body: IndexedStack(
-        index: _index,
-        children: const [NotesScreen(), AskScreen(), SettingsScreen()],
-      ),
+      appBar: AppBar(title: Text(_titles[navigationShell.currentIndex])),
+      body: navigationShell,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (value) => setState(() => _index = value),
+        selectedIndex: navigationShell.currentIndex,
+        onDestinationSelected: navigationShell.goBranch,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.notes_outlined),

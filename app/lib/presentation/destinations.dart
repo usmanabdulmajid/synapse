@@ -1,0 +1,102 @@
+library;
+
+sealed class Destination {
+  const Destination();
+
+  String get location;
+}
+
+class NotesListDestination extends Destination {
+  const NotesListDestination();
+
+  @override
+  String get location => '/notes';
+
+  @override
+  bool operator ==(Object other) => other is NotesListDestination;
+
+  @override
+  int get hashCode => (NotesListDestination).hashCode;
+
+  @override
+  String toString() => 'NotesListDestination()';
+}
+
+class NoteDestination extends Destination {
+  const NoteDestination({required this.id});
+
+  final String id;
+
+  @override
+  String get location => '/notes/${Uri.encodeComponent(id)}';
+
+  @override
+  bool operator ==(Object other) => other is NoteDestination && other.id == id;
+
+  @override
+  int get hashCode => Object.hash(NoteDestination, id);
+
+  @override
+  String toString() => 'NoteDestination($id)';
+}
+
+class AskDestination extends Destination {
+  const AskDestination();
+
+  @override
+  String get location => '/ask';
+
+  @override
+  bool operator ==(Object other) => other is AskDestination;
+
+  @override
+  int get hashCode => (AskDestination).hashCode;
+
+  @override
+  String toString() => 'AskDestination()';
+}
+
+class SettingsDestination extends Destination {
+  const SettingsDestination();
+
+  @override
+  String get location => '/settings';
+
+  @override
+  bool operator ==(Object other) => other is SettingsDestination;
+
+  @override
+  int get hashCode => (SettingsDestination).hashCode;
+
+  @override
+  String toString() => 'SettingsDestination()';
+}
+
+const Destination defaultDestination = NotesListDestination();
+
+const String defaultLocation = '/notes';
+
+class RouteResolver {
+  const RouteResolver();
+
+  Destination resolve(String location) {
+    final Uri uri;
+    try {
+      uri = Uri.parse(location);
+    } on FormatException {
+      return defaultDestination;
+    }
+
+    final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    return switch (segments) {
+      [] => defaultDestination,
+      ['notes'] => const NotesListDestination(),
+      ['notes', final id] => NoteDestination(id: id),
+      ['ask'] => const AskDestination(),
+      ['settings'] => const SettingsDestination(),
+      _ => defaultDestination,
+    };
+  }
+
+  bool isKnown(String location) => resolve(location) != defaultDestination;
+}
