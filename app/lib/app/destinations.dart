@@ -4,6 +4,8 @@ sealed class Destination {
   const Destination();
 
   String get location;
+
+  String get displayTitle;
 }
 
 class NotesListDestination extends Destination {
@@ -11,6 +13,9 @@ class NotesListDestination extends Destination {
 
   @override
   String get location => '/notes';
+
+  @override
+  String get displayTitle => 'Notes';
 
   @override
   bool operator ==(Object other) => other is NotesListDestination;
@@ -31,6 +36,9 @@ class NoteDestination extends Destination {
   String get location => '/notes/${Uri.encodeComponent(id)}';
 
   @override
+  String get displayTitle => 'Note';
+
+  @override
   bool operator ==(Object other) => other is NoteDestination && other.id == id;
 
   @override
@@ -49,6 +57,9 @@ class NewNoteDestination extends Destination {
   String get location => '/notes/$segment';
 
   @override
+  String get displayTitle => 'New note';
+
+  @override
   bool operator ==(Object other) => other is NewNoteDestination;
 
   @override
@@ -65,6 +76,9 @@ class AskDestination extends Destination {
   String get location => '/ask';
 
   @override
+  String get displayTitle => 'Ask';
+
+  @override
   bool operator ==(Object other) => other is AskDestination;
 
   @override
@@ -79,6 +93,9 @@ class SettingsDestination extends Destination {
 
   @override
   String get location => '/settings';
+
+  @override
+  String get displayTitle => 'Settings';
 
   @override
   bool operator ==(Object other) => other is SettingsDestination;

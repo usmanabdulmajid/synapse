@@ -10,7 +10,7 @@ import 'note_editor_screen.dart';
 import 'notes_screen.dart';
 import '../presentation/settings/settings_screen.dart';
 
-GoRouter createAppRouter({String initialLocation = defaultLocation}) {
+GoRouter createAppRouter({String? initialLocation}) {
   final rootNavigatorKey = GlobalKey<NavigatorState>();
   final notesNavigatorKey = GlobalKey<NavigatorState>();
   final askNavigatorKey = GlobalKey<NavigatorState>();

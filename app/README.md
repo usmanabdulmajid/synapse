@@ -62,6 +62,52 @@ because a browser has no sqlite3 of its own and `drift_flutter` will not guess
 where the module is. Drift reports which browser storage it settled on; the app
 shows it under Settings, and warns if the browser offered only in-memory storage.
 
+### URLs, reload and share
+
+Every destination is a real path — `/notes`, `/notes/<id>`, `/ask`, `/settings` —
+rather than a `#/…` fragment. `useShareableUrls()` in `lib/app/url_strategy.dart`
+selects the path strategy, and `main` reads the browser's own URL through
+`initialLocationFor` so a cold load of a deep link opens that screen instead of
+falling back to the notes list. The router's delegate reports every settled
+location, and each one sets the tab title from `pageTitleFor`, so the tab reads
+`Ask · Synapse` rather than the package name.
+
+Two consequences worth knowing before you deploy:
+
+- **The server has to serve `index.html` for a path that is not a file.** A deep
+  link is not a file on disk. `flutter run -d chrome` does this; a plain static
+  host does not, and GitHub Pages in particular has no rewrite rule. This is
+  unverified for Pages, because the deploy workflow has never run.
+- **The title follows the destination; the description does not.** A crawler that
+  unfurls a link never runs the app, so `web/index.html` carries the description
+  and Open Graph tags that say what the app is.
+
+#### What is checked where
+
+The host suite covers the decisions, not the browser. `test/url_strategy_test.dart`
+asserts, with no widget, that every destination has a display name, that
+`pageTitleFor` composes `Ask · Synapse`, and that `initialLocationFor` turns a
+page URL into the right route. `test/url_title_wiring_test.dart` asserts the half
+a pure function cannot reach: that the app asks the platform for a new title on
+every navigation, by capturing the outgoing method call, and that a null initial
+location opens the platform's location rather than a hardcoded default.
+
+`flutter test --platform chrome` is **not** an option — the database layer reaches
+`dart:ffi`, which does not exist on the web in the test harness. So the browser
+half is checked by driving the built app in headless Chrome over the DevTools
+Protocol and reading back the tab title, the address bar, the rendered text and
+the console:
+
+```bash
+flutter build web --release
+node tool/verify_web_url.mjs        # serves build/web with the SPA fallback
+```
+
+It checks, per run: a cold load of each destination opens it and titles the tab;
+each screen renders its own text; an unknown deep link lands on the notes list; a
+reload keeps the screen; the browser's back and forward move the app; and no page
+logs an uncaught exception. That command is the evidence for this section.
+
 ## Layout
 
 | Directory | Contents |

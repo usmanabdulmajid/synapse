@@ -101,6 +101,10 @@ What works today:
   Chrome and confirming it opens its database over IndexedDB, seeds the sample
   notebook, and lists the result — with no exceptions
 - a **demo mode** that loads the sample notebook on the web, and a one-tap clear
+- **every screen has a URL**: `/notes`, `/notes/<id>`, `/ask` and `/settings` are
+  paths rather than fragments, so a link to a screen survives a reload and can be
+  shared, the browser's back and forward drive the router, and the tab title names
+  the app and the screen it is on
 
 ## What it looks like
 
@@ -231,7 +235,7 @@ flutter test
 The drift-generated database code is committed, so a fresh clone runs the app
 tests with no code-generation step.
 
-**166 core tests** and **169 app tests**.
+**166 core tests** and **304 app tests**, plus 8 golden images.
 
 Measured test-to-implementation ratio, because the figure is worth stating
 precisely rather than as a boast: the retrieval core has **1.5×** as much test
@@ -308,6 +312,33 @@ On the web, drift picks the best storage the browser allows and reports its
 choice; the app surfaces it in Settings. If a browser offers no persistent
 storage, drift falls back to memory and the app says so, rather than implying
 notes are saved when they are not.
+
+### URLs, and the one thing a static host must do
+
+The app uses **path** URLs, not `#/…` fragments: `/notes/house` identifies a
+screen, not a document. That has one deployment consequence. A deep link is not a
+file on disk, so the server has to answer an unknown path with `index.html`. A
+development server does this; a plain static host does not, and **GitHub Pages has
+no rewrite rule** — so the deep links this app now has are unverified on Pages,
+and unverified means unclaimed until the deploy workflow has actually run.
+
+The host suite cannot see a URL. `flutter test --platform chrome` does not
+compile, because the database layer reaches `dart:ffi`, which the browser test
+harness does not have. So the browser half is verified by building the app and
+driving it in headless Chrome over the DevTools Protocol, reading back the tab
+title, the address bar, the rendered text and the console:
+
+```bash
+cd app
+flutter build web --release
+node tool/verify_web_url.mjs
+```
+
+`app/test/url_strategy_test.dart` and `app/test/url_title_wiring_test.dart` cover
+what a host *can* see — that each destination has a title, that the tab title
+composes to `Ask · Synapse`, that a page URL maps to the right route, and that the
+app asks the platform for a new title on every navigation. See `app/README.md` for
+what each check covers and what is deliberately left to the browser.
 
 ## Roadmap
 

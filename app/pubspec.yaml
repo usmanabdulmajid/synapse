@@ -10,6 +10,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # The URL strategy, which is what makes the address bar a path rather than a
+  # fragment. It arrives transitively with go_router, but it is a direct import
+  # in `lib/app/url_strategy.dart`, so it is declared directly rather than relied
+  # upon through another package.
+  flutter_web_plugins:
+    sdk: flutter
   cupertino_icons: ^1.0.8
 
   # Retrieval core: chunking, hybrid search, citations, eval. Pure Dart.

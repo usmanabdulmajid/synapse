@@ -32,7 +32,7 @@ NoteRepository repositoryOf(ProviderContainer container) =>
 Future<void> pumpApp(
   WidgetTester tester,
   AppDatabase database, {
-  String initialLocation = defaultLocation,
+  String? initialLocation = defaultLocation,
   bool settle = true,
   NoteRepository? repository,
 }) async {

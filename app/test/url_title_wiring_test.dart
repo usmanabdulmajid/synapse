@@ -1,0 +1,121 @@
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/test_harness.dart';
+
+class _TitleRecorder {
+  final List<String?> labels = [];
+
+  void start() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'SystemChrome.setApplicationSwitcherDescription') {
+            labels.add((call.arguments as Map)['label'] as String?);
+          }
+          return null;
+        });
+  }
+
+  void clear() => labels.clear();
+
+  void stop() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
+  }
+}
+
+void main() {
+  testWidgets('the tab title changes with the destination', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final recorder = _TitleRecorder()..start();
+    addTearDown(recorder.stop);
+
+    await pumpApp(tester, database);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Ask'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(recorder.labels.last, 'Ask · Synapse');
+
+    recorder.clear();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Settings'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(recorder.labels.last, 'Settings · Synapse');
+  });
+
+  testWidgets('a deep link to a note titles the tab for that note', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final recorder = _TitleRecorder()..start();
+    addTearDown(recorder.stop);
+
+    await pumpApp(tester, database, initialLocation: '/notes/house');
+
+    expect(recorder.labels, isNotEmpty);
+    expect(recorder.labels.last, 'Note · Synapse');
+  });
+
+  testWidgets('no title request names a screen the app is not on', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final recorder = _TitleRecorder()..start();
+    addTearDown(recorder.stop);
+
+    await pumpApp(tester, database, initialLocation: '/ask');
+
+    expect(recorder.labels, isNotEmpty);
+    expect(recorder.labels.toSet(), {'Ask · Synapse'});
+  });
+
+  testWidgets('an unknown deep link titles the tab for where it lands', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final recorder = _TitleRecorder()..start();
+    addTearDown(recorder.stop);
+
+    await pumpApp(tester, database, initialLocation: '/not-a-screen');
+
+    expect(recorder.labels.last, 'Notes · Synapse');
+  });
+
+  testWidgets('a cold start opens the platform location, not the default', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final recorder = _TitleRecorder()..start();
+    addTearDown(recorder.stop);
+
+    tester.platformDispatcher.defaultRouteNameTestValue = '/ask';
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+
+    await pumpApp(tester, database, initialLocation: null);
+
+    expect(find.text('Ask your notebook'), findsOneWidget);
+    expect(find.text('No notes yet'), findsNothing);
+
+    expect(recorder.labels, isNotEmpty);
+    expect(recorder.labels.last, 'Ask · Synapse');
+  });
+}

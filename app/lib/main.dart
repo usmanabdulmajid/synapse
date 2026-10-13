@@ -1,20 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'design/design.dart';
 import 'app/app_router.dart';
 import 'app/destinations.dart';
+import 'app/url_strategy.dart';
+import 'design/design.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ProviderScope(child: SynapseApp()));
+
+  useShareableUrls();
+  runApp(
+    ProviderScope(
+      child: SynapseApp(initialLocation: initialLocationFor(Uri.base)),
+    ),
+  );
 }
 
 class SynapseApp extends StatefulWidget {
-  const SynapseApp({this.initialLocation = defaultLocation, super.key});
+  const SynapseApp({this.initialLocation, super.key});
 
-  final String initialLocation;
+  final String? initialLocation;
 
   @override
   State<SynapseApp> createState() => _SynapseAppState();
@@ -25,16 +33,40 @@ class _SynapseAppState extends State<SynapseApp> {
     initialLocation: widget.initialLocation,
   );
 
+  void _retitle() {
+    final location = _router.routerDelegate.currentConfiguration.uri.toString();
+    final title = pageTitleFor(const RouteResolver().resolve(location));
+    if (title == _lastTitle) return;
+    _lastTitle = title;
+    SystemChrome.setApplicationSwitcherDescription(
+      ApplicationSwitcherDescription(label: title),
+    );
+  }
+
+  String? _lastTitle;
+
+  @override
+  void initState() {
+    super.initState();
+    _router.routerDelegate.addListener(_retitle);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _retitle());
+  }
+
   @override
   void dispose() {
+    _router.routerDelegate.removeListener(_retitle);
     _router.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final opening = widget.initialLocation;
     return MaterialApp.router(
-      title: 'Synapse',
+      title: opening == null
+          ? appName
+          : pageTitleFor(const RouteResolver().resolve(opening)),
       debugShowCheckedModeBanner: false,
       theme: SynapseTheme.light,
       darkTheme: SynapseTheme.dark,

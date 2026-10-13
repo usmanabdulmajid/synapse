@@ -18,7 +18,19 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+
+  <!--
+    What the app is, for a shared link.
+
+    The tab title follows the destination at runtime, but the description cannot:
+    a crawler that unfurls a link does not run the app, it reads this file. So
+    the description says what the app *is* rather than which screen a link
+    happens to open, and the title is a plain name for the same reason.
+  -->
   <meta name="description" content="Ask your own notes questions — local-first search with answers cited to your sources">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Synapse">
+  <meta property="og:description" content="Ask your own notes questions — local-first search with answers cited to your sources">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
