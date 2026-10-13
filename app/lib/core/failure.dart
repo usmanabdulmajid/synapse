@@ -20,6 +20,18 @@ final class StorageFailure extends Failure {
   bool get isRetryable => true;
 }
 
+final class NoteNotFoundFailure extends Failure {
+  const NoteNotFoundFailure(this.noteId);
+
+  final String noteId;
+
+  @override
+  String get userMessage => 'That note is not in your notebook.';
+
+  @override
+  bool get isRetryable => false;
+}
+
 final class NetworkFailure extends Failure {
   const NetworkFailure([this.detail = 'request failed']);
 

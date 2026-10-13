@@ -2,11 +2,13 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../design/design.dart';
 import '../../domain/entities.dart';
-import '../../app/note_editor_screen.dart';
-import 'notes_providers.dart';
-import 'startup_providers.dart';
+import '../../presentation/notebook/notes_providers.dart';
+import '../../presentation/notebook/startup_providers.dart';
+import 'destinations.dart';
 
 class NotesScreen extends ConsumerStatefulWidget {
   const NotesScreen({super.key});
@@ -56,16 +58,19 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
               ? const _SearchResults()
               : _NotesBody(notes: notes),
         ),
-        _NewNoteButton(onCreated: _openEditor),
+        Padding(
+          padding: const EdgeInsets.all(SynapseSpacing.md),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => context.go(const NewNoteDestination().location),
+              icon: const Icon(Icons.add),
+              label: const Text('New note'),
+            ),
+          ),
+        ),
       ],
     );
-  }
-
-  Future<void> _openEditor(String noteId) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => NoteEditorScreen(noteId: noteId)),
-    );
-    await ref.read(notesProvider.notifier).reload();
   }
 }
 
@@ -105,7 +110,12 @@ class _SearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+      padding: const EdgeInsets.fromLTRB(
+        SynapseSpacing.lg,
+        SynapseSpacing.sm,
+        SynapseSpacing.sm,
+        SynapseSpacing.sm,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -115,6 +125,7 @@ class _SearchBar extends StatelessWidget {
                     autofocus: true,
                     decoration: const InputDecoration(
                       hintText: 'Search your notes…',
+                      labelText: 'Search your notes',
                       prefixIcon: Icon(Icons.search),
                       border: OutlineInputBorder(),
                     ),
@@ -132,30 +143,6 @@ class _SearchBar extends StatelessWidget {
             onPressed: onToggle,
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _NewNoteButton extends ConsumerWidget {
-  const _NewNoteButton({required this.onCreated});
-
-  final Future<void> Function(String noteId) onCreated;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: SizedBox(
-        width: double.infinity,
-        child: FilledButton.icon(
-          onPressed: () async {
-            final note = await ref.read(notesProvider.notifier).createNote();
-            await onCreated(note.id);
-          },
-          icon: const Icon(Icons.add),
-          label: const Text('New note'),
-        ),
       ),
     );
   }
@@ -198,67 +185,21 @@ class _NoteList extends ConsumerWidget {
       children: [
         const _PendingIndexBanner(),
         Expanded(
-          child: ListView.separated(
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.sm),
             itemCount: notes.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final note = notes[index];
-              return ListTile(
-                title: Text(
-                  note.displayTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  note.preview,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => NoteEditorScreen(noteId: note.id),
-                    ),
-                  );
-                  await ref.read(notesProvider.notifier).reload();
-                },
-                onLongPress: () => _confirmDelete(context, ref, note),
+              return NoteCard(
+                title: note.displayTitle,
+                subtitle: note.preview,
+                onTap: () => context.go(NoteDestination(id: note.id).location),
               );
             },
           ),
         ),
       ],
     );
-  }
-
-  Future<void> _confirmDelete(
-    BuildContext context,
-    WidgetRef ref,
-    Note note,
-  ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete this note?'),
-        content: Text(
-          '"${note.displayTitle}" and its index entries will be removed. '
-          'This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed ?? false) {
-      await ref.read(notesProvider.notifier).delete(note.id);
-    }
   }
 }
 
@@ -280,50 +221,26 @@ class _SearchResults extends ConsumerWidget {
                 'open the note they came from.',
           );
         }
-        return ListView.separated(
+        return ListView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.sm),
           itemCount: hits.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (context, index) => _SearchHitTile(hit: hits[index]),
+          itemBuilder: (context, index) {
+            final hit = hits[index];
+            return NoteCard(
+              title: hit.text,
+              subtitle:
+                  'matched on ${hit.matchReason} · score '
+                  '${hit.score.toStringAsFixed(3)}',
+              onTap: () => context.go(
+                '${NoteDestination(id: hit.noteId).location}'
+                '?start=${hit.start}&end=${hit.end}',
+              ),
+            );
+          },
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => _ErrorState(message: '$error'),
-    );
-  }
-}
-
-class _SearchHitTile extends StatelessWidget {
-  const _SearchHitTile({required this.hit});
-
-  final RetrievedPassage hit;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListTile(
-      title: Text(
-        hit.text,
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodyMedium,
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Text(
-          'matched on ${hit.matchReason} · score '
-          '${hit.score.toStringAsFixed(3)}',
-          style: theme.textTheme.labelSmall,
-        ),
-      ),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => NoteEditorScreen(
-            noteId: hit.noteId,
-            highlightStart: hit.start,
-            highlightEnd: hit.end,
-          ),
-        ),
-      ),
     );
   }
 }
@@ -364,16 +281,21 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = context.synapseColors;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.huge),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 48, color: theme.colorScheme.outline),
-            const SizedBox(height: 16),
+            Icon(
+              icon,
+              size: SynapseSizing.glyphLg,
+              color: colors.onSurfaceVariant,
+            ),
+            const SizedBox(height: SynapseSpacing.lg),
             Text(title, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
+            const SizedBox(height: SynapseSpacing.sm),
             Text(
               message,
               textAlign: TextAlign.center,

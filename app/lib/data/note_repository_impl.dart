@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart';
 import 'package:synapse_core/synapse_core.dart';
 
+import '../core/failure.dart';
 import '../core/result.dart';
 import '../domain/entities.dart';
 import '../domain/repositories.dart';
@@ -33,13 +34,11 @@ class DriftNoteRepository implements NoteRepository {
   });
 
   @override
-  Future<Result<Note>> getNote(String id) => guardAsync(() async {
+  Future<Result<Note>> getNote(String id) async {
     final row = await database.noteById(id);
-    if (row == null) {
-      throw StateError('No note with id "$id".');
-    }
-    return _toNote(row);
-  });
+    if (row == null) return Err(NoteNotFoundFailure(id));
+    return Ok(_toNote(row));
+  }
 
   @override
   Future<Result<Note>> saveNote(Note note) => guardAsync(() async {

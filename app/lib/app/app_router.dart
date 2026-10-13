@@ -7,7 +7,7 @@ import '../presentation/ask/ask_screen.dart';
 import 'destinations.dart';
 import 'home_screen.dart';
 import 'note_editor_screen.dart';
-import '../presentation/notebook/notes_screen.dart';
+import 'notes_screen.dart';
 import '../presentation/settings/settings_screen.dart';
 
 GoRouter createAppRouter({String initialLocation = defaultLocation}) {
@@ -61,10 +61,22 @@ GoRouter createAppRouter({String initialLocation = defaultLocation}) {
 
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
-        path: '/notes/:id',
+        path: '/notes/$newNoteSegment',
         builder: (context, state) =>
-            NoteEditorScreen(noteId: state.pathParameters['id']!),
+            const NoteEditorScreen(noteId: newNoteSegment),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/notes/:id',
+        builder: (context, state) => NoteEditorScreen(
+          noteId: state.pathParameters['id']!,
+          highlightStart: _offset(state, 'start'),
+          highlightEnd: _offset(state, 'end'),
+        ),
       ),
     ],
   );
 }
+
+int? _offset(GoRouterState state, String name) =>
+    int.tryParse(state.uri.queryParameters[name] ?? '');

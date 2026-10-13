@@ -4,11 +4,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../core/failure.dart';
+import '../design/design.dart';
 import '../domain/entities.dart';
 import '../injection.dart';
 import '../presentation/notebook/indexing_providers.dart';
 import '../presentation/notebook/notes_providers.dart';
+import 'destinations.dart';
+import 'note_delete.dart';
 
 class NoteEditorScreen extends ConsumerStatefulWidget {
   const NoteEditorScreen({
@@ -24,16 +29,21 @@ class NoteEditorScreen extends ConsumerStatefulWidget {
 
   final int? highlightEnd;
 
+  static bool isNew(String noteId) => noteId == newNoteSegment;
+
   @override
   ConsumerState<NoteEditorScreen> createState() => _NoteEditorScreenState();
 }
+
+enum _LoadState { loading, ready, missing, failed }
 
 class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   late final TextEditingController _title;
   late final TextEditingController _body;
   Timer? _debounce;
   Note? _note;
-  bool _loaded = false;
+  _LoadState _state = _LoadState.loading;
+  String _failureMessage = '';
 
   @override
   void initState() {
@@ -54,22 +64,66 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   Future<void> _load() async {
+    if (NoteEditorScreen.isNew(widget.noteId)) {
+      await _create();
+      return;
+    }
     final result = await ref
         .read(noteRepositoryProvider)
         .getNote(widget.noteId);
-    final note = result.valueOrNull;
     if (!mounted) return;
-    if (note == null) {
-      setState(() => _loaded = true);
+
+    if (result.failureOrNull case final NoteNotFoundFailure _) {
+      setState(() => _state = _LoadState.missing);
       return;
     }
+    if (result.failureOrNull case final failure?) {
+      _fail(failure.userMessage);
+      return;
+    }
+    final note = result.valueOrNull;
+    if (note == null) {
+      setState(() => _state = _LoadState.missing);
+      return;
+    }
+    _adopt(note);
+  }
+
+  Future<void> _create() async {
+    final note = await ref.read(notesProvider.notifier).createNote();
+    if (!mounted) return;
+
+    context.pushReplacement(NoteDestination(id: note.id).location);
+  }
+
+  void _adopt(Note note) {
     _note = note;
     _title.text = note.title;
     _body.text = note.body;
-    setState(() => _loaded = true);
+    _selectCitedSpan();
+    setState(() => _state = _LoadState.ready);
+  }
+
+  void _selectCitedSpan() {
+    final start = widget.highlightStart;
+    final end = widget.highlightEnd;
+    if (start == null || end == null) return;
+    final length = _body.text.length;
+    _body.selection = TextSelection(
+      baseOffset: start.clamp(0, length),
+      extentOffset: end.clamp(0, length),
+    );
+  }
+
+  void _fail(String message) {
+    setState(() {
+      _failureMessage = message;
+      _state = _LoadState.failed;
+    });
   }
 
   void _scheduleSave() {
+    if (_state != _LoadState.ready) return;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 600), _save);
   }
@@ -87,61 +141,186 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     await ref.read(noteRepositoryProvider).saveNote(updated);
     _note = updated;
 
+    final container = ref.container;
     requestReindex(
       indexer: ref.read(backgroundIndexerProvider),
-      refreshPendingCount: () => ref.invalidate(pendingIndexCountProvider),
+      refreshPendingCount: () =>
+          container.invalidate(pendingIndexCountProvider),
     );
+
+    await ref.read(notesProvider.notifier).reload();
+  }
+
+  Future<void> _saveAndClose() async {
+    _debounce?.cancel();
+    await _save();
+    if (!mounted) return;
+
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(const NotesListDestination().location);
+    }
+  }
+
+  Future<void> _delete() async {
+    final note = _note;
+    if (note == null) return;
+    final confirmed = await confirmNoteDeletion(context, note);
+    if (!confirmed || !mounted) return;
+    _debounce?.cancel();
+    await ref.read(notesProvider.notifier).delete(note.id);
+    if (!mounted) return;
+    context.go(const NotesListDestination().location);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_loaded) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-
     return Scaffold(
       appBar: AppBar(
-        title: Text(_title.text.trim().isEmpty ? 'Untitled note' : 'Edit note'),
+        title: Text(_appBarTitle),
         actions: [
+          if (!NoteEditorScreen.isNew(widget.noteId))
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+
+              tooltip: 'Delete note',
+              onPressed: _state == _LoadState.ready ? _delete : null,
+            ),
           IconButton(
             icon: const Icon(Icons.check),
             tooltip: 'Save and close',
-            onPressed: () async {
-              _debounce?.cancel();
-              await _save();
-              if (context.mounted) Navigator.of(context).pop();
-            },
+            onPressed: _saveAndClose,
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _title,
-              style: Theme.of(context).textTheme.titleLarge,
+      body: switch (_state) {
+        _LoadState.loading => const Center(child: CircularProgressIndicator()),
+        _LoadState.missing => const _EditorMessage(
+          icon: Icons.search_off,
+          title: 'Note not found',
+          message:
+              'This note is not in your notebook. It may have been deleted, or '
+              'the link may be out of date.',
+        ),
+        _LoadState.failed => _EditorMessage(
+          icon: Icons.error_outline,
+          title: 'Something went wrong',
+          message: _failureMessage,
+        ),
+        _LoadState.ready => _EditorBody(
+          title: _title,
+          body: _body,
+          highlightStart: widget.highlightStart,
+        ),
+      },
+    );
+  }
+
+  String get _appBarTitle {
+    if (_state != _LoadState.ready) return 'Note';
+    return _title.text.trim().isEmpty ? 'Untitled note' : 'Edit note';
+  }
+}
+
+class _EditorBody extends StatelessWidget {
+  const _EditorBody({
+    required this.title,
+    required this.body,
+    this.highlightStart,
+  });
+
+  final TextEditingController title;
+  final TextEditingController body;
+
+  final int? highlightStart;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: SynapseSizing.tapTargetMin,
+            ),
+            child: TextField(
+              controller: title,
+
               decoration: const InputDecoration(
                 hintText: 'Title',
+                labelText: 'Note title',
+                border: InputBorder.none,
+              ),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          const Divider(),
+          if (highlightStart != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: SynapseSpacing.sm),
+              child: Text(
+                'Opened at the cited passage.',
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ),
+          Expanded(
+            child: TextField(
+              controller: body,
+              maxLines: null,
+              expands: true,
+              textAlignVertical: TextAlignVertical.top,
+              keyboardType: TextInputType.multiline,
+              decoration: const InputDecoration(
+                hintText: 'Write a note…',
+                labelText: 'Note body',
                 border: InputBorder.none,
               ),
             ),
-            const Divider(),
-            Expanded(
-              child: TextField(
-                controller: _body,
-                maxLines: null,
-                expands: true,
-                textAlignVertical: TextAlignVertical.top,
-                keyboardType: TextInputType.multiline,
-                decoration: const InputDecoration(
-                  hintText: 'Write a note…',
-                  border: InputBorder.none,
-                ),
-              ),
+          ),
+          const _IndexStatusBar(),
+        ],
+      ),
+    );
+  }
+}
+
+class _EditorMessage extends StatelessWidget {
+  const _EditorMessage({
+    required this.icon,
+    required this.title,
+    required this.message,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.synapseColors;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.huge),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: SynapseSizing.glyphLg,
+              color: colors.onSurfaceVariant,
             ),
-            const _IndexStatusBar(),
+            const SizedBox(height: SynapseSpacing.lg),
+            Text(title, style: theme.textTheme.titleMedium),
+            const SizedBox(height: SynapseSpacing.sm),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall,
+            ),
           ],
         ),
       ),
@@ -156,20 +335,19 @@ class _IndexStatusBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final pending = ref.watch(pendingIndexCountProvider);
     final theme = Theme.of(context);
+    final colors = context.synapseColors;
 
     return pending.maybeWhen(
       data: (count) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: SynapseSpacing.md),
         child: Row(
           children: [
             Icon(
               count == 0 ? Icons.check_circle_outline : Icons.sync,
-              size: 16,
-              color: count == 0
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.outline,
+              size: SynapseSizing.glyphSm,
+              color: count == 0 ? colors.primary : colors.onSurfaceVariant,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: SynapseSpacing.sm),
             Text(
               count == 0
                   ? 'Indexed — searchable by meaning'
@@ -179,7 +357,7 @@ class _IndexStatusBar extends ConsumerWidget {
           ],
         ),
       ),
-      orElse: () => const SizedBox(height: 28),
+      orElse: () => const SizedBox(height: SynapseSpacing.xxxl),
     );
   }
 }

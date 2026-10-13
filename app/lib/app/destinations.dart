@@ -40,6 +40,24 @@ class NoteDestination extends Destination {
   String toString() => 'NoteDestination($id)';
 }
 
+class NewNoteDestination extends Destination {
+  const NewNoteDestination();
+
+  static const String segment = 'new';
+
+  @override
+  String get location => '/notes/$segment';
+
+  @override
+  bool operator ==(Object other) => other is NewNoteDestination;
+
+  @override
+  int get hashCode => (NewNoteDestination).hashCode;
+
+  @override
+  String toString() => 'NewNoteDestination()';
+}
+
 class AskDestination extends Destination {
   const AskDestination();
 
@@ -74,6 +92,8 @@ class SettingsDestination extends Destination {
 
 const Destination defaultDestination = NotesListDestination();
 
+const String newNoteSegment = NewNoteDestination.segment;
+
 const String defaultLocation = '/notes';
 
 class RouteResolver {
@@ -91,6 +111,7 @@ class RouteResolver {
     return switch (segments) {
       [] => defaultDestination,
       ['notes'] => const NotesListDestination(),
+      ['notes', NewNoteDestination.segment] => const NewNoteDestination(),
       ['notes', final id] => NoteDestination(id: id),
       ['ask'] => const AskDestination(),
       ['settings'] => const SettingsDestination(),

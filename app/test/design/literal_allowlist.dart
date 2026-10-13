@@ -32,25 +32,6 @@ const Map<String, int> allowedScreenLiterals = {
   'lib/presentation/settings/data_controls.dart|spacing|width: 18': 1,
   'lib/presentation/settings/data_controls.dart|spacing|width: 8': 1,
 
-  'lib/app/note_editor_screen.dart|sizing|size: 16': 1,
-  'lib/app/note_editor_screen.dart|spacing|EdgeInsets.only(bottom: 12)': 1,
-  'lib/app/note_editor_screen.dart|spacing|EdgeInsets.symmetric(horizontal: 16)':
-      1,
-  'lib/app/note_editor_screen.dart|spacing|height: 28': 1,
-  'lib/app/note_editor_screen.dart|spacing|width: 8': 1,
-
-  'lib/presentation/notebook/notes_screen.dart|sizing|size: 48': 1,
-  'lib/presentation/notebook/notes_screen.dart|spacing|EdgeInsets.all(12)': 1,
-  'lib/presentation/notebook/notes_screen.dart|spacing|EdgeInsets.fromLTRB(16, 8, 8, 8)':
-      1,
-  'lib/presentation/notebook/notes_screen.dart|spacing|EdgeInsets.only(top: 4)':
-      1,
-  'lib/presentation/notebook/notes_screen.dart|spacing|EdgeInsets.symmetric(horizontal: 32)':
-      1,
-  'lib/presentation/notebook/notes_screen.dart|spacing|height: 1': 2,
-  'lib/presentation/notebook/notes_screen.dart|spacing|height: 16': 1,
-  'lib/presentation/notebook/notes_screen.dart|spacing|height: 8': 1,
-
   'lib/presentation/settings/settings_screen.dart|sizing|size: 16': 1,
   'lib/presentation/settings/settings_screen.dart|spacing|EdgeInsets.all(16)':
       1,
