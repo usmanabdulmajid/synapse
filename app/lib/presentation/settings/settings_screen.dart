@@ -3,6 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../design/design.dart';
 import '../../injection.dart';
 import 'data_controls.dart';
 
@@ -66,10 +67,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(SynapseSpacing.lg),
       children: [
         Text('Answer generation', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
+        const SizedBox(height: SynapseSpacing.sm),
         Text(
           'Synapse works with no key at all: notes, search and answers all run on '
           'this device, and the answers are extracted from your notes rather '
@@ -77,7 +78,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           'reply — still built only from your notes, and still cited.',
           style: theme.textTheme.bodySmall,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: SynapseSpacing.xl),
         TextField(
           controller: _controller,
           obscureText: _obscured,
@@ -89,33 +90,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             border: const OutlineInputBorder(),
             suffixIcon: IconButton(
               icon: Icon(_obscured ? Icons.visibility : Icons.visibility_off),
+
+              tooltip: _obscured ? 'Show key' : 'Hide key',
               onPressed: () => setState(() => _obscured = !_obscured),
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: SynapseSpacing.md),
         FilledButton.icon(
           onPressed: _save,
           icon: const Icon(Icons.save_outlined),
           label: const Text('Save key'),
         ),
         if (_status case final status?) ...[
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const Icon(Icons.check_circle_outline, size: 16),
-              const SizedBox(width: 8),
-              Expanded(child: Text(status, style: theme.textTheme.labelSmall)),
-            ],
-          ),
+          const SizedBox(height: SynapseSpacing.md),
+          InlineNotice(message: status, tone: NoticeTone.success),
         ],
-        const SizedBox(height: 28),
+        const SizedBox(height: SynapseSpacing.xxxl),
         const DataControls(),
-        const Divider(height: 40),
+        const Divider(height: SynapseSpacing.huge),
         const StorageInfo(),
-        const Divider(height: 40),
+        const Divider(height: SynapseSpacing.huge),
         Text('Where the key lives', style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
+        const SizedBox(height: SynapseSpacing.sm),
         Text(
           'On Android and iOS the key is kept in the platform keystore. On the '
           'web build there is no secure storage available to a page, so a key '
@@ -124,9 +121,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           'restricted key there, or none at all.',
           style: theme.textTheme.bodySmall,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: SynapseSpacing.xl),
         Text('Model', style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
+        const SizedBox(height: SynapseSpacing.sm),
         Text('$llmModel via $llmBaseUrl', style: theme.textTheme.bodySmall),
       ],
     );

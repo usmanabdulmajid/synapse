@@ -3,6 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../design/design.dart';
 import '../../injection.dart';
 import '../notebook/notes_providers.dart';
 import '../notebook/startup_providers.dart';
@@ -35,29 +36,17 @@ class _DataControlsState extends ConsumerState<DataControls> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final pending = ref.watch(pendingIndexCountProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Indexing', style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
-        pending.when(
-          data: (count) => Text(
-            count == 0
-                ? 'Every passage is indexed. Search works by keyword and by '
-                      'meaning.'
-                : '$count passage${count == 1 ? '' : 's'} still to index. They '
-                      'are already searchable by keyword.',
-            style: theme.textTheme.bodySmall,
-          ),
-          loading: () => const Text('Checking…'),
-          error: (error, _) => Text('Could not check: $error'),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: SynapseSpacing.sm),
+        const _PendingIndexStatus(),
+        const SizedBox(height: SynapseSpacing.md),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: SynapseSpacing.sm,
+          runSpacing: SynapseSpacing.sm,
           children: [
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _run(_indexNow),
@@ -81,35 +70,20 @@ class _DataControlsState extends ConsumerState<DataControls> {
             ),
             if (_busy)
               const Padding(
-                padding: EdgeInsets.only(top: 8),
+                padding: EdgeInsets.only(top: SynapseSpacing.sm),
                 child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  width: SynapseSizing.glyphSm,
+                  height: SynapseSizing.glyphSm,
+                  child: CircularProgressIndicator(),
                 ),
               ),
           ],
         ),
         if (_message case final message?) ...[
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                _isError ? Icons.error_outline : Icons.check_circle_outline,
-                size: 16,
-                color: _isError ? theme.colorScheme.error : null,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  message,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: _isError ? theme.colorScheme.error : null,
-                  ),
-                ),
-              ),
-            ],
+          const SizedBox(height: SynapseSpacing.md),
+          InlineNotice(
+            message: message,
+            tone: _isError ? NoticeTone.error : NoticeTone.success,
           ),
         ],
       ],
@@ -200,6 +174,39 @@ class _DataControlsState extends ConsumerState<DataControls> {
   }
 }
 
+class _PendingIndexStatus extends ConsumerWidget {
+  const _PendingIndexStatus();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pending = ref.watch(pendingIndexCountProvider);
+
+    if (pending.hasError) {
+      return InlineNotice(
+        tone: NoticeTone.error,
+        message: 'Could not check the indexing backlog: ${pending.error}',
+      );
+    }
+
+    final count = pending.value;
+    if (count == null) {
+      return const InlineNotice(message: 'Checking…');
+    }
+    if (count == 0) {
+      return const InlineNotice(
+        tone: NoticeTone.success,
+        message:
+            'Every passage is indexed. Search works by keyword and by meaning.',
+      );
+    }
+    return InlineNotice(
+      message:
+          '$count passage${count == 1 ? '' : 's'} still to index. They are '
+          'already searchable by keyword.',
+    );
+  }
+}
+
 class StorageInfo extends ConsumerWidget {
   const StorageInfo({super.key});
 
@@ -212,7 +219,7 @@ class StorageInfo extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Where your notes live', style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
+        const SizedBox(height: SynapseSpacing.sm),
         Text(
           mode == null
               ? 'On this device. Nothing is uploaded, and the app works with '
@@ -221,14 +228,13 @@ class StorageInfo extends ConsumerWidget {
                     'Nothing is uploaded.',
           style: theme.textTheme.bodySmall,
         ),
-        if (mode == 'inMemory') ...[
-          const SizedBox(height: 8),
-          Text(
-            'This browser gave no persistent storage, so notes will be lost '
-            'when the tab closes.',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.error,
-            ),
+        if (mode == inMemoryStorageMode) ...[
+          const SizedBox(height: SynapseSpacing.sm),
+          const InlineNotice(
+            tone: NoticeTone.error,
+            message:
+                'This browser gave no persistent storage, so notes will be '
+                'lost when the tab closes.',
           ),
         ],
       ],

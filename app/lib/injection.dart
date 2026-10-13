@@ -16,6 +16,8 @@ import 'domain/repositories.dart';
 
 String? lastKnownStorageMode;
 
+const String inMemoryStorageMode = 'inMemory';
+
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final database = AppDatabase(
     driftDatabase(

@@ -2,6 +2,7 @@ library;
 
 export 'components/answer_panel.dart';
 export 'components/citation_chip.dart';
+export 'components/inline_notice.dart';
 export 'components/markdown_text.dart';
 export 'components/markdown_view.dart';
 export 'components/note_card.dart';

@@ -102,5 +102,7 @@ final pendingIndexCountProvider = FutureProvider<int>((ref) async {
 
   ref.watch(activeEmbeddingProviderProvider);
   final result = await repository.pendingChunks(limit: 1000);
-  return result.map((chunks) => chunks.length).getOrElse((failure) => 0);
+  return result
+      .map((chunks) => chunks.length)
+      .getOrElse((failure) => throw failure.userMessage);
 });

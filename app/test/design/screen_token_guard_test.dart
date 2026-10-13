@@ -27,10 +27,13 @@ void main() {
       reason: 'the guard is not looking at the shared home (lib/app)',
     );
     expect(files.length, greaterThanOrEqualTo(12));
+
     expect(
       findings,
-      isNotEmpty,
-      reason: 'the scan found no design values at all, so it is not scanning',
+      isEmpty,
+      reason:
+          'a screen still hard-codes a colour, gap, radius or size; declare the '
+          'step and consume it',
     );
   });
 

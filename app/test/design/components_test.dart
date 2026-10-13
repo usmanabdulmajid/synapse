@@ -92,6 +92,50 @@ void main() {
     });
   });
 
+  group('InlineNotice', () {
+    testWidgets('says its message once, with the glyph as decoration', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+
+      await tester.pumpWidget(hosted(const InlineNotice(message: 'Checking…')));
+
+      expect(find.text('Checking…'), findsOneWidget);
+
+      expect(find.bySemanticsLabel('Checking…'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('takes its colour from the tone, in both modes', (
+      tester,
+    ) async {
+      for (final brightness in [Brightness.light, Brightness.dark]) {
+        final expected = brightness == Brightness.light
+            ? SynapseColors.light().error
+            : SynapseColors.dark().error;
+
+        await tester.pumpWidget(
+          hosted(
+            const InlineNotice(
+              message: 'Notes will be lost.',
+              tone: NoticeTone.error,
+            ),
+            brightness: brightness,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final icon = tester.widget<Icon>(
+          find.descendant(
+            of: find.byType(InlineNotice),
+            matching: find.byType(Icon),
+          ),
+        );
+        expect(icon.color, expected);
+      }
+    });
+  });
+
   group('NoteCard', () {
     testWidgets('shows the note text and why it was retrieved', (tester) async {
       await tester.pumpWidget(hosted(sourceCard()));
