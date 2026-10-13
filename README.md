@@ -249,7 +249,7 @@ flutter test
 The drift-generated database code is committed, so a fresh clone runs the app
 tests with no code-generation step.
 
-**203 core tests** and **379 app tests**, plus 12 golden images.
+**255 core tests** and **533 app tests**, plus 12 golden images.
 
 Measured test-to-implementation ratio, because the figure is worth stating
 precisely rather than as a boast: the retrieval core has **1.2×** as much test
@@ -264,7 +264,7 @@ So the repository has more test code than implementation — 11,923 lines agains
 Include it and the claim inverts. That is why the number is stated with its
 boundary rather than as a headline.
 
-The app suite includes golden images of the four answer states, in both light and dark,, so a layout
+The app suite includes golden images of the four answer states, in both light and dark, so a layout
 regression in how an answer presents its citations fails the normal `flutter
 test` gate rather than a separate one nobody runs.
 
