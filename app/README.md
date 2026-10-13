@@ -47,6 +47,85 @@ dart run build_runner build
 The generated file must be committed alongside the schema change, or the build
 will not compile.
 
+## Text in an image
+
+An image attached to a note is read **on the device**, and the text it holds joins
+the note's own text in the search index — so a photographed page is findable by a
+word that appears only in it. `TextExtractor` (`lib/domain/text_extraction.dart`)
+is the port; `lib/data/text_recognition_platform.dart` chooses the implementation
+with a conditional import, so no screen and no domain file knows which one it got:
+
+| Build | Bound recogniser | What it does |
+|---|---|---|
+| Android, iOS | `OnDeviceTextExtractor` (`lib/data/text_recognition_native.dart`) | the platform's own model, with no key, no network and no account. The bytes are written to a temporary file the engine can open and deleted in a `finally` |
+| a host — every `flutter test` run | `SubstituteTextExtractor` (`lib/data/text_recognition.dart`) | reads a payload a test put inside a real, decodable PNG. It is deliberately not an OCR engine and does not pretend to be one |
+| the browser | `AbsentTextExtractor` (`lib/data/text_recognition_web.dart`) | reads nothing, reports `isAvailable == false`, and the attachment region says so |
+
+Three consequences are decisions rather than accidents:
+
+- **A refusal is not a failure.** A platform error that refused access to the
+  photos or the camera becomes `PhotoPermissionFailure` carrying a sentence that
+  names the permission, never a `TextRecognitionFailure`. The bytes were never
+  reached, so nothing about the photograph is broken — see
+  `deniedAccessMessage` in `lib/data/image_picker.dart`.
+- **Deleting an image cancels its recognition.** `DriftNoteRepository` re-reads
+  the attachment row after the recogniser answers and discards the result when the
+  row is gone, and `removeAttachment` takes the passages with the row. The two
+  orders — deleted while reading, deleted after it was indexed — end in the same
+  state: nothing the image contributed is findable. What cannot be interrupted is
+  the platform call itself; what is cancelled is the job.
+- **Reading is visible while it happens.** The region shows `RecognitionProgress`
+  (a live region) for as long as the recogniser is running, and removing an image
+  is not disabled by a read of another.
+
+### The on-device path is unverified
+
+**No one has run this on a phone, and no test covers it.** The Dart side of the
+platform implementation is exercised on a host through the plugin's own method
+channel — `test/text_recognition_platform_test.dart` asserts that the attachment's
+bytes really reach the platform, that its answer becomes passages whose offsets
+cut the text they address, that a failure travels back as a value carrying the
+recogniser's id, and that the temporary copy is removed. What that cannot reach is
+the engine behind the channel: whether ML Kit recognises a real photograph, and
+how well. That is the same limit the hosted answerer has without a key, and it is
+stated rather than papered over.
+
+To close it, by hand, on a real device:
+
+1. `flutter run` on an Android phone or an iPhone.
+2. Create a note whose body shares no word with the page, attach a photograph of
+   text, and wait for the progress line to go.
+3. Search the notes list for a word that appears only in the photograph. It must
+   return a passage attributed to that attachment, and tapping it must open the
+   attachment at the span the search highlighted.
+4. Delete the attachment while the progress line is up (attach a second image and
+   remove the first, then the second, to have its control within reach), and
+   confirm the word stops being found.
+5. Record the result here, with the device and the date. Until then, the ticket's
+   first and third criteria stay unticked.
+
+### What the browser gets
+
+`text_recognition_platform.dart` resolves to `text_recognition_web.dart` for the
+web build, so the recogniser package is not compiled into the browser bundle at
+all. That is checked rather than argued, by reading the build's own list of the
+libraries dart2js compiled:
+
+```bash
+flutter build web --release
+DEPS=$(dirname "$(find .dart_tool/flutter_build -name main.dart.js.deps | head -1)")
+wc -l < "$DEPS/main.dart.js.deps"        # 2455 libraries compiled
+grep -ci mlkit "$DEPS/main.dart.js.deps" # 0
+grep -c  mlkit build/web/main.dart.js    # 0
+```
+
+Run against the same build with the conditional import replaced by
+`export 'text_recognition_native.dart';` — the deliberate break — the same three
+commands read **2462**, **6** and **2**, and `main.dart.js` grows from 3,278,903
+to 3,285,871 bytes. The check bites in both directions, so "absent from the web
+compile" is an observation about this build rather than a claim about
+tree-shaking.
+
 ## Web
 
 The web build needs `sqlite3.wasm` and `drift_worker.js` in `web/`. Both are

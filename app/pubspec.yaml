@@ -59,6 +59,23 @@ dependencies:
   # reached through a conditional import — so nothing else depends on it.
   web: ^1.1.1
 
+  # Text recognition **on the device**, behind the `TextExtractor` port.
+  #
+  # Ticket 0017's one new dependency, and it is the platform's own model on both
+  # targets the app builds for: recognition runs with no key, no network and no
+  # account, which is the promise the app is shaped around. Nothing above the
+  # port depends on it — the port, its failure variant and the substitute the
+  # host tests use all live in the app — and it is reached only through
+  # `lib/data/text_recognition_platform.dart`, whose conditional import compiles
+  # `text_recognition_web.dart` for the browser instead. So the web bundle
+  # carries nothing from this package, and that is checked rather than assumed:
+  # `main.dart.js.deps` names every library dart2js compiled, and the package is
+  # not in it.
+  #
+  # It declares `android` and `ios` platform implementations and no web one,
+  # which is exactly the shape the conditional import is for.
+  google_mlkit_text_recognition: ^0.17.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

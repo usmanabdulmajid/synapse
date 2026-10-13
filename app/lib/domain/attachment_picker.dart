@@ -14,6 +14,8 @@ sealed class ImagePickResult {
   const factory ImagePickResult.cancelled() = CancelledPick;
 
   const factory ImagePickResult.failed(String detail) = FailedPick;
+
+  const factory ImagePickResult.denied(String detail) = DeniedPick;
 }
 
 final class PickedImage extends ImagePickResult {
@@ -28,6 +30,12 @@ final class CancelledPick extends ImagePickResult {
 
 final class FailedPick extends ImagePickResult {
   const FailedPick(this.detail);
+
+  final String detail;
+}
+
+final class DeniedPick extends ImagePickResult {
+  const DeniedPick(this.detail);
 
   final String detail;
 }

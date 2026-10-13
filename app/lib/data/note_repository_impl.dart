@@ -307,6 +307,8 @@ class DriftNoteRepository implements NoteRepository {
 
       CancelledPick() => throw const ImagePickCancelled(),
       FailedPick(:final detail) => throw UnreadableAttachmentFailure(detail),
+
+      DeniedPick(:final detail) => throw PhotoPermissionFailure(detail),
     };
 
     if (bytes.length > maxAttachmentBytes) {
@@ -349,6 +351,9 @@ class DriftNoteRepository implements NoteRepository {
     required Uint8List bytes,
   }) async {
     final recognised = await textExtractor.extract(bytes);
+
+    if (await database.attachmentById(attachmentId) == null) return;
+
     if (recognised.isErr) {
       final failure = recognised.failureOrNull!;
 
@@ -397,10 +402,12 @@ class DriftNoteRepository implements NoteRepository {
   @override
   Future<Result<void>> removeAttachment(String attachmentId) =>
       guardAsync(() async {
-        final removed = await database.deleteAttachment(attachmentId);
+        final removed = await database.deleteAttachmentCascade(attachmentId);
         if (!removed) {
           throw StateError('No attachment with id "$attachmentId".');
         }
+
+        await database.pruneOrphanEmbeddings();
       });
 
   @override

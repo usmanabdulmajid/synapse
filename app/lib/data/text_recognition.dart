@@ -17,6 +17,9 @@ class SubstituteTextExtractor implements TextExtractor {
   String get recogniserId => 'substitute-image-text';
 
   @override
+  bool get isAvailable => true;
+
+  @override
   Future<Result<ImageText>> extract(Uint8List bytes) async {
     if (!_isPng(bytes)) {
       return Err(

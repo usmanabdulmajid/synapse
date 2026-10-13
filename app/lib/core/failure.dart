@@ -138,6 +138,21 @@ final class AttachmentTooLargeFailure extends Failure {
   bool get isRetryable => false;
 }
 
+final class PhotoPermissionFailure extends Failure {
+  const PhotoPermissionFailure(this.detail);
+
+  final String detail;
+
+  @override
+  String get userMessage => detail;
+
+  @override
+  bool get isRetryable => true;
+
+  @override
+  String toString() => 'PhotoPermissionFailure($detail)';
+}
+
 final class TextRecognitionFailure extends Failure {
   const TextRecognitionFailure(this.detail, {this.recogniserId});
 

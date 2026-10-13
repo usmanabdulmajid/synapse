@@ -7,6 +7,8 @@ import '../core/result.dart';
 abstract interface class TextExtractor {
   String get recogniserId;
 
+  bool get isAvailable;
+
   Future<Result<ImageText>> extract(Uint8List bytes);
 }
 

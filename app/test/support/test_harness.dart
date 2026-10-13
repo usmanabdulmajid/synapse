@@ -9,6 +9,7 @@ import 'package:synapse_app/data/secret_store.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
 import 'package:synapse_app/domain/notebook_file_store.dart';
 import 'package:synapse_app/domain/repositories.dart';
+import 'package:synapse_app/domain/text_extraction.dart';
 import 'package:synapse_app/injection.dart';
 import 'package:synapse_app/presentation/notebook/indexing_providers.dart';
 import 'package:synapse_app/main.dart';
@@ -19,6 +20,7 @@ AppDatabase createTestDatabase() => AppDatabase(NativeDatabase.memory());
 ProviderContainer createTestContainer(
   AppDatabase database, {
   EmbeddingProvider? embedder,
+  TextExtractor? textExtractor,
 }) {
   final container = ProviderContainer(
     overrides: [
@@ -29,6 +31,8 @@ ProviderContainer createTestContainer(
       isPublicDemoProvider.overrideWithValue(false),
       if (embedder != null)
         activeEmbeddingProviderProvider.overrideWithValue(embedder),
+      if (textExtractor != null)
+        textExtractorProvider.overrideWithValue(textExtractor),
     ],
   );
   addTearDown(container.dispose);
@@ -48,6 +52,7 @@ Future<void> pumpApp(
   ImagePicker? imagePicker,
   NotebookFileStore? fileStore,
   BackgroundIndexer? indexer,
+  TextExtractor? textExtractor,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -66,6 +71,8 @@ Future<void> pumpApp(
           notebookFileStoreProvider.overrideWithValue(fileStore),
         if (indexer != null)
           backgroundIndexerProvider.overrideWithValue(indexer),
+        if (textExtractor != null)
+          textExtractorProvider.overrideWithValue(textExtractor),
       ],
       child: SynapseApp(initialLocation: initialLocation),
     ),

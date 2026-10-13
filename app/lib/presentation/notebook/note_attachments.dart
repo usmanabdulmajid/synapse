@@ -5,11 +5,47 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/failure.dart';
 import '../../design/design.dart';
+import '../../domain/attachment_picker.dart';
 import '../../domain/attachments.dart';
 import '../../injection.dart';
+import 'attachment_recognition.dart';
 import 'notes_providers.dart';
 
 const Key attachmentFailureNotice = Key('attachment-failure');
+
+const Key attachmentNativeOnlyNotice = Key('attachment-native-only');
+
+const String imageTextNativeOnlyNotice =
+    'Reading text out of an image happens on the device, so it is part of the '
+    'phone and tablet builds. On the web, an image is attached and shown, and '
+    'the words inside it are not searchable.';
+
+class RecognitionProgress extends StatelessWidget {
+  const RecognitionProgress({super.key});
+
+  static const String message = 'Reading text from the image…';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.synapseColors;
+
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        children: [
+          Icon(
+            Icons.text_fields,
+            size: SynapseSizing.glyphSm,
+            color: colors.onSurfaceVariant,
+          ),
+          const SizedBox(width: SynapseSpacing.sm),
+          Expanded(child: Text(message, style: theme.textTheme.labelSmall)),
+        ],
+      ),
+    );
+  }
+}
 
 final attachmentsOnNoteProvider =
     FutureProvider.family<NoteAttachments, String>((ref, noteId) async {
@@ -27,15 +63,26 @@ class AttachmentActions {
 
   Future<Failure?> attach(String noteId, {String? description}) async {
     final picked = await _ref.read(imagePickerProvider).pickImageBytes();
-    final result = await _ref
-        .read(noteRepositoryProvider)
-        .attachImage(noteId: noteId, picked: picked, description: description);
-    _ref.read(libraryRevisionProvider.notifier).bump();
-    return switch (result.failureOrNull) {
-      null => null,
-      final ImagePickCancelled _ => null,
-      final failure => failure,
-    };
+    final reading = picked is PickedImage;
+    final jobs = _ref.read(recognitionJobsProvider.notifier);
+    if (reading) jobs.started(noteId);
+    try {
+      final result = await _ref
+          .read(noteRepositoryProvider)
+          .attachImage(
+            noteId: noteId,
+            picked: picked,
+            description: description,
+          );
+      _ref.read(libraryRevisionProvider.notifier).bump();
+      return switch (result.failureOrNull) {
+        null => null,
+        final ImagePickCancelled _ => null,
+        final failure => failure,
+      };
+    } finally {
+      if (reading) jobs.finished(noteId);
+    }
   }
 
   Future<void> remove(String attachmentId) async {
@@ -66,7 +113,10 @@ class NoteAttachmentsRegion extends ConsumerStatefulWidget {
 
 class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
   final _description = TextEditingController();
-  bool _busy = false;
+
+  bool _attaching = false;
+
+  bool _removing = false;
 
   Failure? _failure;
 
@@ -77,9 +127,9 @@ class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
   }
 
   Future<void> _attach() async {
-    if (_busy) return;
+    if (_attaching) return;
     setState(() {
-      _busy = true;
+      _attaching = true;
       _failure = null;
     });
     final failure = await ref
@@ -87,7 +137,7 @@ class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
         .attach(widget.noteId, description: _description.text);
     if (!mounted) return;
     setState(() {
-      _busy = false;
+      _attaching = false;
       _failure = failure;
 
       if (failure == null) _description.clear();
@@ -95,17 +145,32 @@ class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
   }
 
   Future<void> _remove(ImageAttachment attachment) async {
-    if (_busy) return;
-    setState(() => _busy = true);
+    if (_removing) return;
+    setState(() => _removing = true);
     await ref.read(attachmentActionsProvider).remove(attachment.id);
     if (!mounted) return;
-    setState(() => _busy = false);
+    setState(() => _removing = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final attachments = ref.watch(attachmentsOnNoteProvider(widget.noteId));
+    final reading = ref.watch(recognitionJobsProvider).contains(widget.noteId);
+
+    final status = <Widget>[
+      if (reading) ...[
+        const RecognitionProgress(),
+        const SizedBox(height: SynapseSpacing.sm),
+      ],
+      if (!ref.watch(imageTextRecognitionAvailableProvider)) ...[
+        const InlineNotice(
+          key: attachmentNativeOnlyNotice,
+          message: imageTextNativeOnlyNotice,
+        ),
+        const SizedBox(height: SynapseSpacing.sm),
+      ],
+    ];
 
     if (attachments.hasError) {
       return Column(
@@ -116,9 +181,10 @@ class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
             message: 'Your images could not be read: ${attachments.error}',
           ),
           const SizedBox(height: SynapseSpacing.sm),
+          ...status,
           _AttachControls(
             controller: _description,
-            busy: _busy,
+            busy: _attaching || _removing,
             onAttach: _attach,
           ),
         ],
@@ -154,7 +220,8 @@ class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
                   AttachmentThumbnail(
                     attachment: attachment,
                     noteTitle: widget.noteTitle,
-                    onRemove: _busy ? null : () => _remove(attachment),
+
+                    onRemove: _removing ? null : () => _remove(attachment),
                   ),
                   const SizedBox(height: SynapseSpacing.sm),
                 ],
@@ -168,9 +235,10 @@ class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
           ),
         ),
         const SizedBox(height: SynapseSpacing.xs),
+        ...status,
         _AttachControls(
           controller: _description,
-          busy: _busy,
+          busy: _attaching || _removing,
           onAttach: _attach,
         ),
       ],

@@ -317,11 +317,24 @@ class AppDatabase extends _$AppDatabase {
     return (await attachmentById(attachment.id.value))!;
   }
 
-  Future<bool> deleteAttachment(String id) async {
-    final removed = await (delete(
-      attachments,
-    )..where((t) => t.id.equals(id))).go();
-    return removed > 0;
+  Future<bool> deleteAttachmentCascade(String id) async {
+    return transaction(() async {
+      final prefix = '%#$id#%';
+      final previous = await _chunkRowIdsWhere('id LIKE ?', [prefix]);
+      if (previous.isNotEmpty) {
+        final placeholders = List.filled(previous.length, '?').join(', ');
+        await customUpdate(
+          'DELETE FROM chunk_fts WHERE rowid IN ($placeholders)',
+          variables: [for (final rowId in previous) Variable.withInt(rowId)],
+          updates: {chunkFts},
+        );
+      }
+      await (delete(chunks)..where((t) => t.id.like(prefix))).go();
+      final removed = await (delete(
+        attachments,
+      )..where((t) => t.id.equals(id))).go();
+      return removed > 0;
+    });
   }
 
   Future<List<NotebookRow>> allNotebooks() {

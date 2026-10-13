@@ -18,22 +18,9 @@ import 'package:synapse_app/domain/library.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/presentation/notebook/note_attachments.dart';
 
+import 'support/fake_image_picker.dart';
 import 'support/image_bytes.dart';
 import 'support/test_harness.dart';
-
-class FakeImagePicker implements ImagePicker {
-  FakeImagePicker(this.result);
-
-  ImagePickResult result;
-
-  int calls = 0;
-
-  @override
-  Future<ImagePickResult> pickImageBytes() async {
-    calls++;
-    return result;
-  }
-}
 
 class _UnreadableAttachmentsRepository implements NoteRepository {
   _UnreadableAttachmentsRepository(this._real);

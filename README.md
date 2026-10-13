@@ -26,7 +26,11 @@ is under [Design decisions](#design-decisions) rather than buried here.
 > the passage that best matches your question and quotes it with a citation. That
 > exercises the entire retrieval → grounding → citation path honestly, and it is
 > what makes the app work offline with no account — but it is not generation, and
-> the app labels it as a demo rather than passing it off as a model.
+> the app labels it as a demo rather than passing it off as a model. Reading text
+> out of a photograph has the same shape of limit, one device further out: the
+> platform recogniser behind the extraction port needs a **real phone**, so the
+> on-device path is written, its Dart side is tested, and it is **unverified** —
+> `app/README.md` says so and records what would close it.
 >
 > It has one limitation worth stating rather than discovering: when a note's topic
 > sentence and its answering sentence each share a *different* single word with the
@@ -105,6 +109,12 @@ What works today:
   Chrome and confirming it opens its database over IndexedDB, seeds the sample
   notebook, and lists the result — with no exceptions
 - a **demo mode** that loads the sample notebook on the web, and a one-tap clear
+- **text in an attached photograph is searchable**, read on the device with no key
+  and no network, so a word that appears only in the image finds the note. It is a
+  **native-only** feature: the web build compiles no recogniser at all and says so
+  where the add button is — checked in `app/README.md` rather than assumed. The
+  on-device path itself is **unverified**: it needs a real phone, and no test
+  covers the engine
 - **every screen has a URL**: `/notes`, `/notes/<id>`, `/ask` and `/settings` are
   paths rather than fragments, so a link to a screen survives a reload and can be
   shared, the browser's back and forward drive the router, and the tab title names

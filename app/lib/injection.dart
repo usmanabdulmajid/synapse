@@ -12,7 +12,7 @@ import 'data/note_repository_impl.dart';
 import 'data/notebook_file_store_platform.dart';
 import 'data/providers.dart';
 import 'data/secret_store.dart';
-import 'data/text_recognition.dart';
+import 'data/text_recognition_platform.dart';
 import 'data/vector_search_service.dart';
 import 'domain/ask_question.dart';
 import 'domain/attachment_picker.dart';
@@ -66,7 +66,11 @@ final vectorSearchProvider = Provider<VectorSearchService>((ref) {
 });
 
 final textExtractorProvider = Provider<TextExtractor>(
-  (ref) => const SubstituteTextExtractor(),
+  (ref) => platformTextExtractor(),
+);
+
+final imageTextRecognitionAvailableProvider = Provider<bool>(
+  (ref) => ref.watch(textExtractorProvider).isAvailable,
 );
 
 final noteRepositoryProvider = Provider<NoteRepository>((ref) {

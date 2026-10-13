@@ -46,6 +46,9 @@ class _RefusingExtractor implements TextExtractor {
   String get recogniserId => 'refusing-test-recogniser';
 
   @override
+  bool get isAvailable => true;
+
+  @override
   Future<Result<ImageText>> extract(Uint8List bytes) async =>
       const Err(TextRecognitionFailure('the test recogniser refused this one'));
 }
