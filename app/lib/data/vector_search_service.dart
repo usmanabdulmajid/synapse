@@ -70,6 +70,7 @@ class VectorSearchService implements VectorSearch {
           end: chunk.end,
           score: scored[i].score,
           rank: i + 1,
+          attachmentId: chunk.attachmentId,
         ),
       );
     }

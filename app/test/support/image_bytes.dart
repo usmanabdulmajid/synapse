@@ -1,5 +1,6 @@
 library;
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 Uint8List tinyPng() {
@@ -28,6 +29,57 @@ Uint8List tinyPng() {
 
 Uint8List notAnImage() =>
     Uint8List.fromList('This is a text file, not a picture.'.codeUnits);
+
+const String recognisedTextChunkType = 'syTx';
+
+Uint8List pngWithText(String text) {
+  final base = tinyPng();
+  final textChunk = _chunk(recognisedTextChunkType, utf8.encode(text));
+
+  const iendAndLength = 12;
+  return Uint8List.fromList([
+    ...base.sublist(0, base.length - iendAndLength),
+    ...textChunk,
+    ...base.sublist(base.length - iendAndLength),
+  ]);
+}
+
+class TextPayload {
+  const TextPayload({required this.start, required this.end});
+
+  final int start;
+
+  final int end;
+}
+
+TextPayload textPayloadIn(Uint8List bytes) {
+  final marker = recognisedTextChunkType.codeUnits;
+  for (var i = 0; i + marker.length + 4 <= bytes.length; i++) {
+    var matches = true;
+    for (var j = 0; j < marker.length; j++) {
+      if (bytes[i + j] != marker[j]) {
+        matches = false;
+        break;
+      }
+    }
+    if (!matches) continue;
+    final length =
+        (bytes[i - 4] << 24) |
+        (bytes[i - 3] << 16) |
+        (bytes[i - 2] << 8) |
+        (bytes[i - 1]);
+    return TextPayload(
+      start: i + marker.length,
+      end: i + marker.length + length,
+    );
+  }
+  throw StateError('no $recognisedTextChunkType chunk in these bytes');
+}
+
+String imageTextIn(Uint8List bytes) {
+  final payload = textPayloadIn(bytes);
+  return utf8.decode(bytes.sublist(payload.start, payload.end));
+}
 
 Uint8List pngOfLength(int length) {
   final bytes = Uint8List(length);

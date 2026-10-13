@@ -13,9 +13,11 @@ import '../domain/attachments.dart';
 import '../domain/entities.dart';
 import '../domain/library.dart';
 import '../domain/repositories.dart';
+import '../domain/text_extraction.dart';
 import 'app_database.dart';
 import 'content_hash.dart';
 import 'fts_query.dart';
+import 'text_recognition.dart';
 import 'vector_codec.dart';
 
 class DriftNoteRepository implements NoteRepository {
@@ -23,6 +25,7 @@ class DriftNoteRepository implements NoteRepository {
     required this.database,
     required this.embeddingProviderId,
     this.chunker = const TextChunker(),
+    this.textExtractor = const SubstituteTextExtractor(),
   });
 
   final AppDatabase database;
@@ -30,6 +33,8 @@ class DriftNoteRepository implements NoteRepository {
   final String embeddingProviderId;
 
   final TextChunker chunker;
+
+  final TextExtractor textExtractor;
 
   @override
   Future<Result<List<Note>>> listNotes() => guardAsync(() async {
@@ -333,8 +338,61 @@ class DriftNoteRepository implements NoteRepository {
         createdAt: DateTime.now().millisecondsSinceEpoch,
       ),
     );
+
+    await _indexRecognisedText(noteId: noteId, attachmentId: id, bytes: bytes);
     return id;
   });
+
+  Future<void> _indexRecognisedText({
+    required String noteId,
+    required String attachmentId,
+    required Uint8List bytes,
+  }) async {
+    final recognised = await textExtractor.extract(bytes);
+    if (recognised.isErr) {
+      final failure = recognised.failureOrNull!;
+
+      throw failure is TextRecognitionFailure && failure.recogniserId == null
+          ? TextRecognitionFailure(
+              failure.detail,
+              recogniserId: textExtractor.recogniserId,
+            )
+          : failure;
+    }
+
+    final imageText = recognised.valueOrNull;
+    if (imageText == null || imageText.passages.isEmpty) return;
+
+    final companions = <ChunksCompanion>[];
+    for (final (index, passage) in imageText.passages.indexed) {
+      if (passage.text.trim().isEmpty) continue;
+
+      final start = passage.start;
+      final end = passage.end;
+      if (start < 0 ||
+          start > end ||
+          end > imageText.text.length ||
+          imageText.text.substring(start, end) != passage.text) {
+        continue;
+      }
+
+      companions.add(
+        ChunksCompanion.insert(
+          id: AppDatabase.attachmentChunkId(noteId, attachmentId, index),
+          noteId: noteId,
+          chunkIndex: index,
+          content: passage.text,
+
+          startOffset: start,
+          endOffset: end,
+          contentHash: contentHash(passage.text),
+        ),
+      );
+    }
+
+    if (companions.isEmpty) return;
+    await database.storeAttachmentChunks(noteId, attachmentId, companions);
+  }
 
   @override
   Future<Result<void>> removeAttachment(String attachmentId) =>
@@ -344,6 +402,23 @@ class DriftNoteRepository implements NoteRepository {
           throw StateError('No attachment with id "$attachmentId".');
         }
       });
+
+  @override
+  Future<Result<List<RecognisedTextPassage>>> recognisedTextOn(
+    String noteId,
+    String attachmentId,
+  ) => guardAsync(() async {
+    final rows = await database.chunksForAttachment(noteId, attachmentId);
+    return [
+      for (final row in rows)
+        RecognisedTextPassage(
+          attachmentId: attachmentId,
+          text: row.content,
+          start: row.startOffset,
+          end: row.endOffset,
+        ),
+    ];
+  });
 
   Note _toNote(NoteRow row) => Note(
     id: row.id,
@@ -379,6 +454,8 @@ class DriftNoteRepository implements NoteRepository {
           text: hit.text,
           start: hit.start,
           end: hit.end,
+
+          attachmentId: hit.attachmentId,
 
           score: -hit.score,
           keywordRank: isKeyword ? i + 1 : null,

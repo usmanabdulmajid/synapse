@@ -11,11 +11,13 @@ import 'data/indexer.dart';
 import 'data/note_repository_impl.dart';
 import 'data/providers.dart';
 import 'data/secret_store.dart';
+import 'data/text_recognition.dart';
 import 'data/vector_search_service.dart';
 import 'domain/ask_question.dart';
 import 'domain/attachment_picker.dart';
 import 'domain/passage_search.dart';
 import 'domain/repositories.dart';
+import 'domain/text_extraction.dart';
 
 String? lastKnownStorageMode;
 
@@ -60,10 +62,15 @@ final vectorSearchProvider = Provider<VectorSearchService>((ref) {
   );
 });
 
+final textExtractorProvider = Provider<TextExtractor>(
+  (ref) => const SubstituteTextExtractor(),
+);
+
 final noteRepositoryProvider = Provider<NoteRepository>((ref) {
   return DriftNoteRepository(
     database: ref.watch(appDatabaseProvider),
     embeddingProviderId: ref.watch(activeEmbeddingProviderProvider).providerId,
+    textExtractor: ref.watch(textExtractorProvider),
   );
 });
 

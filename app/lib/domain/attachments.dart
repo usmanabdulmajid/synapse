@@ -71,6 +71,38 @@ final class UnreadableAttachment extends AttachmentOutcome {
   String toString() => 'UnreadableAttachment($id: $reason)';
 }
 
+class RecognisedTextPassage {
+  const RecognisedTextPassage({
+    required this.attachmentId,
+    required this.text,
+    required this.start,
+    required this.end,
+  });
+
+  final String attachmentId;
+
+  final String text;
+
+  final int start;
+
+  final int end;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RecognisedTextPassage &&
+      other.attachmentId == attachmentId &&
+      other.text == text &&
+      other.start == start &&
+      other.end == end;
+
+  @override
+  int get hashCode => Object.hash(attachmentId, text, start, end);
+
+  @override
+  String toString() =>
+      'RecognisedTextPassage($attachmentId @$start..$end, ${text.length} chars)';
+}
+
 class AttachmentSummary {
   const AttachmentSummary({required this.total, required this.showable});
 

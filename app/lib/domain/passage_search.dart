@@ -57,6 +57,7 @@ class PassageSearch {
               end: hit.end,
               score: hit.score,
               vectorRank: hit.rank,
+              attachmentId: hit.attachmentId,
             ),
         ];
       }
@@ -97,6 +98,7 @@ class PassageSearch {
             start: hit.start,
             end: hit.end,
             score: scored.score,
+            attachmentId: hit.attachmentId,
             vectorRank: vectorRank[hit.chunkId] == 0
                 ? null
                 : vectorRank[hit.chunkId],
@@ -123,6 +125,7 @@ class PassageSearch {
           start: hit.start,
           end: hit.end,
           score: hit.score,
+          attachmentId: hit.attachmentId,
           vectorRank: keyword ? hit.vectorRank : kept.length + 1,
           keywordRank: keyword ? kept.length + 1 : hit.keywordRank,
         ),

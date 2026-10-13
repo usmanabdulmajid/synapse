@@ -187,6 +187,8 @@ class AskQuestion {
           noteId: passage.noteId,
           start: passage.start,
           end: passage.end,
+
+          attachmentId: passage.attachmentId,
           snippet: passage.text,
         ),
       );

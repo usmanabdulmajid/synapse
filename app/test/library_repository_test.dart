@@ -505,4 +505,10 @@ class _AlwaysFailingRepository implements NoteRepository {
   @override
   Future<Result<void>> removeAttachment(String attachmentId) =>
       _real.removeAttachment(attachmentId);
+
+  @override
+  Future<Result<List<RecognisedTextPassage>>> recognisedTextOn(
+    String noteId,
+    String attachmentId,
+  ) => _real.recognisedTextOn(noteId, attachmentId);
 }

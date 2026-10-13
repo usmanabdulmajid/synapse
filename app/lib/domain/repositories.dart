@@ -57,6 +57,11 @@ abstract interface class NoteRepository {
   });
 
   Future<Result<void>> removeAttachment(String attachmentId);
+
+  Future<Result<List<RecognisedTextPassage>>> recognisedTextOn(
+    String noteId,
+    String attachmentId,
+  );
 }
 
 abstract interface class EmbeddingProvider {

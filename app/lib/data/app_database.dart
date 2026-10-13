@@ -18,6 +18,7 @@ class KeywordHit {
     required this.start,
     required this.end,
     required this.score,
+    this.attachmentId,
   });
 
   final String chunkId;
@@ -29,6 +30,8 @@ class KeywordHit {
   final int start;
 
   final int end;
+
+  final String? attachmentId;
 
   final double score;
 }
@@ -42,6 +45,7 @@ class EmbeddedChunk {
     required this.end,
     required this.vector,
     required this.providerId,
+    this.attachmentId,
   });
 
   final String chunkId;
@@ -53,6 +57,8 @@ class EmbeddedChunk {
   final int start;
 
   final int end;
+
+  final String? attachmentId;
 
   final Float32List vector;
 
@@ -140,8 +146,20 @@ class AppDatabase extends _$AppDatabase {
       await into(notes).insertOnConflictUpdate(note);
 
       final noteId = note.id.value;
-      await (delete(chunks)..where((t) => t.noteId.equals(noteId))).go();
-      await (delete(chunkFts)..where((t) => t.noteId.equals(noteId))).go();
+
+      final previous = await _chunkRowIdsWhere(
+        'note_id = ? AND id NOT LIKE ?',
+        [noteId, '%#%#%'],
+      );
+      if (previous.isNotEmpty) {
+        final placeholders = List.filled(previous.length, '?').join(', ');
+        await customUpdate(
+          'DELETE FROM chunk_fts WHERE rowid IN ($placeholders)',
+          variables: [for (final rowId in previous) Variable.withInt(rowId)],
+          updates: {chunkFts},
+        );
+      }
+      await (delete(chunks)..where(_bodyChunkOf(noteId))).go();
 
       for (final chunk in newChunks) {
         final rowId = await into(chunks).insert(chunk);
@@ -159,6 +177,97 @@ class AppDatabase extends _$AppDatabase {
             ..orderBy([(t) => OrderingTerm.asc(t.chunkIndex)]))
           .get();
     });
+  }
+
+  Expression<bool> Function($ChunksTable) _bodyChunkOf(String noteId) =>
+      (t) => t.noteId.equals(noteId) & t.id.like('%#%#%').not();
+
+  static String chunkPrefix(String noteId) => '$noteId#';
+
+  static String attachmentChunkId(
+    String noteId,
+    String attachmentId,
+    int index,
+  ) => '${chunkPrefix(noteId)}$attachmentId#$index';
+
+  static String? attachmentIdOfChunk(String chunkId) {
+    final parts = chunkId.split('#');
+    if (parts.length < 3) return null;
+    return parts[1];
+  }
+
+  static String attachmentChunkPrefix(String noteId, String attachmentId) =>
+      '${chunkPrefix(noteId)}$attachmentId#';
+
+  Future<List<ChunkRow>> storeAttachmentChunks(
+    String noteId,
+    String attachmentId,
+    List<ChunksCompanion> passages,
+  ) async {
+    final prefix = attachmentChunkPrefix(noteId, attachmentId);
+    return transaction(() async {
+      final previous = await _chunkRowIdsWhere('id LIKE ?', ['$prefix%']);
+      if (previous.isNotEmpty) {
+        final placeholders = List.filled(previous.length, '?').join(', ');
+        await customUpdate(
+          'DELETE FROM chunk_fts WHERE rowid IN ($placeholders)',
+          variables: [for (final rowId in previous) Variable.withInt(rowId)],
+          updates: {chunkFts},
+        );
+      }
+      await (delete(chunks)..where((t) => t.id.like('$prefix%'))).go();
+
+      for (final passage in passages) {
+        final rowId = await into(chunks).insert(passage);
+        await into(chunkFts).insert(
+          ChunkFtsCompanion.insert(
+            content: passage.content.value,
+            noteId: passage.noteId.value,
+            rowid: Value(rowId),
+          ),
+        );
+      }
+
+      return (select(chunks)
+            ..where((t) => t.id.like('$prefix%'))
+            ..orderBy([(t) => OrderingTerm.asc(t.chunkIndex)]))
+          .get();
+    });
+  }
+
+  Future<List<int>> _chunkRowIdsWhere(
+    String predicate,
+    List<String> arguments,
+  ) async {
+    final rows = await customSelect(
+      'SELECT rowid AS row_id FROM chunks WHERE $predicate',
+      variables: [
+        for (final argument in arguments) Variable.withString(argument),
+      ],
+      readsFrom: {chunks},
+    ).get();
+    return [for (final row in rows) row.read<int>('row_id')];
+  }
+
+  Future<int> attachmentChunkCount(String attachmentId) async {
+    final row = await customSelect(
+      'SELECT COUNT(*) AS n FROM chunks WHERE id LIKE ?1',
+      variables: [Variable.withString('%#$attachmentId#%')],
+      readsFrom: {chunks},
+    ).getSingle();
+    return row.read<int>('n');
+  }
+
+  Future<List<ChunkRow>> chunksForAttachment(
+    String noteId,
+    String attachmentId,
+  ) {
+    return (select(chunks)
+          ..where(
+            (t) => t.id.like('${attachmentChunkPrefix(noteId, attachmentId)}%'),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.chunkIndex)]))
+        .get();
   }
 
   Future<void> deleteNoteCascade(String id) async {
@@ -368,6 +477,7 @@ class AppDatabase extends _$AppDatabase {
             start: row.read<int>('start_offset'),
             end: row.read<int>('end_offset'),
             score: row.read<double>('score'),
+            attachmentId: attachmentIdOfChunk(row.read<String>('chunk_id')),
           ),
         )
         .get();
@@ -395,6 +505,7 @@ class AppDatabase extends _$AppDatabase {
             text: row.read<String>('text'),
             start: row.read<int>('start_offset'),
             end: row.read<int>('end_offset'),
+            attachmentId: attachmentIdOfChunk(row.read<String>('chunk_id')),
 
             score: 0,
           ),
@@ -424,6 +535,7 @@ class AppDatabase extends _$AppDatabase {
           end: row.readTable(chunks).endOffset,
           vector: vector,
           providerId: providerId,
+          attachmentId: attachmentIdOfChunk(row.readTable(chunks).id),
         ),
       );
     }

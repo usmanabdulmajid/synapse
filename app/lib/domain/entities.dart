@@ -125,6 +125,7 @@ class Citation {
     required this.noteId,
     required this.start,
     required this.end,
+    this.attachmentId,
     this.snippet = '',
     this.noteTitle = '',
   });
@@ -138,6 +139,8 @@ class Citation {
   final int start;
 
   final int end;
+
+  final String? attachmentId;
 
   final String snippet;
 
@@ -167,6 +170,7 @@ class RetrievedPassage {
     required this.start,
     required this.end,
     required this.score,
+    this.attachmentId,
     this.vectorRank,
     this.keywordRank,
   });
@@ -180,6 +184,10 @@ class RetrievedPassage {
   final int start;
 
   final int end;
+
+  final String? attachmentId;
+
+  bool get isFromAttachment => attachmentId != null;
 
   final double score;
 
@@ -210,6 +218,7 @@ class VectorHit {
     required this.end,
     required this.score,
     required this.rank,
+    this.attachmentId,
   });
 
   final String chunkId;
@@ -221,6 +230,8 @@ class VectorHit {
   final int start;
 
   final int end;
+
+  final String? attachmentId;
 
   final double score;
 
