@@ -14,6 +14,7 @@ import '../presentation/notebook/indexing_providers.dart';
 import '../presentation/notebook/notes_providers.dart';
 import 'destinations.dart';
 import 'note_delete.dart';
+import 'related_notes_region.dart';
 
 class NoteEditorScreen extends ConsumerStatefulWidget {
   const NoteEditorScreen({
@@ -65,6 +66,23 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _title.dispose();
     _body.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(NoteEditorScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.noteId == widget.noteId) return;
+
+    _state = _LoadState.loading;
+    unawaited(_reload());
+  }
+
+  Future<void> _reload() async {
+    _debounce?.cancel();
+    await _save();
+    if (!mounted) return;
+    _note = null;
+    await _load();
   }
 
   Future<void> _load() async {
@@ -233,6 +251,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           message: _failureMessage,
         ),
         _LoadState.ready => _EditorBody(
+          noteId: widget.noteId,
           title: _title,
           body: _body,
           highlightStart: widget.highlightStart,
@@ -255,6 +274,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
 class _EditorBody extends StatelessWidget {
   const _EditorBody({
+    required this.noteId,
     required this.title,
     required this.body,
     this.highlightStart,
@@ -262,6 +282,8 @@ class _EditorBody extends StatelessWidget {
     this.showsEscapingHint = false,
     this.onDismissEscapingHint,
   });
+
+  final String noteId;
 
   final TextEditingController title;
   final TextEditingController body;
@@ -335,6 +357,9 @@ class _EditorBody extends StatelessWidget {
                     ),
                   ),
           ),
+          const SizedBox(height: SynapseSpacing.md),
+
+          RelatedNotesRegion(noteId: noteId),
           const _IndexStatusBar(),
         ],
       ),
