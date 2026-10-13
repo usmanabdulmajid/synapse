@@ -296,4 +296,43 @@ void main() {
       expect(find.text('No notes yet'), findsOneWidget);
     });
   });
+
+  group('the editor follows the address', () {
+    testWidgets(
+      'moving from one note to another shows the note the address names',
+      (tester) async {
+        final database = createTestDatabase();
+        addTearDown(database.close);
+        await seedNote(
+          database,
+          id: 'alpha',
+          title: 'Alpha',
+          body: 'Alpha body.',
+        );
+        await seedNote(
+          database,
+          id: 'zebra',
+          title: 'Zebra',
+          body: 'Zebra body.',
+        );
+
+        await pumpApp(tester, database, initialLocation: '/notes/alpha');
+        expect(locationOf(tester), '/notes/alpha');
+        expect(find.text('Alpha body.'), findsOneWidget);
+
+        GoRouter.of(tester.element(find.byType(NoteEditorScreen)))
+            .go('/notes/zebra');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(locationOf(tester), '/notes/zebra');
+        expect(find.text('Zebra body.'), findsOneWidget);
+        expect(
+          find.text('Alpha body.'),
+          findsNothing,
+          reason: 'the editor kept the note it left while the address moved on',
+        );
+      },
+    );
+  });
 }
