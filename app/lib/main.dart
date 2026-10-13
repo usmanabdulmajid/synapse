@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'design/design.dart';
 import 'presentation/app_router.dart';
 import 'presentation/destinations.dart';
 
@@ -32,21 +33,11 @@ class _SynapseAppState extends State<SynapseApp> {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF3A5BA0);
     return MaterialApp.router(
       title: 'Synapse',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: seed),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seed,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
+      theme: SynapseTheme.light,
+      darkTheme: SynapseTheme.dark,
       routerConfig: _router,
     );
   }
