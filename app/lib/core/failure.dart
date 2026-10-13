@@ -154,3 +154,18 @@ final class TextRecognitionFailure extends Failure {
   @override
   String toString() => 'TextRecognitionFailure($detail)';
 }
+
+final class NotebookTransferFailure extends Failure {
+  const NotebookTransferFailure(this.detail);
+
+  final String detail;
+
+  @override
+  String get userMessage => detail;
+
+  @override
+  bool get isRetryable => true;
+
+  @override
+  String toString() => 'NotebookTransferFailure($detail)';
+}

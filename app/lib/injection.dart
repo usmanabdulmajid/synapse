@@ -9,12 +9,15 @@ import 'data/app_database.dart';
 import 'data/image_picker.dart';
 import 'data/indexer.dart';
 import 'data/note_repository_impl.dart';
+import 'data/notebook_file_store_platform.dart';
 import 'data/providers.dart';
 import 'data/secret_store.dart';
 import 'data/text_recognition.dart';
 import 'data/vector_search_service.dart';
 import 'domain/ask_question.dart';
 import 'domain/attachment_picker.dart';
+import 'domain/notebook_file_store.dart';
+import 'domain/notebook_transfer.dart';
 import 'domain/passage_search.dart';
 import 'domain/repositories.dart';
 import 'domain/text_extraction.dart';
@@ -77,6 +80,17 @@ final noteRepositoryProvider = Provider<NoteRepository>((ref) {
 final imagePickerProvider = Provider<ImagePicker>(
   (ref) => PlatformImagePicker(),
 );
+
+final notebookFileStoreProvider = Provider<NotebookFileStore>(
+  (ref) => const PlatformNotebookFileStore(),
+);
+
+final notebookTransferProvider = Provider<NotebookTransfer>((ref) {
+  return NotebookTransfer(
+    repository: ref.watch(noteRepositoryProvider),
+    files: ref.watch(notebookFileStoreProvider),
+  );
+});
 
 final chunkingConfigProvider = Provider<ChunkingConfig>(
   (ref) => const ChunkingConfig(),

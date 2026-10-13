@@ -8,6 +8,8 @@ export 'src/eval/metrics.dart';
 export 'src/images/image_format.dart';
 export 'src/indexing/indexing_planner.dart';
 export 'src/markdown/markdown.dart';
+export 'src/portable/notebook_export.dart';
+export 'src/portable/notebook_import.dart';
 export 'src/retrieval/hybrid.dart';
 export 'src/retrieval/query_marks.dart';
 export 'src/retrieval/related_notes.dart';

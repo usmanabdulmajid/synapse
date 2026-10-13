@@ -7,8 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/secret_store.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
+import 'package:synapse_app/domain/notebook_file_store.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/injection.dart';
+import 'package:synapse_app/presentation/notebook/indexing_providers.dart';
 import 'package:synapse_app/main.dart';
 import 'package:synapse_app/app/destinations.dart';
 
@@ -44,6 +46,8 @@ Future<void> pumpApp(
   NoteRepository? repository,
   EmbeddingProvider? embedder,
   ImagePicker? imagePicker,
+  NotebookFileStore? fileStore,
+  BackgroundIndexer? indexer,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -58,6 +62,10 @@ Future<void> pumpApp(
           activeEmbeddingProviderProvider.overrideWithValue(embedder),
         if (imagePicker != null)
           imagePickerProvider.overrideWithValue(imagePicker),
+        if (fileStore != null)
+          notebookFileStoreProvider.overrideWithValue(fileStore),
+        if (indexer != null)
+          backgroundIndexerProvider.overrideWithValue(indexer),
       ],
       child: SynapseApp(initialLocation: initialLocation),
     ),

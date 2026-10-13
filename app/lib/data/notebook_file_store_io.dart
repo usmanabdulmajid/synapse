@@ -1,0 +1,74 @@
+library;
+
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+
+import '../domain/notebook_file_store.dart';
+
+class PlatformNotebookFileStore implements NotebookFileStore {
+  const PlatformNotebookFileStore({this.directory});
+
+  final Future<Directory> Function()? directory;
+
+  Future<Directory> _resolveDirectory() =>
+      directory == null ? _defaultDirectory() : directory!();
+
+  static const String exportSuffix = '.synapse.md';
+
+  static Future<Directory> _defaultDirectory() async {
+    final documents = await getApplicationDocumentsDirectory();
+    return Directory('${documents.path}/synapse-exports');
+  }
+
+  @override
+  Future<FileWriteOutcome> writeText({
+    required String suggestedName,
+    required String contents,
+  }) async {
+    try {
+      final folder = await _resolveDirectory();
+      await folder.create(recursive: true);
+      final file = File('${folder.path}/$suggestedName');
+      await file.writeAsString(contents, flush: true);
+      return FileWritten(suggestedName);
+    } on Object catch (error) {
+      return FileWriteFailed('The file could not be saved: $error');
+    }
+  }
+
+  @override
+  Future<FileReadOutcome> readText() async {
+    try {
+      final folder = await _resolveDirectory();
+      if (!await folder.exists()) {
+        return FileReadFailed(
+          'There is nothing to import: no export has been saved in '
+          '${folder.path}.',
+        );
+      }
+
+      final candidates = <FileSystemEntity>[];
+      await for (final entry in folder.list()) {
+        if (entry is File && entry.path.endsWith(exportSuffix)) {
+          candidates.add(entry);
+        }
+      }
+      if (candidates.isEmpty) {
+        return FileReadFailed(
+          'There is nothing to import: no export has been saved in '
+          '${folder.path}.',
+        );
+      }
+
+      candidates.sort(
+        (a, b) => b.statSync().modified.compareTo(a.statSync().modified),
+      );
+      final newest = candidates.first as File;
+      final contents = await newest.readAsString();
+      return FileChosen(name: newest.uri.pathSegments.last, contents: contents);
+    } on Object catch (error) {
+      return FileReadFailed('The file could not be read: $error');
+    }
+  }
+}

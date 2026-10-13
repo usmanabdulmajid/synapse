@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../design/design.dart';
 import '../../injection.dart';
 import 'data_controls.dart';
+import 'portable_controls.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -108,6 +109,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
         const SizedBox(height: SynapseSpacing.xxxl),
         const DataControls(),
+        const Divider(height: SynapseSpacing.huge),
+        const PortableControls(),
         const Divider(height: SynapseSpacing.huge),
         const StorageInfo(),
         const Divider(height: SynapseSpacing.huge),

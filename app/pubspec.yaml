@@ -51,6 +51,14 @@ dependencies:
   # are validated by code that never sees it.
   image_picker: ^1.2.4
 
+  # The browser's own DOM, for the two things ticket 0013 cannot ask of another
+  # package: handing a file to the browser to download, and opening the browser's
+  # own file chooser. It already arrives transitively with `flutter_web_plugins`,
+  # and it is declared here because `lib/data/notebook_file_store_web.dart`
+  # imports it directly. That file is compiled for the web build only — it is
+  # reached through a conditional import — so nothing else depends on it.
+  web: ^1.1.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
