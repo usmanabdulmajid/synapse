@@ -339,10 +339,24 @@ no rewrite rule**.
 `app/web/404.html` is the fallback for that host: Pages serves it for any path it
 cannot find, and it hands the path and its query string back to the app's entry
 point, which restores the original location in the address bar before Flutter
-boots. That mechanism is verified against a local server that really does answer an
-unknown path with `404.html` and a 404. What remains unverified is the deployment:
-that Pages serves this file the same way, and that the workflow has produced a URL
-— both need the repository public, and neither is claimed until then.
+boots.
+
+The deploy does not serve the app at the domain root. `deploy-web.yml` builds with
+`--base-href "/${repo}/"`, so a shared link arrives as `/<repo>/notes/house`, and a
+fallback that sent that request to `/` would hand the browser to the user's *root*
+site. A 404 page cannot see where its site is mounted — but it does know the path
+that was requested, and the app's routes begin with a vocabulary (`/notes`, `/ask`,
+`/settings`), so the mount is everything before the first such segment:
+`/synapse/notes/house` has the mount `/synapse/`, and `/notes/house` has `/`. No
+repository name is hard-coded, and a root and a sub-path deploy take the same path
+through the file.
+
+That mechanism is verified against a local server that really does answer an
+unknown path with `404.html` and a 404, mounted at the path the build was made for:
+a root-mounted run cannot tell the two deployments apart, so the sub-path case is
+the one that decides it. What remains unverified is the deployment: that Pages
+serves this file the same way, and that the workflow has produced a URL — both need
+the repository public, and neither is claimed until then.
 
 The host suite cannot see a URL. `flutter test --platform chrome` does not
 compile, because the database layer reaches `dart:ffi`, which the browser test
@@ -352,9 +366,13 @@ title, the address bar, the rendered text and the console:
 
 ```bash
 cd app
-flutter build web --release
-node tool/verify_web_url.mjs                # the SPA-fallback harness
-node tool/verify_static_host_fallback.mjs   # the 404.html harness
+flutter build web --release --base-href "/synapse/"   # the deploy's own shape
+node tool/verify_web_url.mjs                # the SPA-fallback harness, at /synapse/
+node tool/verify_static_host_fallback.mjs   # the 404.html harness, at /synapse/
+
+# and the root mount, which has to keep working:
+flutter build web --release --base-href "/" --output "$PWD/build/web-root"
+node tool/verify_static_host_fallback.mjs build/web-root 8912 /
 ```
 
 `app/test/url_strategy_test.dart` and `app/test/url_title_wiring_test.dart` cover

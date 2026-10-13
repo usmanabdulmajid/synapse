@@ -1,29 +1,43 @@
 #!/usr/bin/env node
-// Static-host evidence for ticket 0021.
+// Static-host evidence for ticket 0021, and for the mount in ticket 0022.
 //
 // Ticket 0010's harness serves `build/web` with a **rewriting** server: an
 // unknown path is answered with `index.html`, which is exactly what GitHub Pages
 // does not do. Running a fallback against that server proves nothing, because
 // the fallback is never reached.
 //
-// This serves the same `build/web` the way a static host does — a request for a
-// path that is not a file is answered with `404.html` and HTTP 404 — and then
-// loads deep links through it in headless Chrome over the DevTools Protocol. The
-// app that ends up on screen got there through `404.html`, and the checks below
-// assert the address bar, the tab title and the rendered text of the result.
+// This serves the build the way a static host does — a request for a path that
+// is not a file is answered with `404.html` and HTTP 404 — and then loads deep
+// links through it in headless Chrome over the DevTools Protocol. The app that
+// ends up on screen got there through `404.html`, and the checks below assert the
+// address bar, the tab title and the rendered text of the result.
 //
 // It is deliberately strict about not being that other server:
 //   * a 200 for an unknown path is a FAIL, not a pass, so this can never
 //     silently degrade into the rewriting harness and look green;
-//   * the served file is read back from `build/web`, so it is the artifact that
-//     would be published, not a copy under `web/`.
+//   * the served file is read back from the build directory, so it is the
+//     artifact that would be published, not a copy under `web/`.
+//
+// ## The mount, and why it is the whole point of this file's second ticket
+//
+// GitHub Pages does not serve this app at the site root. `deploy-web.yml` builds
+// with `--base-href "/${repo}/"`, so the app lives at `/synapse/` and a deep link
+// arrives as `/synapse/notes/house`. A server that mounts the build at the root
+// cannot tell that deployment from a root one — a root-mounted run passes whether
+// or not the fallback knows where it is — so the run that matters is the one
+// where the build is served under the sub-path its base href names.
+//
+// The mount therefore defaults to the base href **inside the build** rather than
+// to `/`: the artifact and the mount cannot disagree by accident, the run
+// asserts they agree, and a root run is asked for explicitly with a root build
+// (see `app/README.md`).
 //
 // It is evidence for the *mechanism* and not for the deployment: that a
 // published 404.html is what Pages serves for these paths, and that the
 // repository's Pages settings allow it, is only knowable after a real deploy.
-// `app/README.md` says which of the ticket's criteria that leaves open.
+// `app/README.md` says which of the tickets' criteria that leaves open.
 //
-// Usage: node tool/verify_static_host_fallback.mjs [buildDir] [port]
+// Usage: node tool/verify_static_host_fallback.mjs [buildDir] [port] [mount]
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -52,42 +66,129 @@ const MIME = {
   '.ttf': 'font/ttf',
 };
 
+/** A path with a leading and a trailing slash, whichever way it was written. */
+function normalizeMount(value) {
+  let mount = value;
+  if (!mount.startsWith('/')) mount = `/${mount}`;
+  if (!mount.endsWith('/')) mount = `${mount}/`;
+  return mount;
+}
+
+/** The base href the build was made with — what `--base-href` wrote into it. */
+function baseHrefOf(dir) {
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const found = html.match(/<base\s+href="([^"]*)"/);
+  if (!found) throw new Error(`no <base href> in ${dir}/index.html`);
+  return found[1];
+}
+
+if (!fs.existsSync(path.join(buildDir, 'index.html'))) {
+  console.error(
+    `no index.html in ${buildDir}\n` +
+      'There is no web build there to serve or to read a base href from. ' +
+      'Build first: `flutter build web --release --base-href "/<repo>/"`.',
+  );
+  process.exit(2);
+}
+if (!fs.existsSync(path.join(buildDir, '404.html'))) {
+  console.error(
+    `no 404.html in ${buildDir}\n` +
+      'A static host has nothing to serve for an unknown path without it. ' +
+      'Build first: `flutter build web --release`.',
+  );
+  process.exit(2);
+}
+
+const baseHref = normalizeMount(baseHrefOf(buildDir));
+const mount = normalizeMount(process.argv[4] ?? baseHref);
+/** The mount without its trailing slash: `/synapse`, or the empty string. */
+const mountPrefix = mount === '/' ? '' : mount.slice(0, -1);
+/** The URL a route is requested at, through the mount. */
+const siteUrl = (route, atPort = port) =>
+  `http://127.0.0.1:${atPort}${mountPrefix}${route}`;
+/** What the address bar must hold for that route: the mount is part of the link. */
+const shownPath = (route) => `${mountPrefix}${route}`;
+
 /**
  * Serves the build the way a static host does, with no rewrite rule: the file
  * that exists, the `index.html` of a directory that exists, or `404.html` with a
  * 404. This is the behaviour under test, so it is asserted rather than trusted —
  * `served` records every answer and the checks below read it back.
  *
+ * The build is served *under* `mount`, and nothing else is served at all: a
+ * request outside it is another site's problem, which is what the root of a
+ * `/<repo>/` deploy is. That distinction is the ticket — a fallback that
+ * redirects to `/` lands there, and the checks below say so instead of serving
+ * it the app by accident.
+ *
  * The directory rule matters: the app's entry point is a directory request
- * (`/`), and a server that 404'd it would make this harness fail for a reason
- * that has nothing to do with the fallback.
+ * (`/<repo>/`), and a server that 404'd it would make this harness fail for a
+ * reason that has nothing to do with the fallback.
+ *
+ * `withholdEntryPoint` serves the same build as if `index.html` were missing
+ * from the deployment. That is the deliberate break for the loop guard: with no
+ * entry point to hand the browser to, the fallback has to say so once rather
+ * than ask for itself forever.
  */
-const served = [];
-function serve() {
+function serve({ atPort, withholdEntryPoint = false }) {
+  const served = [];
   const server = http.createServer((req, res) => {
     const urlPath = decodeURIComponent(req.url.split('?')[0]);
-    const candidate = path.join(buildDir, urlPath);
-
+    const inMount =
+      mount === '/' ||
+      urlPath === mountPrefix ||
+      urlPath.startsWith(mount);
     let file = null;
-    if (urlPath === '/' || urlPath.endsWith('/')) {
-      file = path.join(candidate, 'index.html');
-    } else if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-      file = candidate;
-    } else if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
-      file = path.join(candidate, 'index.html');
+    if (inMount) {
+      const relative = urlPath.slice(mountPrefix.length) || '/';
+      const candidate = path.resolve(buildDir, `.${relative}`);
+      // A path that climbs out of the build is not this deployment's file.
+      const inside =
+        candidate === buildDir || candidate.startsWith(`${buildDir}${path.sep}`);
+      if (inside) {
+        if (relative === '/' || relative.endsWith('/')) {
+          file = path.join(candidate, 'index.html');
+        } else if (
+          fs.existsSync(candidate) &&
+          fs.statSync(candidate).isFile()
+        ) {
+          file = candidate;
+        } else if (
+          fs.existsSync(candidate) &&
+          fs.statSync(candidate).isDirectory()
+        ) {
+          file = path.join(candidate, 'index.html');
+        }
+      }
+    }
+    if (file && withholdEntryPoint && path.basename(file) === 'index.html') {
+      file = null;
     }
 
     const found = Boolean(file) && fs.existsSync(file);
     const servedFile = found ? file : path.join(buildDir, '404.html');
     const status = found ? 200 : 404;
-    served.push({ url: req.url, status, file: path.relative(buildDir, servedFile) });
+    served.push({
+      url: req.url,
+      status,
+      // null: not this deployment's file at all — a request outside the mount.
+      file: found ? path.relative(buildDir, servedFile) : inMount ? '404.html' : null,
+    });
     res.writeHead(status, {
-      'content-type': MIME[path.extname(servedFile)] ?? 'application/octet-stream',
+      'content-type': inMount
+        ? MIME[path.extname(servedFile)] ?? 'application/octet-stream'
+        : 'text/plain',
       'cache-control': 'no-store',
     });
-    fs.createReadStream(servedFile).pipe(res);
+    if (inMount) {
+      fs.createReadStream(servedFile).pipe(res);
+    } else {
+      res.end(`nothing is served at ${urlPath} on this host\n`);
+    }
   });
-  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
+  return new Promise((resolve) =>
+    server.listen(atPort, '127.0.0.1', () => resolve({ server, served })),
+  );
 }
 
 // ------------------------------------------------------------------ CDP client
@@ -130,13 +231,28 @@ const READ_JS = `(() => {
   });
 })()`;
 
-async function read(v) {
+// The same read for a page that never boots: the fallback's own message, which
+// is plain DOM rather than a Flutter canvas.
+const READ_PLAIN_JS = `(() => {
+  return JSON.stringify({
+    title: document.title,
+    href: location.pathname + location.search + location.hash,
+    body: (document.body ? document.body.textContent : '')
+      .replace(/\\s+/g, ' ')
+      .trim(),
+    booted: !!document.querySelector('flutter-view, flt-glass-pane, flt-scene-host'),
+  });
+})()`;
+
+async function readExpression(v, expression) {
   const { result } = await v.send('Runtime.evaluate', {
-    expression: READ_JS,
+    expression,
     returnByValue: true,
   });
   return JSON.parse(result.value);
 }
+
+const read = (v) => readExpression(v, READ_JS);
 
 async function settle(v, expectTitle = null, expectHref = null, timeoutMs = 40000) {
   const deadline = Date.now() + timeoutMs;
@@ -228,18 +344,18 @@ const record = (name, ok, detail) => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}\n      ${detail}`);
 };
 
+/** The page opened against a deployment deliberately missing its entry point. */
+let deliberatelyBroken = null;
+
 // ---------------------------------------------------------------------- main
 const fallback = path.join(buildDir, '404.html');
-if (!fs.existsSync(fallback)) {
-  console.error(
-    `no 404.html in ${buildDir}\n` +
-      'A static host has nothing to serve for an unknown path without it. ' +
-      'Build first: `flutter build web --release`.',
-  );
-  process.exit(2);
-}
+const sourceFallback = fs.readFileSync(fallback, 'utf8');
+const sourceFile = path.resolve(`${here}/../web/404.html`);
+const committedFallback = fs.existsSync(sourceFile)
+  ? fs.readFileSync(sourceFile, 'utf8')
+  : null;
 
-const server = await serve();
+const { server, served } = await serve({ atPort: port });
 const userDataDir = fs.mkdtempSync('/tmp/synapse-static-chrome-');
 const chrome = spawn(
   CHROME,
@@ -273,48 +389,62 @@ if (!version) {
 }
 console.log(
   `chrome: ${version.Browser}\n` +
-    `static host: ${buildDir} at http://127.0.0.1:${port} (no rewrite; 404.html + 404)\n`,
+    `static host: ${buildDir}\n` +
+    `mounted at ${mount} on http://127.0.0.1:${port} (no rewrite; 404.html + 404)\n`,
 );
 
 try {
+  // The mount is the thing under test, so first: the build under test is the one
+  // that was made for it. A root-mounted run of a sub-path build (or the
+  // reverse) loads the app's assets from a path that does not exist, which would
+  // make every check below fail for a reason that is not the fallback — or, worse
+  // for the sub-path case, pass while proving nothing.
+  record(
+    'the mount under test is the one the build was made for',
+    baseHref === mount,
+    `mount=${mount} baseHref in index.html=${baseHref}`,
+  );
+
   // The premise. If the server answered an unknown path with index.html this
   // would be the 0010 harness again, and every check below would be vacuous.
-  const probe = await fetch(`http://127.0.0.1:${port}/notes`);
+  // The path is *under the mount*, which is the case that a root-mounted run
+  // cannot reach.
+  const probePath = '/notes';
+  const probe = await fetch(siteUrl(probePath));
   const probeBody = await probe.text();
-  const sourceFallback = fs.readFileSync(fallback, 'utf8');
   record(
-    'the server under test answers an unknown path with 404.html and HTTP 404',
-    probe.status === 404 && probeBody === sourceFallback,
-    `status=${probe.status} body is build/web/404.html=${probeBody === sourceFallback} bytes=${probeBody.length}`,
+    `the server answers an unknown path under ${mount} with 404.html and HTTP 404`,
+    probe.status === 404 && probeBody === committedFallback,
+    `path=${shownPath(probePath)} status=${probe.status} ` +
+      `body is web/404.html=${probeBody === committedFallback} bytes=${probeBody.length}`,
   );
 
   // The published copy is the one under `web/`. `flutter build web` copies the
   // directory wholesale, so this is what pins the artifact that would be
   // deployed to the file this repository reviews — a hand-edited `build/` would
   // otherwise pass every check below while shipping something else.
-  const sourceFile = path.resolve(`${here}/../web/404.html`);
-  const published = fs.existsSync(sourceFile) && fs.readFileSync(sourceFile, 'utf8') === sourceFallback;
   record(
     'the fallback in the build output is the one committed under web/',
-    published,
-    published
-      ? `build/web/404.html is byte-identical to web/404.html (${sourceFallback.length} bytes)`
-      : `web/404.html ${fs.existsSync(sourceFile) ? 'differs from' : 'is missing beside'} build/web/404.html`,
+    committedFallback !== null && committedFallback === sourceFallback,
+    committedFallback === null
+      ? `web/404.html is missing beside ${fallback}`
+      : `build 404.html is byte-identical to web/404.html (${sourceFallback.length} bytes)`,
   );
 
-  // A deep link, and the citation-span query the third criterion is about. The
-  // href compared is the whole address bar — path *and* query — because "the
-  // link still reads as the screen it opens" is what is being checked.
+  // A deep link, and the citation-span query the ticket is about. The href
+  // compared is the whole address bar — mount, path *and* query — because "the
+  // link still reads as the screen it opens" is what is being checked, and under
+  // a sub-path the mount is part of that link.
   for (const [route, title, marker] of [
     ['/ask', 'Ask · Synapse', 'Ask your notebook'],
     ['/notes/anything-at-all?start=10&end=20', 'Note · Synapse', null],
     ['/settings', 'Settings · Synapse', 'Save key'],
   ]) {
-    const v = await open(`http://127.0.0.1:${port}${route}`);
-    const state = await settle(v, title, route);
+    const v = await open(siteUrl(route));
+    const state = await settle(v, title, shownPath(route));
     record(
-      `${route} opens through the fallback with its location intact`,
-      state.title === title && state.href === route && state.booted,
+      `${shownPath(route)} opens through the fallback with its location intact`,
+      state.title === title && state.href === shownPath(route) && state.booted,
       `title=${JSON.stringify(state.title)} href=${JSON.stringify(state.href)} booted=${state.booted}`,
     );
     if (marker) {
@@ -329,7 +459,7 @@ try {
         `(() => (document.querySelector('flt-semantics-host')?.textContent || '').replace(/\\s+/g,' ').trim())()`,
       );
       record(
-        `the screen behind ${route} rendered, not just its title`,
+        `the screen behind ${shownPath(route)} rendered, not just its title`,
         on && String(rendered).includes(marker),
         on
           ? `rendered=${JSON.stringify(String(rendered).slice(0, 200))}`
@@ -341,9 +471,10 @@ try {
 
   // The mechanism, stated as the smallest case: the request for the deep link
   // was answered with 404.html and a 404, and the document that then booted is
-  // index.html — the app got to the screen through the fallback, not around it.
+  // the entry point — the app got to the screen through the fallback, not around
+  // it.
   const sawFallbackForDeepPath = served.some(
-    (s) => s.url.startsWith('/ask') && s.status === 404 && s.file === '404.html',
+    (s) => s.url.startsWith(shownPath('/ask')) && s.status === 404 && s.file === '404.html',
   );
   const sawEntryPoint = served.some(
     (s) => s.status === 200 && s.file === 'index.html',
@@ -351,29 +482,83 @@ try {
   record(
     'the deep link was served the fallback, and the app was served the entry point',
     sawFallbackForDeepPath && sawEntryPoint,
-    `404.html served for /ask=${sawFallbackForDeepPath}, index.html served=${sawEntryPoint}`,
+    `404.html served for ${shownPath('/ask')}=${sawFallbackForDeepPath}, index.html served=${sawEntryPoint}`,
+  );
+
+  // The ticket, as one assertion: the fallback asked for the entry point *under
+  // the mount* and never at the site root. A fallback that sends the browser to
+  // `/` fails here, which is exactly the bug this harness exists to catch — and
+  // it cannot be caught by a run that mounts the build at the root.
+  const outside = served.filter(
+    (s) => s.file === null && !/favicon/i.test(s.url),
+  );
+  record(
+    `the fallback never leaves ${mount} for the site root`,
+    outside.length === 0 &&
+      served.some((s) => s.url.startsWith(`${mount}index.html`) && s.status === 200),
+    outside.length === 0
+      ? `every request stayed under ${mount}; entry point asked for at ${mount}index.html`
+      : `requests outside the mount: ${outside.map((s) => `${s.url} -> ${s.status}`).join(', ')}`,
   );
 
   // A second load of a deep link, with its own target: the fallback is not a
   // one-shot and nothing it leaves behind is what makes the next one work.
-  const again = await open(
-    `http://127.0.0.1:${port}/notes/anything-at-all?start=10&end=20`,
-  );
+  const again = await open(siteUrl('/notes/anything-at-all?start=10&end=20'));
   const againState = await settle(
     again,
     'Note · Synapse',
-    '/notes/anything-at-all?start=10&end=20',
+    shownPath('/notes/anything-at-all?start=10&end=20'),
   );
   record(
     'the fallback works on a fresh load, and a citation span rides along',
-    againState.href === '/notes/anything-at-all?start=10&end=20' && againState.booted,
+    againState.href === shownPath('/notes/anything-at-all?start=10&end=20') &&
+      againState.booted,
     `href=${JSON.stringify(againState.href)} title=${JSON.stringify(againState.title)}`,
   );
+
+  // The same build, served as if the deployment had no entry point at all. The
+  // fallback's guard is the only thing between a missing index.html and an
+  // infinite redirect, so it is verified by breaking the deployment rather than
+  // by reading the code.
+  const mutant = await serve({ atPort: port + 1, withholdEntryPoint: true });
+  const broken = await open(siteUrl('/notes', port + 1));
+  // The console check below reads every page opened this run, and this one is
+  // served a 404 on purpose: Chrome logs that, and it is the point rather than a
+  // problem. Everything else it might do is still checked.
+  deliberatelyBroken = broken;
+  let guarded = null;
+  const guardDeadline = Date.now() + 15000;
+  while (Date.now() < guardDeadline) {
+    try {
+      guarded = await readExpression(broken, READ_PLAIN_JS);
+      if (!guarded.booted && /could not load/.test(guarded.body)) break;
+    } catch {
+      // Target still coming up.
+    }
+    await sleep(300);
+  }
+  const entryPointRequests = mutant.served.filter((s) =>
+    s.url.startsWith(`${mount}index.html`),
+  ).length;
+  record(
+    'with the entry point withheld, the fallback says so once instead of looping',
+    Boolean(guarded) &&
+      /could not load/.test(guarded.body) &&
+      guarded.href.startsWith(shownPath('/index.html')) &&
+      entryPointRequests === 1,
+    guarded === null
+      ? 'the fallback page never answered'
+      : `stopped at ${guarded.href} after ${entryPointRequests} request(s) for ` +
+        `${shownPath('/index.html')} body=${JSON.stringify(guarded.body.slice(0, 120))}`,
+  );
+  await close(broken);
+  mutant.server.close();
 
   // Nothing threw on the way through. The restorer runs before the framework and
   // touches history, which is exactly where a quiet error would hide.
   const problems = [];
-  for (const v of opened) {
+  const watched = opened.filter((v) => v !== deliberatelyBroken);
+  for (const v of watched) {
     for (const e of v.events) {
       if (e.method === 'Runtime.exceptionThrown') {
         problems.push(`${v.url} exception: ${e.params?.exceptionDetails?.text}`);
@@ -389,7 +574,10 @@ try {
   record(
     'the fallback and the restore raise no exception and log no error',
     problems.length === 0,
-    problems.length ? problems.join('\n      ') : `0 problems over ${opened.length} page loads`,
+    problems.length
+      ? problems.join('\n      ')
+      : `0 problems over ${watched.length} page loads, excluding the ` +
+        'withheld-entry-point page whose 404 is the point',
   );
 } finally {
   for (const v of opened) await close(v);
@@ -399,5 +587,8 @@ try {
 }
 
 const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length - failed.length}/${results.length} static-host checks passed`);
+console.log(
+  `\n${results.length - failed.length}/${results.length} static-host checks passed ` +
+    `(mount ${mount}${mount === baseHref ? '' : `, build made for ${baseHref}`})`,
+);
 process.exit(failed.length ? 1 : 0);

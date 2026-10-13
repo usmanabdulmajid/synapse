@@ -9,13 +9,20 @@
 // It is a verification harness, not part of the test gate. It exists so the
 // claim in the README is a command someone else can run.
 //
-// Usage: node tool/verify_web_url.mjs [buildDir] [port]
+// Usage: node tool/verify_web_url.mjs [buildDir] [port] [mount]
 //
 // Needs Node 22+ — it uses the built-in `fetch` and `WebSocket` — and Google
 // Chrome, found at the usual macOS path or wherever `CHROME_PATH` points.
 // It serves the build itself, with the single-page fallback a deep link needs,
 // so a plain `python3 -m http.server` is not a substitute: that answers an
 // unknown path with a 404 and every check below would fail for the wrong reason.
+//
+// The build is served at the mount it was made for. `deploy-web.yml` builds with
+// `--base-href "/${repo}/"`, so the Pages app lives at `/synapse/` and its URL
+// strategy strips that prefix before the router sees a location — serving such a
+// build at the root would load its assets from a path that does not exist. The
+// mount therefore defaults to the base href inside the build, and a root deploy
+// is asked for explicitly with a root build and a `/` mount.
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -44,12 +51,54 @@ const MIME = {
   '.ttf': 'font/ttf',
 };
 
-/** Serves the build, and serves index.html for any path that is not a file. */
+/** A path with a leading and a trailing slash, whichever way it was written. */
+function normalizeMount(value) {
+  let mount = value;
+  if (!mount.startsWith('/')) mount = `/${mount}`;
+  if (!mount.endsWith('/')) mount = `${mount}/`;
+  return mount;
+}
+
+/** The base href the build was made with — what `--base-href` wrote into it. */
+function baseHrefOf(dir) {
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const found = html.match(/<base\s+href="([^"]*)"/);
+  if (!found) throw new Error(`no <base href> in ${dir}/index.html`);
+  return found[1];
+}
+
+const mount = normalizeMount(process.argv[4] ?? baseHrefOf(buildDir));
+/** The mount without its trailing slash: `/synapse`, or the empty string. */
+const mountPrefix = mount === '/' ? '' : mount.slice(0, -1);
+/** The URL a route is requested at, through the mount. */
+const siteUrl = (route) => `http://127.0.0.1:${port}${mountPrefix}${route}`;
+/** What the address bar must hold for that route: the mount is part of the link. */
+const shownPath = (route) => `${mountPrefix}${route}`;
+
+/**
+ * Serves the build at [mount], with the single-page fallback a deep link needs:
+ * a path that is not a file is answered with the entry point. A request outside
+ * the mount belongs to another site, which is what the root of a `/<repo>/`
+ * deploy is — this harness is not that site, and says so with a 404.
+ */
 function serve() {
   const server = http.createServer((req, res) => {
     const urlPath = decodeURIComponent(req.url.split('?')[0]);
-    let file = path.join(buildDir, urlPath);
-    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    const inMount =
+      mount === '/' || urlPath === mountPrefix || urlPath.startsWith(mount);
+    if (!inMount) {
+      res.writeHead(404, {
+        'content-type': 'text/plain',
+        'cache-control': 'no-store',
+      });
+      res.end(`nothing is served at ${urlPath} on this host\n`);
+      return;
+    }
+    const relative = urlPath.slice(mountPrefix.length) || '/';
+    let file = path.resolve(buildDir, `.${relative}`);
+    const inside =
+      file === buildDir || file.startsWith(`${buildDir}${path.sep}`);
+    if (!inside || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       // The single-page fallback: a deep link is not a file on disk. GitHub
       // Pages has no such fallback without its 404 trick, which is why the
       // README names the server as part of the deploy.
@@ -231,7 +280,9 @@ if (!version) {
   console.error('chrome did not start:\n' + chromeErr);
   process.exit(2);
 }
-console.log(`chrome: ${version.Browser}\nserving: ${buildDir} at http://127.0.0.1:${port}\n`);
+console.log(
+  `chrome: ${version.Browser}\nserving: ${buildDir}\nmounted at ${mount} on http://127.0.0.1:${port}\n`,
+);
 
 const visits = [];
 try {
@@ -241,12 +292,12 @@ try {
     ['/ask', 'Ask · Synapse'],
     ['/settings', 'Settings · Synapse'],
   ]) {
-    const v = await open(`http://127.0.0.1:${port}${path}`);
+    const v = await open(siteUrl(path));
     visits.push(v);
     const state = await settle(v, title);
     record(
       `cold load of ${path} opens it and titles the tab`,
-      state.title === title && state.path === path,
+      state.title === title && state.path === shownPath(path),
       `title=${JSON.stringify(state.title)} path=${state.path} booted=${state.booted}`,
     );
   }
@@ -257,11 +308,15 @@ try {
   //    is on. Each route gets its own fresh page: a background tab does not
   //    reliably honour the click that turns semantics on.
   for (const [route, marker] of [
-    ['/notes', 'Your notes, searchable'],
+    // The screen's own copy, as `notes_screen.dart` says it. Ticket 0011
+    // rewrote this line when the list started searching both ways, and the
+    // expectation went stale with it: a marker no build contains fails for the
+    // copy rather than for the screen.
+    ['/notes', 'Your notes, searched by word and by meaning at once.'],
     ['/ask', 'Ask your notebook'],
     ['/settings', 'Save key'],
   ]) {
-    const v = await open(`http://127.0.0.1:${port}${route}`);
+    const v = await open(siteUrl(route));
     visits.push(v);
     await settle(v, null);
     const on = await enableSemantics(v);
@@ -284,7 +339,7 @@ try {
       ['/ask', 'deep-link-ask'],
       ['/settings', 'deep-link-settings'],
     ]) {
-      const v = await open(`http://127.0.0.1:${port}${route}`);
+      const v = await open(siteUrl(route));
       await settle(v, null);
       const shot = await v.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(`${shotDir}/${name}.png`, Buffer.from(shot.data, 'base64'));
@@ -294,13 +349,13 @@ try {
   }
 
   // 3. An unknown deep link lands on the app, not an error page.
-  const unknown = await open(`http://127.0.0.1:${port}/not-a-screen`);
+  const unknown = await open(siteUrl('/not-a-screen'));
   visits.push(unknown);
   const unknownState = await settle(unknown, 'Notes · Synapse');
   record(
     'an unknown deep link lands on the notes list',
     unknownState.title === 'Notes · Synapse' &&
-      unknownState.path === '/notes' &&
+      unknownState.path === shownPath('/notes') &&
       unknownState.booted,
     `title=${JSON.stringify(unknownState.title)} path=${unknownState.path}`,
   );
@@ -312,7 +367,8 @@ try {
   const afterReload = await settle(settings, 'Settings · Synapse');
   record(
     'a reload on /settings keeps Settings',
-    afterReload.title === 'Settings · Synapse' && afterReload.path === '/settings',
+    afterReload.title === 'Settings · Synapse' &&
+      afterReload.path === shownPath('/settings'),
     `before=${JSON.stringify(beforeReload.title)} after=${JSON.stringify(afterReload.title)} path=${afterReload.path}`,
   );
 
@@ -320,10 +376,10 @@ try {
   //    put two entries on the history stack, and then the browser's buttons are
   //    the thing moving — which is the behaviour a reviewer means by "the back
   //    button works".
-  const walk = await open(`http://127.0.0.1:${port}/notes`);
+  const walk = await open(siteUrl('/notes'));
   visits.push(walk);
   await settle(walk, 'Notes · Synapse');
-  await walk.send('Page.navigate', { url: `http://127.0.0.1:${port}/ask` });
+  await walk.send('Page.navigate', { url: siteUrl('/ask') });
   await settle(walk, 'Ask · Synapse');
   const historyLength = await evaluate(walk, 'history.length');
 
@@ -331,7 +387,7 @@ try {
   const back = await settle(walk, 'Notes · Synapse');
   record(
     "the browser's back returns to the previous screen",
-    back.title === 'Notes · Synapse' && back.path === '/notes',
+    back.title === 'Notes · Synapse' && back.path === shownPath('/notes'),
     `title=${JSON.stringify(back.title)} path=${back.path} historyLength=${historyLength}`,
   );
 
@@ -339,7 +395,7 @@ try {
   const forward = await settle(walk, 'Ask · Synapse');
   record(
     "the browser's forward returns to the next screen",
-    forward.title === 'Ask · Synapse' && forward.path === '/ask',
+    forward.title === 'Ask · Synapse' && forward.path === shownPath('/ask'),
     `title=${JSON.stringify(forward.title)} path=${forward.path}`,
   );
 

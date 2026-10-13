@@ -15,7 +15,8 @@
     location that was asked for:
 
       1. read the path and the query string the request carried;
-      2. go to the app's entry point, carrying both in parameters;
+      2. go to the app's entry point *under the path the site is mounted at*,
+         carrying both in parameters;
       3. leave `index.html` to put the original path back in the address bar
          before Flutter boots. The restore lives there because a document's URL
          belongs to the document that is loading: rewriting it here and then
@@ -25,12 +26,35 @@
     `location.replace`, not `assign`: the dead link is replaced by the app
     rather than left behind in the history stack, so Back still leaves the app.
 
-    No relative URL is used here and no base href is set here, so this file is
-    correct at any depth it is served from. The entry point is the site root:
-    that is where `index.html` is in the published output. A deploy under a
-    sub-path (`--base-href /synapse/`) would need that path here as well, and is
-    called out in `app/README.md` rather than guessed at, because the path a
-    site is served from is not something a 404 page can see.
+    Where the site is mounted
+    -------------------------
+
+    A 404 page cannot see the path its site is served from, and the deploy does
+    not serve the app at the root: `deploy-web.yml` builds with
+    `--base-href "/${repo}/"`, so Pages answers `/synapse/notes/house`. Sending
+    that request to `/` sends the browser to the *user's root site* — a
+    different site, or no site at all — which is what this file used to do and
+    why the mount is derived below instead.
+
+    What the page does know is the path that was **requested**, and that is
+    enough. The app's own routes begin with a vocabulary — `/notes`, `/ask`,
+    `/settings` — so the mount is everything before the first such segment:
+
+      /synapse/notes/house  ->  mount /synapse/,  path /synapse/notes/house
+      /notes/house          ->  mount /,          path /notes/house
+
+    That works at any depth and for a root and a sub-path deploy alike, and no
+    repository name is written down here: the mount is derived from the request.
+    The one thing it cannot tell apart is a site directory named after a route —
+    a repository called `notes` would be read as a request at the root — which
+    is the price of deriving the mount from a path rather than being told it.
+
+    A path with no route segment names no screen: it is a file the deployment
+    does not have. For those the directory the request sits in is the best
+    available guess at the mount, so an unknown link still reaches the app and
+    lets the router decide. An **entry-point** request — `/`, or `…/index.html`
+    at any depth — is the exception: it means the app itself is missing from
+    this deployment, and handing it the same location again would be a loop.
 
     The fragment is deliberately not carried across. This app routes on the
     path — that is the whole point of ticket 0010 — so `#…` names nothing, and
@@ -44,22 +68,52 @@
     (function () {
       'use strict';
 
+      // The first segment of every destination the app can open, from
+      // `lib/app/destinations.dart`. This is the only thing this file knows
+      // about the app's URL scheme, and it is what tells a request for one of
+      // the app's own screens apart from a request for a file that is missing.
+      //
+      // It has to name every one of them: a top-level route missing from this
+      // list is read as a file the deployment does not have, and a deep link to
+      // it under a sub-path mount stops reaching the app.
+      var ROUTES = ['notes', 'ask', 'settings'];
+
       var path = window.location.pathname;
       var query = window.location.search.replace(/^\?/, '');
+      var segments = path.split('/').filter(Boolean);
 
-      // Already at the entry point: the app itself is missing from this
-      // deployment. There is nothing left to redirect to, and redirecting to
-      // this page again would loop, so stop and say so.
-      if (path === '/' || path === '/index.html') {
-        document.write(
-          '<p>Synapse could not load: the app entry point is missing from this ' +
-            'deployment.</p>',
-        );
-        return;
+      // Everything before the first route segment is the mount. A path whose
+      // first segment is already a route is mounted at the root.
+      var mount = null;
+      for (var i = 0; i < segments.length; i++) {
+        if (ROUTES.indexOf(segments[i]) !== -1) {
+          mount = i === 0 ? '/' : '/' + segments.slice(0, i).join('/') + '/';
+          break;
+        }
       }
 
+      if (mount === null) {
+        // No route segment: not a screen. The directory the request sits in is
+        // the best guess at the mount — except for an entry point, which has no
+        // directory above it that is not itself.
+        var directory = path.replace(/[^/]*$/, '');
+        if (directory === path || /\/index\.html$/.test(path)) {
+          document.write(
+            '<p>Synapse could not load: the app entry point is missing from ' +
+              'this deployment.</p>',
+          );
+          return;
+        }
+        mount = directory;
+      }
+
+      // `index.html` rather than the directory itself: a host whose directory
+      // index rule differs still finds the entry point, and if it is missing
+      // the request comes back here with an `/index.html` path, which is the
+      // branch above rather than a loop.
       window.location.replace(
-        '/?synapse_redirect=1' +
+        mount +
+          'index.html?synapse_redirect=1' +
           '&synapse_path=' +
           encodeURIComponent(path) +
           (query ? '&synapse_query=' + encodeURIComponent(query) : ''),

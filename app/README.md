@@ -83,15 +83,24 @@ Consequences worth knowing before you deploy:
   location back with `history.replaceState` before Flutter boots, so the shared
   link still reads as the screen it opens.
 - **That fallback is verified against a local static server, not against Pages.**
-  `tool/verify_static_host_fallback.mjs` serves `build/web` with no rewrite rule —
-  unknown path means `404.html` and HTTP 404 — so the fallback is the thing that
-  runs. It cannot verify that Pages is configured to serve `404.html`, or that the
-  deploy has ever run: that is unverified until the repository is public and the
-  Pages workflow has produced a URL.
-- **It assumes the site root.** `web/404.html` sends the browser to `/`, which is
-  where `index.html` is in the published output. A deploy under a sub-path
-  (`--base-href /synapse/`) would need that path in `web/404.html` too; the path a
-  site is served from is not something a 404 page can see.
+  `tool/verify_static_host_fallback.mjs` serves the build at the mount its
+  `<base href>` names, with no rewrite rule — unknown path means `404.html` and
+  HTTP 404 — so the fallback is the thing that runs, at the path it is actually
+  deployed at. It cannot verify that Pages is configured to serve `404.html`, or
+  that the deploy has ever run: that is unverified until the repository is public
+  and the Pages workflow has produced a URL.
+- **It derives where the site is mounted, because a 404 page cannot be told.**
+  `deploy-web.yml` builds with `--base-href "/${repo}/"`, so Pages answers
+  `/synapse/notes/house`, and a fallback that sent that request to `/` would hand
+  the browser to the user's *root* site — a different site, or none. The page does
+  know the path that was requested, and the app's routes begin with a vocabulary
+  (`/notes`, `/ask`, `/settings`), so the mount is everything before the first
+  such segment: `/synapse/notes/house` is mounted at `/synapse/`, `/notes/house`
+  at `/`. No repository name is written down. A path with no route segment — a
+  missing asset, or a link the app does not know — falls back to the directory it
+  sits in, and an entry-point request (`/`, `…/index.html`) reports that the app
+  is missing rather than redirecting to itself forever. The one ambiguity left is
+  a site directory named after a route.
 - **The title follows the destination; the description does not.** A crawler that
   unfurls a link never runs the app, so `web/index.html` carries the description
   and Open Graph tags that say what the app is.
@@ -113,8 +122,8 @@ Protocol and reading back the tab title, the address bar, the rendered text and
 the console:
 
 ```bash
-flutter build web --release
-node tool/verify_web_url.mjs        # serves build/web with the SPA fallback
+flutter build web --release --base-href "/synapse/"   # the deploy's own shape
+node tool/verify_web_url.mjs        # serves build/web at /synapse/, with the SPA fallback
 ```
 
 It checks, per run: a cold load of each destination opens it and titles the tab;
@@ -122,21 +131,39 @@ each screen renders its own text; an unknown deep link lands on the notes list; 
 reload keeps the screen; the browser's back and forward move the app; and no page
 logs an uncaught exception. That command is the evidence for this section.
 
-That harness serves `build/web` with a **rewriting** server, which answers an
+That harness serves the build with a **rewriting** server, which answers an
 unknown path with `index.html`. A static host does not, so the fallback is checked
 by a second command that serves the same build the other way:
 
 ```bash
-node tool/verify_static_host_fallback.mjs   # 404.html for unknown paths, with HTTP 404
+node tool/verify_static_host_fallback.mjs   # 404.html + HTTP 404, at /synapse/
 ```
 
-It asserts the premise first — that an unknown path really was answered with
-`404.html`, so the run cannot silently become the rewriting harness — then loads
-`/ask`, `/notes/<id>?start=10&end=20` and `/settings` through it and reads back the
-address bar, the tab title and the rendered text, plus a clean console. It also
-checks the served fallback is byte-identical to the one committed under `web/`.
-Nine checks; the ticket-0021 report names which acceptance criteria that leaves to
-the deploy.
+It asserts the premise first — that an unknown path **under the mount the build
+was made for** really was answered with `404.html`, HTTP 404 and the bytes
+committed under `web/`, so the run can neither silently become the rewriting
+harness nor quietly be a root-mounted one — then loads `/ask`,
+`/notes/<id>?start=10&end=20` and `/settings` through it and reads back the whole
+address bar (mount included), the tab title and the rendered text, plus a clean
+console. It also checks that the fallback never asked for anything at the site
+root, and, with the entry point withheld from the same build, that a deployment
+missing its `index.html` says so once instead of redirecting forever. Thirteen
+checks at `/synapse/`.
+
+The mount is read out of the build rather than assumed, so a root deploy is the
+same harness pointed at a root build — and it has to keep passing, or the fix for
+the sub-path would be a trade of one deploy for the other:
+
+```bash
+flutter build web --release --base-href "/" --output "$PWD/build/web-root"
+node tool/verify_static_host_fallback.mjs build/web-root 8912 /
+```
+
+Both harnesses take that mount as their third argument; `node tool/verify_web_url.mjs
+build/web-root 8898 /` is the same root check for the rewriting server. What the
+deploy still leaves to a real Pages run — that Pages serves `404.html` at all, and
+that the workflow has produced a URL — is unverified until the repository is
+public, and both ticket reports say so.
 
 ## Layout
 
