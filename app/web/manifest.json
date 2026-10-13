@@ -1,11 +1,11 @@
 {
-    "name": "recall_app",
-    "short_name": "recall_app",
+    "name": "Synapse",
+    "short_name": "Synapse",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "Ask your own notes questions — offline-first semantic search with citations",
+    "description": "Ask your own notes questions — local-first search with answers cited to your sources",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

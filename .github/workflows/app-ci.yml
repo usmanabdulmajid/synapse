@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   app:
-    name: recall_app
+    name: synapse_app
     runs-on: ubuntu-latest
     defaults:
       run:

@@ -1,6 +1,6 @@
-# recall_app
+# synapse_app
 
-The Flutter application layer for [Recall](../README.md). See the repository
+The Flutter application layer for [Synapse](../README.md). See the repository
 README for what the project is; this file is just how to run and test the app.
 
 ## Running

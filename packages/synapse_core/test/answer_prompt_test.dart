@@ -1,6 +1,6 @@
 library;
 
-import 'package:recall_core/recall_core.dart';
+import 'package:synapse_core/synapse_core.dart';
 import 'package:test/test.dart';
 
 const _candidates = [

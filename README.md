@@ -1,4 +1,4 @@
-# recall
+# synapse
 
 **Ask your own notes questions.** An offline-first notebook that searches your
 notes by keyword and by vector, and answers questions using *your notes as the
@@ -52,12 +52,12 @@ Two packages, split along the line between pure logic and everything that needs
 a device:
 
 ```
-recall/
-├── packages/recall_core/   pure Dart — no Flutter dependency
+synapse/
+├── packages/synapse_core/   pure Dart — no Flutter dependency
 └── app/                    the Flutter application
 ```
 
-### `packages/recall_core` — the retrieval core
+### `packages/synapse_core` — the retrieval core
 
 A Flutter-free Dart package containing the parts that are pure logic:
 
@@ -218,7 +218,7 @@ general retrieval quality.
 
 ```bash
 # the retrieval core — fast, no device needed
-cd packages/recall_core
+cd packages/synapse_core
 dart pub get
 dart test
 

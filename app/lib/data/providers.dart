@@ -9,7 +9,7 @@ import 'package:http/http.dart' as http;
 
 import 'stemmer.dart';
 
-import 'package:recall_core/recall_core.dart';
+import 'package:synapse_core/synapse_core.dart';
 
 import '../core/failure.dart';
 import '../core/result.dart';

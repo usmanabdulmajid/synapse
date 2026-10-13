@@ -71,7 +71,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         Text('Answer generation', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         Text(
-          'Recall works with no key at all: notes, search and answers all run on '
+          'Synapse works with no key at all: notes, search and answers all run on '
           'this device, and the answers are extracted from your notes rather '
           'than written by a model. Adding a key turns the answer into a written '
           'reply — still built only from your notes, and still cited.',

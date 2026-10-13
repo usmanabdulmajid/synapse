@@ -3,11 +3,11 @@ library;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:recall_app/data/app_database.dart';
-import 'package:recall_app/data/secret_store.dart';
-import 'package:recall_app/domain/repositories.dart';
-import 'package:recall_app/injection.dart';
-import 'package:recall_app/main.dart';
+import 'package:synapse_app/data/app_database.dart';
+import 'package:synapse_app/data/secret_store.dart';
+import 'package:synapse_app/domain/repositories.dart';
+import 'package:synapse_app/injection.dart';
+import 'package:synapse_app/main.dart';
 
 AppDatabase createTestDatabase() => AppDatabase(NativeDatabase.memory());
 
@@ -37,7 +37,7 @@ Future<void> pumpApp(WidgetTester tester, AppDatabase database) async {
 
         isPublicDemoProvider.overrideWithValue(false),
       ],
-      child: const RecallApp(),
+      child: const SynapseApp(),
     ),
   );
   await tester.pump();

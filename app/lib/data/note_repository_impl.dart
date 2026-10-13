@@ -3,7 +3,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
-import 'package:recall_core/recall_core.dart';
+import 'package:synapse_core/synapse_core.dart';
 
 import '../core/result.dart';
 import '../domain/entities.dart';

@@ -1,7 +1,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:recall_app/data/stemmer.dart';
+import 'package:synapse_app/data/stemmer.dart';
 
 void main() {
   group('stems that must agree', () {

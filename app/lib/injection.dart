@@ -3,7 +3,7 @@ library;
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:recall_core/recall_core.dart';
+import 'package:synapse_core/synapse_core.dart';
 
 import 'data/app_database.dart';
 import 'data/indexer.dart';
@@ -19,7 +19,7 @@ String? lastKnownStorageMode;
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final database = AppDatabase(
     driftDatabase(
-      name: 'recall',
+      name: 'synapse',
       web: DriftWebOptions(
         sqlite3Wasm: Uri.parse('sqlite3.wasm'),
         driftWorker: Uri.parse('drift_worker.js'),
@@ -27,7 +27,7 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
           lastKnownStorageMode = '${result.chosenImplementation}';
 
           debugPrint(
-            'recall: storage mode ${result.chosenImplementation}'
+            'synapse: storage mode ${result.chosenImplementation}'
             '${result.missingFeatures.isEmpty ? '' : ' (missing: ${result.missingFeatures.join(', ')})'}',
           );
         },

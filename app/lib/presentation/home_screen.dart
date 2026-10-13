@@ -16,7 +16,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
 
-  static const _titles = ['Recall', 'Ask', 'Settings'];
+  static const _titles = ['Synapse', 'Ask', 'Settings'];
 
   @override
   Widget build(BuildContext context) {

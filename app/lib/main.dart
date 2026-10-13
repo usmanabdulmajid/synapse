@@ -5,17 +5,17 @@ import 'presentation/home_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ProviderScope(child: RecallApp()));
+  runApp(const ProviderScope(child: SynapseApp()));
 }
 
-class RecallApp extends StatelessWidget {
-  const RecallApp({super.key});
+class SynapseApp extends StatelessWidget {
+  const SynapseApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     const seed = Color(0xFF3A5BA0);
     return MaterialApp(
-      title: 'Recall',
+      title: 'Synapse',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: seed),

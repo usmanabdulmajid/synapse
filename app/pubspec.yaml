@@ -1,5 +1,5 @@
-name: recall_app
-description: "Ask your own notes questions — offline-first semantic search with citations"
+name: synapse_app
+description: "Ask your own notes questions — local-first search with answers cited to your sources"
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -13,8 +13,8 @@ dependencies:
   cupertino_icons: ^1.0.8
 
   # Retrieval core: chunking, hybrid search, citations, eval. Pure Dart.
-  recall_core:
-    path: ../packages/recall_core
+  synapse_core:
+    path: ../packages/synapse_core
 
   # Local-first storage. Chosen over isar (abandoned) and hive (KV only, no FTS5).
   drift: ^2.35.1

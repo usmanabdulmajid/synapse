@@ -1,12 +1,12 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:recall_app/data/indexer.dart';
-import 'package:recall_app/data/note_repository_impl.dart';
-import 'package:recall_app/data/providers.dart';
-import 'package:recall_app/data/vector_search_service.dart';
-import 'package:recall_app/domain/ask_question.dart';
-import 'package:recall_core/recall_core.dart';
+import 'package:synapse_app/data/indexer.dart';
+import 'package:synapse_app/data/note_repository_impl.dart';
+import 'package:synapse_app/data/providers.dart';
+import 'package:synapse_app/data/vector_search_service.dart';
+import 'package:synapse_app/domain/ask_question.dart';
+import 'package:synapse_core/synapse_core.dart';
 
 import 'support/test_harness.dart';
 

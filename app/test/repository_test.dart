@@ -3,11 +3,11 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:recall_app/data/app_database.dart';
-import 'package:recall_app/data/note_repository_impl.dart';
-import 'package:recall_app/data/vector_search_service.dart';
-import 'package:recall_app/domain/entities.dart';
-import 'package:recall_core/recall_core.dart';
+import 'package:synapse_app/data/app_database.dart';
+import 'package:synapse_app/data/note_repository_impl.dart';
+import 'package:synapse_app/data/vector_search_service.dart';
+import 'package:synapse_app/domain/entities.dart';
+import 'package:synapse_core/synapse_core.dart';
 
 import 'support/test_harness.dart';
 

@@ -2,15 +2,15 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:recall_app/core/result.dart';
-import 'package:recall_app/data/app_database.dart';
-import 'package:recall_app/data/indexer.dart';
-import 'package:recall_app/data/note_repository_impl.dart';
-import 'package:recall_app/data/providers.dart';
-import 'package:recall_app/data/sample_notebook.dart';
-import 'package:recall_app/domain/entities.dart';
-import 'package:recall_app/injection.dart';
-import 'package:recall_app/main.dart';
+import 'package:synapse_app/core/result.dart';
+import 'package:synapse_app/data/app_database.dart';
+import 'package:synapse_app/data/indexer.dart';
+import 'package:synapse_app/data/note_repository_impl.dart';
+import 'package:synapse_app/data/providers.dart';
+import 'package:synapse_app/data/sample_notebook.dart';
+import 'package:synapse_app/domain/entities.dart';
+import 'package:synapse_app/injection.dart';
+import 'package:synapse_app/main.dart';
 
 import 'support/test_harness.dart';
 
@@ -156,7 +156,7 @@ void main() {
 
             isPublicDemoProvider.overrideWithValue(true),
           ],
-          child: const RecallApp(),
+          child: const SynapseApp(),
         ),
       );
       await tester.pump();

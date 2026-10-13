@@ -8,13 +8,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:recall_app/core/result.dart';
-import 'package:recall_app/data/app_database.dart';
-import 'package:recall_app/domain/entities.dart';
-import 'package:recall_app/domain/repositories.dart';
-import 'package:recall_app/injection.dart';
-import 'package:recall_app/presentation/ask_screen.dart';
-import 'package:recall_core/recall_core.dart';
+import 'package:synapse_app/core/result.dart';
+import 'package:synapse_app/data/app_database.dart';
+import 'package:synapse_app/domain/entities.dart';
+import 'package:synapse_app/domain/repositories.dart';
+import 'package:synapse_app/injection.dart';
+import 'package:synapse_app/presentation/ask_screen.dart';
+import 'package:synapse_core/synapse_core.dart';
 
 import 'support/test_harness.dart';
 

@@ -1,7 +1,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:recall_app/data/sse.dart';
+import 'package:synapse_app/data/sse.dart';
 
 const _delta = '{"choices":[{"delta":{"content":"hello"}}]}';
 

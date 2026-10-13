@@ -8,11 +8,11 @@ on:
   push:
     branches: [main]
     paths:
-      - 'packages/recall_core/**'
+      - 'packages/synapse_core/**'
       - '.github/workflows/core-ci.yml'
   pull_request:
     paths:
-      - 'packages/recall_core/**'
+      - 'packages/synapse_core/**'
       - '.github/workflows/core-ci.yml'
 
 concurrency:
@@ -21,11 +21,11 @@ concurrency:
 
 jobs:
   core:
-    name: recall_core
+    name: synapse_core
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: packages/recall_core
+        working-directory: packages/synapse_core
     steps:
       - uses: actions/checkout@v4
 

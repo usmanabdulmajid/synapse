@@ -1,4 +1,4 @@
-name: recall_core
+name: synapse_core
 description: >-
   Pure-Dart retrieval core: offset-accurate chunking, vector similarity,
   brute-force search, hybrid rank fusion, citation validation, retrieval

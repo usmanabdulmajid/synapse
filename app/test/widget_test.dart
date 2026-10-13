@@ -10,7 +10,7 @@ void main() {
 
     await pumpApp(tester, database);
 
-    expect(find.text('Recall'), findsOneWidget);
+    expect(find.text('Synapse'), findsOneWidget);
     expect(find.text('No notes yet'), findsOneWidget);
     expect(find.text('New note'), findsOneWidget);
   });
