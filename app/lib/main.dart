@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,7 +34,7 @@ class _SynapseAppState extends State<SynapseApp> {
     initialLocation: widget.initialLocation,
   );
 
-  void _retitle() {
+  Future<void> _retitle() async {
     final location = _router.delegate.currentConfiguration.uri.toString();
     final title = pageTitleFor(const RouteResolver().resolve(location));
     if (title == _lastTitle) return;
@@ -43,12 +45,25 @@ class _SynapseAppState extends State<SynapseApp> {
             Brightness.dark
         ? SynapseTheme.darkScheme
         : SynapseTheme.lightScheme;
-    SystemChrome.setApplicationSwitcherDescription(
-      ApplicationSwitcherDescription(
-        label: title,
-        primaryColor: scheme.primary.toARGB32(),
-      ),
-    );
+
+    try {
+      await SystemChrome.setApplicationSwitcherDescription(
+        ApplicationSwitcherDescription(
+          label: title,
+          primaryColor: scheme.primary.toARGB32(),
+        ),
+      );
+    } on Object catch (error, stack) {
+      debugPrint('Could not set the task title to "$title": $error');
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'synapse',
+          context: ErrorDescription('setting the task-switcher title'),
+        ),
+      );
+    }
   }
 
   String? _lastTitle;
@@ -56,9 +71,9 @@ class _SynapseAppState extends State<SynapseApp> {
   @override
   void initState() {
     super.initState();
-    _router.delegate.addListener(_retitle);
+    _router.delegate.addListener(() => unawaited(_retitle()));
 
-    WidgetsBinding.instance.addPostFrameCallback((_) => _retitle());
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_retitle()));
   }
 
   @override
