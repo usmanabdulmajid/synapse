@@ -1,9 +1,9 @@
 library;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/nav_bar.dart';
 import 'support/test_harness.dart';
 
 class _TitleRecorder {
@@ -43,25 +43,11 @@ void main() {
 
     await pumpApp(tester, database);
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Ask'),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tapTab(tester, 'Ask');
     expect(recorder.labels.last, 'Ask · Synapse');
 
     recorder.clear();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Settings'),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tapTab(tester, 'Settings');
     expect(recorder.labels.last, 'Settings · Synapse');
   });
 
@@ -135,14 +121,7 @@ void main() {
     addTearDown(recorder.stop);
 
     await pumpApp(tester, database);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Settings'),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tapTab(tester, 'Settings');
 
     expect(recorder.labels, isNotEmpty);
     expect(

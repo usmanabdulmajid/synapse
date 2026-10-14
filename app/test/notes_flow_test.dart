@@ -10,6 +10,7 @@ import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/presentation/shell/home_screen.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 
+import 'support/nav_bar.dart';
 import 'support/test_harness.dart';
 
 String locationOf(WidgetTester tester) {
@@ -68,7 +69,7 @@ Future<void> settleSave(WidgetTester tester) async {
 }
 
 Future<void> startNewNote(WidgetTester tester) async {
-  await tester.tap(find.text('New note'));
+  await tester.tap(navAddButton());
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
   await tester.pump(const Duration(milliseconds: 50));
@@ -76,7 +77,7 @@ Future<void> startNewNote(WidgetTester tester) async {
 
 void main() {
   group('creating a note has an address', () {
-    testWidgets('New note lands on /notes/new, then on the new note location', (
+    testWidgets('the add button lands on /notes/new, then on the note', (
       tester,
     ) async {
       final database = createTestDatabase();
@@ -85,7 +86,7 @@ void main() {
       await pumpApp(tester, database);
       expect(locationOf(tester), '/notes');
 
-      await tester.tap(find.text('New note'));
+      await tester.tap(navAddButton());
 
       expect(
         locationOf(tester),

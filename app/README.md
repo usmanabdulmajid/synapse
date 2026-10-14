@@ -184,8 +184,8 @@ diagram: there is no `screens/` or `widgets/` directory to search.
 |---|---|
 | `lib/presentation/<feature>/` | One directory per user-facing feature — `notebook/`, `notes/`, `editor/`, `shell/`, `ask/`, `settings/` — each owning its screens, its widgets and its state. A screen belongs to the feature it serves; a target shared by two features gets a directory of its own here rather than a home in `lib/app/` |
 | `lib/app/` | Wiring, and nothing that renders: the router, the pure destination resolver, the back handler and the URL strategy. The router names screens and builds none, so no file here defines a widget class, and the token guard asserts it |
-| `lib/design/tokens/` | The semantic token tier: colour roles, spacing, radius, type and sizing, each declared for light and dark as a mandatory pair, plus `contrast.dart`, the ratio maths the token tests assert over those pairings |
-| `lib/design/components/` | The shared widgets built from those tokens: answer panel, note card, citation chip, scope control, markdown, inline notice. A screen consumes tokens and components; it never introduces a literal |
+| `lib/design/tokens/` | The semantic token tier: colour roles, spacing, radius, type and sizing, each declared for light and dark as a mandatory pair, plus `contrast.dart`, the ratio maths the token tests assert over those pairings, and `glass.dart`, the blur, fill, border and highlight a translucent surface is made of |
+| `lib/design/components/` | The shared widgets built from those tokens: answer panel, note card, citation chip, scope control, markdown, inline notice, and the shell's `glass_nav_bar`. A screen consumes tokens and components; it never introduces a literal |
 | `lib/domain/` | Entities, and the ports. `NoteRepository`, `EmbeddingProvider`, `LlmProvider`, `SecretStore` and `VectorSearch` live here, with the attachment, image-picker, file-store, library, passage-search, related-notes, notebook-transfer and text-extraction ports. Storage and Flutter are unknown at this layer |
 | `lib/data/` | drift schema and queries, FTS5 search, the embedding cache, the repository implementation, the provider adapters, the SSE parser and stemmer, and the conditional import that chooses the text-recognition implementation |
 | `lib/core/` | The sealed `Failure` hierarchy and `Result<T>` — the typed error contract |
@@ -195,6 +195,38 @@ diagram: there is no `screens/` or `widgets/` directory to search.
 | `../packages/synapse_core/` | The pure-Dart half — chunking, retrieval, context, citations, the eval metrics, the indexing planner and export/import serialization. No Flutter import is allowed there |
 | `tool/` | Helper scripts: web asset verification, and the two browser harnesses (`verify_web_url.mjs` with the SPA fallback, `verify_static_host_fallback.mjs` with the 404 fallback) |
 | `test/` | The suite: widget and repository tests run against a real in-memory SQLite, the rest are pure functions and goldens |
+
+### What the glass bar's tests can and cannot see
+
+The shell's bar is a `BackdropFilter` behind a translucent fill, with its
+destinations and its add button drawn over it. Three claims about it are asserted
+without a device. `test/glass_nav_bar_test.dart` drives the real app: each
+destination still moves the location, each is announced by name and as selected
+or not, the add button carries a tooltip, no label, a name, focus and a 48dp
+target, and it opens a note from all three destinations.
+`test/design/glass_tokens_test.dart` holds every blur, fill, border and highlight
+value to a written-out inventory and measures the bar's own label against the
+composited fill — 4.5:1 or better in both themes. `test/glass_bar_golden_test.dart`
+records the surface in both modes over a patterned page.
+
+Two things are therefore *unverified* here, and both need a device or a browser:
+
+1. **What the blur does to a real backdrop, and what it costs.** The host tests
+   cannot rasterise a `BackdropFilter`: the golden capture flattens the layer the
+   filter samples, so the two bar goldens contain the fill, the hairline, the
+   highlight and the layout, and the frosting itself is absent from both. Neither
+   the raster cost nor the appearance over scrolling content is measurable in
+   `flutter test`, and the build/pump timings a test harness can produce are
+   dominated by harness overhead — so nothing here claims a number for either.
+   What is asserted structurally is the region: two filters, each clipped to its
+   own rounded element, over the bar's pixels rather than the screen's.
+2. **Legibility over real content.** The label's contrast is asserted against the
+   fill composited over the canvas, which is the only backdrop that is known
+   before anything scrolls. Over a photograph or a wall of body text the ratio is
+   whatever the fill lets through, and the fill's opacity is the answer to that
+   rather than a measurement of it.
+
+Neither can be given a date or a device here, so neither is recorded as run.
 
 ### Two non-obvious constraints
 

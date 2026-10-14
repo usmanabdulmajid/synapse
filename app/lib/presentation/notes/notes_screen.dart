@@ -65,17 +65,6 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
               ? const _SearchResults()
               : _NotesBody(notes: notes),
         ),
-        Padding(
-          padding: const EdgeInsets.all(SynapseSpacing.md),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () => context.go(const NewNoteDestination().location),
-              icon: const Icon(LucideIcons.plus),
-              label: const Text('New note'),
-            ),
-          ),
-        ),
       ],
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/nav_bar.dart';
 import 'support/test_harness.dart';
 
 void main() {
@@ -12,7 +13,8 @@ void main() {
 
     expect(find.text('Synapse'), findsOneWidget);
     expect(find.text('No notes yet'), findsOneWidget);
-    expect(find.text('New note'), findsOneWidget);
+
+    expect(navAddButton(), findsOneWidget);
   });
 
   testWidgets('all three destinations are reachable', (tester) async {

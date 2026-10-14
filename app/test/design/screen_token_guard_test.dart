@@ -141,13 +141,19 @@ void main() {
     addTearDown(() => sandbox.deleteSync(recursive: true));
     final screens = Directory('${sandbox.path}/lib/presentation')
       ..createSync(recursive: true);
+
+    // dart format off
     File('${screens.path}/fake_screen.dart').writeAsStringSync('''
 const EdgeInsets.all(17),
 const SizedBox(height: 33),
 BorderRadius.circular(9),
 Color(0xFF123456),
 Icon(Icons.add, size: 19),
+BackdropFilter(filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24)),
+surface.withValues(alpha: 0.62),
+borderWidth: 1,
 ''');
+    // dart format on
 
     final found = scanScreenLiterals(
       sandbox,
@@ -156,7 +162,13 @@ Icon(Icons.add, size: 19),
 
     expect(found, [
       'lib/presentation/fake_screen.dart|colour|Color(0xFF123456)',
+
+      'lib/presentation/fake_screen.dart|opacity|0.62',
+      'lib/presentation/fake_screen.dart|opacity|alpha: 0.62',
       'lib/presentation/fake_screen.dart|radius|BorderRadius.circular(9)',
+      'lib/presentation/fake_screen.dart|sizing|borderWidth: 1',
+      'lib/presentation/fake_screen.dart|sizing|sigmaX: 24',
+      'lib/presentation/fake_screen.dart|sizing|sigmaY: 24',
       'lib/presentation/fake_screen.dart|sizing|size: 19',
       'lib/presentation/fake_screen.dart|spacing|EdgeInsets.all(17)',
       'lib/presentation/fake_screen.dart|spacing|height: 33',

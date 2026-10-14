@@ -29,7 +29,7 @@ void assertScreenedPathsExist(
   }
 }
 
-enum LiteralKind { colour, spacing, radius, sizing }
+enum LiteralKind { colour, spacing, radius, sizing, opacity }
 
 @immutable
 final class LiteralFinding {
@@ -105,8 +105,20 @@ final _circularRadius = RegExp(
   r'BorderRadius\.circular\(\s*\d+(?:\.\d+)?\s*\)',
 );
 final _sizeKeyword = RegExp(
-  r'\b(?:size|fontSize|iconSize|strokeWidth):\s*\d+(?:\.\d+)?',
+  r'\b(?:size|fontSize|iconSize|strokeWidth|blurRadius):\s*\d+(?:\.\d+)?',
 );
+
+final _blurRadius = RegExp(r'\bsigma(?:X|Y):\s*\d+(?:\.\d+)?');
+final _opacityKeyword = RegExp(
+  r'\b(?:alpha|opacity|fillOpacity|borderOpacity|highlightOpacity)'
+  r':\s*\d+(?:\.\d+)?',
+);
+
+final _alphaMethod = RegExp(
+  r'\.(?:withValues|withOpacity)\(\s*'
+  r'[A-Za-z]{0,8}\s*[:=]?\s*(\d+(?:\.\d+)?)(?![\w.])',
+);
+final _borderWidth = RegExp(r'\bborderWidth:\s*\d+(?:\.\d+)?');
 final _digit = RegExp(r'\d');
 final _tokenReference = RegExp(
   r'\b(SynapseSpacing|SynapseRadius|SynapseTypeScale|SynapseSizing)'
@@ -158,6 +170,18 @@ List<LiteralFinding> scanScreenLiterals(
         record(LiteralKind.radius, match.group(0)!);
       }
       for (final match in _sizeKeyword.allMatches(line)) {
+        record(LiteralKind.sizing, match.group(0)!);
+      }
+      for (final match in _opacityKeyword.allMatches(line)) {
+        record(LiteralKind.opacity, match.group(0)!);
+      }
+      for (final match in _alphaMethod.allMatches(line)) {
+        record(LiteralKind.opacity, match.group(1)!);
+      }
+      for (final match in _borderWidth.allMatches(line)) {
+        record(LiteralKind.sizing, match.group(0)!);
+      }
+      for (final match in _blurRadius.allMatches(line)) {
         record(LiteralKind.sizing, match.group(0)!);
       }
     }

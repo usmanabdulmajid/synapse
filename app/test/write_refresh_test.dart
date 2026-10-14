@@ -13,6 +13,7 @@ import 'package:synapse_core/synapse_core.dart';
 import 'support/fake_image_picker.dart';
 import 'support/file_store_fake.dart';
 import 'support/image_bytes.dart';
+import 'support/nav_bar.dart';
 import 'support/test_harness.dart';
 
 void useTallSurface(WidgetTester tester) {
@@ -22,9 +23,7 @@ void useTallSurface(WidgetTester tester) {
 }
 
 Future<void> openTab(WidgetTester tester, String label) async {
-  await tester.tap(
-    find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
-  );
+  await tester.tap(navDestination(label));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
 
