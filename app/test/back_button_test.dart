@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:synapse_app/app/back.dart';
-import 'package:synapse_app/app/home_screen.dart';
-import 'package:synapse_app/app/note_editor_screen.dart';
+import 'package:synapse_app/presentation/shell/home_screen.dart';
+import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/entities.dart';
 

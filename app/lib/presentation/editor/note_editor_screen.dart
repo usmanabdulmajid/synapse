@@ -6,17 +6,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../core/failure.dart';
-import '../design/design.dart';
-import '../domain/entities.dart';
-import '../injection.dart';
-import '../presentation/notebook/indexing_providers.dart';
-import '../presentation/notebook/note_attachments.dart';
-import '../presentation/notebook/notes_providers.dart';
-import 'destinations.dart';
-import 'note_delete.dart';
-import 'note_library.dart';
-import 'related_notes_region.dart';
+import '../../app/destinations.dart';
+import '../../core/failure.dart';
+import '../../design/design.dart';
+import '../../domain/entities.dart';
+import '../../injection.dart';
+import '../notebook/indexing_providers.dart';
+import '../notebook/note_attachments.dart';
+import '../notebook/note_library.dart';
+import '../notebook/notes_providers.dart';
+import '../notebook/related_notes_region.dart';
+import '../notes/note_delete.dart';
 
 class NoteEditorScreen extends ConsumerStatefulWidget {
   const NoteEditorScreen({

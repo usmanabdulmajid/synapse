@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:synapse_app/app/home_screen.dart';
+import 'package:synapse_app/presentation/shell/home_screen.dart';
 import 'package:synapse_app/core/failure.dart';
 import 'package:synapse_app/core/result.dart';
 import 'package:synapse_app/domain/entities.dart';

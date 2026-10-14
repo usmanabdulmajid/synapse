@@ -7,8 +7,8 @@ import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/note_repository_impl.dart';
 import 'package:synapse_app/data/providers.dart';
 import 'package:synapse_app/domain/entities.dart';
-import 'package:synapse_app/app/home_screen.dart';
-import 'package:synapse_app/app/note_editor_screen.dart';
+import 'package:synapse_app/presentation/shell/home_screen.dart';
+import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 
 import 'support/test_harness.dart';
 

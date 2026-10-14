@@ -5,11 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:synapse_core/synapse_core.dart';
 
-import '../design/design.dart';
-import '../domain/entities.dart';
-import '../presentation/notebook/notes_providers.dart';
-import '../presentation/notebook/related_notes_providers.dart';
-import 'destinations.dart';
+import '../../app/destinations.dart';
+import '../../design/design.dart';
+import '../../domain/entities.dart';
+import 'notes_providers.dart';
+import 'related_notes_providers.dart';
 
 const String nearDuplicateLabel = 'Nearly the same as this note';
 

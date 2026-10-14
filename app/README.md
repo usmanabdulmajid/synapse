@@ -61,8 +61,8 @@ diagram: there is no `screens/` or `widgets/` directory to search.
 
 | Directory | What lives there |
 |---|---|
-| `lib/presentation/<feature>/` | One directory per user-facing feature — `notebook/`, `ask/`, `settings/` — each owning its screens, its widgets and its state. A screen belongs to the feature it serves; if no feature serves it, it is either a new feature or it belongs in `lib/app/` |
-| `lib/app/` | What is not a feature: the router, the pure destination resolver, the shell, and the note editor that both `notebook` and `ask` push. A file here serves more than one feature, or none |
+| `lib/presentation/<feature>/` | One directory per user-facing feature — `notebook/`, `notes/`, `editor/`, `shell/`, `ask/`, `settings/` — each owning its screens, its widgets and its state. A screen belongs to the feature it serves; a target shared by two features gets a directory of its own here rather than a home in `lib/app/` |
+| `lib/app/` | Wiring, and nothing that renders: the router, the pure destination resolver, the back handler and the URL strategy. The router names screens and builds none, so no file here defines a widget class, and the token guard asserts it |
 | `lib/design/tokens/` | The semantic token tier: colour roles, spacing, radius, type and sizing, each declared for light and dark as a mandatory pair, plus `contrast.dart`, the ratio maths the token tests assert over those pairings |
 | `lib/design/components/` | The shared widgets built from those tokens: answer panel, note card, citation chip, scope control, markdown, inline notice. A screen consumes tokens and components; it never introduces a literal |
 | `lib/domain/` | Entities, and the ports. `NoteRepository`, `EmbeddingProvider`, `LlmProvider`, `SecretStore` and `VectorSearch` live here, with the attachment, image-picker, file-store, library, passage-search, related-notes, notebook-transfer and text-extraction ports. Storage and Flutter are unknown at this layer |

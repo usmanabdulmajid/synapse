@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 
 const List<String> screenedPaths = [
   'lib/main.dart',
-  'lib/app',
   'lib/presentation',
   'lib/design',
 ];
@@ -186,4 +185,41 @@ List<TokenReference> scanScreenTokenReferences(
     }
   }
   return references;
+}
+
+const List<String> widgetBaseClasses = [
+  'StatelessWidget',
+  'StatefulWidget',
+  'ConsumerWidget',
+  'ConsumerStatefulWidget',
+  'ConsumerState',
+  'State',
+];
+
+final _widgetClass = RegExp(
+  r'\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\b[^{]*\bextends\s+('
+  '${widgetBaseClasses.join('|')}'
+  r')\b',
+);
+
+List<String> widgetClassesIn(Directory packageRoot, String path) {
+  final directory = Directory('${packageRoot.path}/$path');
+  final found = <String>[];
+  if (!directory.existsSync()) return found;
+  for (final entity in directory.listSync(recursive: true)) {
+    if (entity is! File || !entity.path.endsWith('.dart')) continue;
+    final relative = entity.path.substring(packageRoot.path.length + 1);
+    final lines = entity.readAsLinesSync();
+    for (var i = 0; i < lines.length; i++) {
+      final trimmed = lines[i].trimLeft();
+      if (trimmed.startsWith('//') || trimmed.startsWith('*')) continue;
+      final match = _widgetClass.firstMatch(lines[i]);
+      if (match == null) continue;
+      found.add(
+        '$relative:${i + 1}|${match.group(1)} extends ${match.group(2)}',
+      );
+    }
+  }
+  found.sort();
+  return found;
 }

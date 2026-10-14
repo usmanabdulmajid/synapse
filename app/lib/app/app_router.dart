@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../presentation/ask/ask_screen.dart';
+import '../presentation/editor/note_editor_screen.dart';
+import '../presentation/notes/notes_screen.dart';
+import '../presentation/settings/settings_screen.dart';
+import '../presentation/shell/home_screen.dart';
 import 'back.dart';
 import 'destinations.dart';
-import 'home_screen.dart';
-import 'note_editor_screen.dart';
-import 'notes_screen.dart';
-import '../presentation/settings/settings_screen.dart';
 
 SynapseRouter createAppRouter({String? initialLocation}) {
   final rootNavigatorKey = GlobalKey<NavigatorState>();

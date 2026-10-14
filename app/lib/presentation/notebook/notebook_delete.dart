@@ -2,7 +2,7 @@ library;
 
 import 'package:flutter/material.dart';
 
-import '../domain/library.dart';
+import '../../domain/library.dart';
 
 String notebookDeletionMessage(Notebook notebook) {
   final count = notebook.noteCount;

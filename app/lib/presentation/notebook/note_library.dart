@@ -3,9 +3,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../design/design.dart';
-import '../domain/library.dart';
-import '../presentation/notebook/library_providers.dart';
+import '../../design/design.dart';
+import '../../domain/library.dart';
+import 'library_providers.dart';
 import 'notebook_delete.dart';
 
 class NoteLibraryRegion extends ConsumerStatefulWidget {

@@ -14,28 +14,42 @@ void main() {
   final findings = scanScreenLiterals(root);
   final references = scanScreenTokenReferences(root);
 
-  test('the scan actually reaches the screens', () {
-    expect(
-      files,
-      contains('lib/presentation/ask/ask_screen.dart'),
-      reason: 'the guard is not looking at the screens (ran from ${root.path})',
-    );
+  test(
+    'the guard scans where user interface lives, and lib/app holds none',
+    () {
+      expect(
+        files,
+        contains('lib/presentation/ask/ask_screen.dart'),
+        reason:
+            'the guard is not looking at the screens (ran from ${root.path})',
+      );
 
-    expect(
-      files,
-      contains('lib/app/note_editor_screen.dart'),
-      reason: 'the guard is not looking at the shared home (lib/app)',
-    );
-    expect(files.length, greaterThanOrEqualTo(12));
+      expect(
+        files,
+        contains('lib/presentation/editor/note_editor_screen.dart'),
+        reason: 'the guard is not looking at the shared note editor',
+      );
+      expect(files.length, greaterThanOrEqualTo(12));
 
-    expect(
-      findings,
-      isEmpty,
-      reason:
-          'a screen still hard-codes a colour, gap, radius or size; declare the '
-          'step and consume it',
-    );
-  });
+      final defined = widgetClassesIn(root, 'lib/app');
+      expect(
+        defined,
+        isEmpty,
+        reason:
+            'lib/app is wiring: the router names screens and builds none. Move '
+            'this widget to lib/presentation/<feature>/ instead:\n'
+            '${defined.join('\n')}',
+      );
+
+      expect(
+        findings,
+        isEmpty,
+        reason:
+            'a screen still hard-codes a colour, gap, radius or size; declare the '
+            'step and consume it',
+      );
+    },
+  );
 
   test('no screen introduces a literal colour, spacing, radius or size', () {
     final observed = <String, int>{};

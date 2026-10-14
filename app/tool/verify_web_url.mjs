@@ -308,10 +308,11 @@ try {
   //    is on. Each route gets its own fresh page: a background tab does not
   //    reliably honour the click that turns semantics on.
   for (const [route, marker] of [
-    // The screen's own copy, as `notes_screen.dart` says it. Ticket 0011
-    // rewrote this line when the list started searching both ways, and the
-    // expectation went stale with it: a marker no build contains fails for the
-    // copy rather than for the screen.
+    // The screen's own copy, as
+    // `lib/presentation/notes/notes_screen.dart` says it. Ticket 0011 rewrote
+    // this line when the list started searching both ways, and the expectation
+    // went stale with it: a marker no build contains fails for the copy rather
+    // than for the screen.
     ['/notes', 'Your notes, searched by word and by meaning at once.'],
     ['/ask', 'Ask your notebook'],
     ['/settings', 'Save key'],

@@ -2,7 +2,7 @@ library;
 
 import 'package:flutter/material.dart';
 
-import '../domain/entities.dart';
+import '../../domain/entities.dart';
 
 Future<bool> confirmNoteDeletion(BuildContext context, Note note) async {
   final confirmed = await showDialog<bool>(

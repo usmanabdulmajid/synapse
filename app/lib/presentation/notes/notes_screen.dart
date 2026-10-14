@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/destinations.dart';
 import '../../design/design.dart';
 import '../../domain/entities.dart';
 import '../../domain/library.dart';
-import '../../presentation/notebook/library_providers.dart';
-import '../../presentation/notebook/notes_providers.dart';
-import '../../presentation/notebook/startup_providers.dart';
-import 'destinations.dart';
+import '../notebook/library_providers.dart';
+import '../notebook/notes_providers.dart';
+import '../notebook/startup_providers.dart';
 import 'note_delete.dart';
 
 class NotesScreen extends ConsumerStatefulWidget {
