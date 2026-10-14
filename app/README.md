@@ -141,9 +141,11 @@ To run it, on a real device:
 4. Delete the attachment while the progress line is up (attach a second image and
    remove the first, then the second, to have its control within reach), and
    confirm the word stops being found.
-5. Record the result here, with the device and the date. Until a run is recorded,
-   the ticket that owns this work (0017-real-recogniser-and-web-limit.md) keeps
-   its first and third criteria unticked.
+5. **Recorded run.** 2026-10-14, a native Android device, reported by the project
+   owner: a note with an attached photographed page is found by a word that appears
+   only in the image. That is a person's report and not a command's output, which is
+   precisely why the procedure is written down here rather than left to a test — no
+   test can reach the engine behind the channel.
 
 ### What the browser gets
 
