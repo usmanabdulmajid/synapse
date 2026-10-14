@@ -3,13 +3,20 @@ library;
 import 'package:synapse_app/domain/notebook_file_store.dart';
 
 class FakeNotebookFileStore implements NotebookFileStore {
-  FakeNotebookFileStore({this.read = const FileReadCancelled()});
+  FakeNotebookFileStore({
+    this.read = const FileReadCancelled(),
+    this.lastExport = const FileReadCancelled(),
+  });
 
   FileReadOutcome read;
+
+  FileReadOutcome lastExport;
 
   FileWriteOutcome? write;
 
   int opens = 0;
+
+  int lastExportOpens = 0;
 
   int saves = 0;
 
@@ -29,8 +36,14 @@ class FakeNotebookFileStore implements NotebookFileStore {
   }
 
   @override
-  Future<FileReadOutcome> readText() async {
+  Future<FileReadOutcome> readChosen() async {
     opens++;
     return read;
+  }
+
+  @override
+  Future<FileReadOutcome> readLastExport() async {
+    lastExportOpens++;
+    return lastExport;
   }
 }

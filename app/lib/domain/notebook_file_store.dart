@@ -6,7 +6,9 @@ abstract interface class NotebookFileStore {
     required String contents,
   });
 
-  Future<FileReadOutcome> readText();
+  Future<FileReadOutcome> readChosen();
+
+  Future<FileReadOutcome> readLastExport();
 }
 
 sealed class FileWriteOutcome {

@@ -51,7 +51,7 @@ class PlatformNotebookFileStore implements NotebookFileStore {
   }
 
   @override
-  Future<FileReadOutcome> readText() async {
+  Future<FileReadOutcome> readChosen() async {
     final input = web.HTMLInputElement()
       ..type = 'file'
       ..accept = '.md,.markdown,.txt,text/markdown,text/plain'
@@ -86,4 +86,11 @@ class PlatformNotebookFileStore implements NotebookFileStore {
       return FileReadFailed('That file could not be read: $error');
     }
   }
+
+  @override
+  Future<FileReadOutcome> readLastExport() async => const FileReadFailed(
+    'This build has no folder of its own to read: in a browser an export is a '
+    'download, so use "Choose a file to import" and pick it from where your '
+    'browser saved it.',
+  );
 }

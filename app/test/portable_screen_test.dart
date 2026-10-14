@@ -327,4 +327,148 @@ void main() {
       reason: 'a handover that failed is not the same fact as a cancelled one',
     );
   });
+
+  group('ticket 0028: Import asks, and a cancelled ask says nothing', () {
+    String exportMatching({required String body}) => exportOf([
+      PortableNote(
+        id: 'n-1',
+        title: 'Tasting notes',
+        body: body,
+        updatedAt: DateTime.utc(2026, 1, 3),
+      ),
+    ]);
+
+    testWidgets('pressing Import asks the platform, never the app\'s folder', (
+      tester,
+    ) async {
+      await seed(database, body: 'The 2019 brick is still closed.');
+      final files = FakeNotebookFileStore(
+        lastExport: FileChosen(
+          name: 'the-last-export.synapse.md',
+          contents: exportMatching(body: 'The 2019 brick is still closed.'),
+        ),
+      );
+
+      await pumpSettings(tester, database, files: files);
+      await tester.tap(importButton());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(files.opens, 1, reason: 'the button asks the platform for a file');
+      expect(
+        files.lastExportOpens,
+        0,
+        reason:
+            'the app\'s own export folder is not consulted on the reader\'s '
+            'behalf, which is the defect: it answered instantly and no chooser '
+            'was ever shown',
+      );
+      expect(
+        find.textContaining('already the same'),
+        findsNothing,
+        reason: 'nothing was chosen, so nothing may be said about what a file holds',
+      );
+    });
+
+    testWidgets('a cancelled chooser says nothing at all', (tester) async {
+      await seed(database, body: 'The 2019 brick is still closed.');
+      final files = FakeNotebookFileStore(
+        read: const FileReadCancelled(),
+        lastExport: FileChosen(
+          name: 'the-last-export.synapse.md',
+          contents: exportMatching(body: 'The 2019 brick is still closed.'),
+        ),
+      );
+
+      await pumpSettings(tester, database, files: files);
+      await tester.tap(importButton());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        find.textContaining('already the same'),
+        findsNothing,
+        reason:
+            'the owner\'s report, verbatim, and the sentence this ticket exists '
+            'to make impossible',
+      );
+      expect(
+        find.textContaining('Exported'),
+        findsNothing,
+        reason: 'nothing was chosen, so nothing may be reported as imported',
+      );
+      expect(
+        find.textContaining('Could not'),
+        findsNothing,
+        reason: 'closing a chooser is the reader changing their mind',
+      );
+      expect(
+        find.byType(CheckboxListTile),
+        findsNothing,
+        reason: 'a cancelled chooser produces no plan and no decisions',
+      );
+    });
+
+    testWidgets('the last export is reachable, but only by asking for it', (
+      tester,
+    ) async {
+      await seed(database, body: 'The 2019 brick is still closed.');
+      final files = FakeNotebookFileStore(
+        read: const FileChosen(
+          name: 'from-downloads.synapse.md',
+          contents: '# Just a note\n',
+        ),
+        lastExport: FileChosen(
+          name: 'the-last-export.synapse.md',
+          contents: exportMatching(body: 'The 2019 brick is still closed.'),
+        ),
+      );
+
+      await pumpSettings(tester, database, files: files);
+      await tester.tap(
+        find.widgetWithText(TextButton, 'Import the last export instead'),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(files.lastExportOpens, 1);
+      expect(
+        files.opens,
+        0,
+        reason: 'the shortcut does not open the platform\'s chooser',
+      );
+      expect(find.textContaining('the-last-export.synapse.md'), findsOneWidget);
+      expect(find.textContaining('1 note is already the same'), findsWidgets);
+    });
+
+    testWidgets('a chosen file whose notes all match names the file it read', (
+      tester,
+    ) async {
+      await seed(database, body: 'The 2019 brick is still closed.');
+      final files = FakeNotebookFileStore(
+        read: FileChosen(
+          name: 'already-mine.synapse.md',
+          contents: exportMatching(body: 'The 2019 brick is still closed.'),
+        ),
+      );
+
+      await pumpSettings(tester, database, files: files);
+      await tester.tap(importButton());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        find.textContaining('already-mine.synapse.md'),
+        findsOneWidget,
+        reason:
+            '"already the same" is only sayable about a chosen file, and the '
+            'sentence names which one',
+      );
+      expect(
+        find.textContaining('1 note is already the same'),
+        findsWidgets,
+        reason: 'the chosen file is all-identical, and the screen says so',
+      );
+    });
+  });
 }

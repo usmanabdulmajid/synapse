@@ -108,12 +108,59 @@ dependencies:
   # registrant that makes it easy to conclude the opposite.
   share_plus: ^13.3.1
 
+  # The platform's own **file chooser**, on the device only, behind the same
+  # conditional import as everything else that needs a host capability.
+  #
+  # Ticket 0028's one new dependency, and it is the mechanism the ticket asks for.
+  # The previous implementation made choosing read the newest file in the app's
+  # own `synapse-exports/` folder — the folder the export writes into — so the
+  # only file it could import was one this app had last written, and the read
+  # succeeded, so Import answered instantly and never opened a chooser. Asking the
+  # platform is the only way a reader reaches a file that lives anywhere else.
+  #
+  # Chosen over the alternatives rather than by default:
+  #
+  #  * It declares an Android implementation, which is the target this defect was
+  #    reported on, and that implementation is `Intent.ACTION_OPEN_DOCUMENT` — the
+  #    system document picker, so the reader browses their own storage, including
+  #    a cloud provider, rather than a view this app drew. It declares iOS too
+  #    (`UIDocumentPickerViewController`), and the web, so no target is left
+  #    without one.
+  #  * Its Linux, macOS and Windows packages are *already* in `pubspec.lock`
+  #    transitively, so this is the smallest addition that answers the question.
+  #    `file_picker` covers the same targets but federates Android into a separate
+  #    package with its own copy-and-permission surface.
+  #  * `image_picker` cannot be reused: it is a media chooser whose filter is
+  #    images and video, and it cannot name a `.md` file. `share_plus` cannot be
+  #    reused either: it shares *out*, and receiving a share needs an Android
+  #    intent filter and an iOS Share Extension — platform-native configuration
+  #    that still would not answer a button press with a chooser.
+  #
+  # Nothing above the port depends on it: `NotebookFileStore` is unchanged in
+  # shape, the file the tests drive is a fake, and it is reached only through
+  # `lib/data/notebook_import_choice.dart`, which is compiled on the `dart:io`
+  # side of the conditional import. The browser's own chooser is untouched — it
+  # builds an `<input type="file">` and calls click() itself — but the package is
+  # *not* absent from the web bundle: it declares a web implementation, so Flutter
+  # registers it for that target and compiles it, exactly as `share_plus` is
+  # registered today. Measured, not assumed, in `README.md`, which also says which
+  # build to read so a stale registrant does not answer the question backwards.
+  file_selector: ^1.1.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   build_runner: ^2.16.1
   drift_dev: ^2.35.1
+
+  # The cross-platform file handle `file_selector` is typed in, declared here
+  # because `test/notebook_file_store_io_test.dart` builds one directly: the file
+  # chooser cannot be opened on a host, so the seam it is injected into is driven
+  # with a handle constructed from bytes. It already arrives transitively with
+  # `file_selector` and with `image_picker`; this is the declaration that says the
+  # import is intended rather than incidental.
+  cross_file: ^0.3.5
 
 flutter:
   uses-material-design: true

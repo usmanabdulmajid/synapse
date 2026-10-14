@@ -172,7 +172,9 @@ a build that does carry the recogniser.
 
 `NotebookFileStore` (`lib/domain/notebook_file_store.dart`) is the port, and
 `lib/data/notebook_file_store_platform.dart` chooses the binding with a
-conditional import:
+conditional import. The port has two reads — the platform's chooser and the app's
+own folder — and they are named apart on purpose; the import section below is
+about why.
 
 | Build | Bound store | What an export does |
 |---|---|---|
@@ -248,6 +250,133 @@ recorded here yet.** The procedure, on a real Android device:
 4. Export again and dismiss the sheet. The screen must say nothing: no success
    sentence and no error.
 5. Record the run here with its date and the device, as the recogniser's is.
+
+## Importing has to ask for a file
+
+Ticket 0028. Choosing used to read the newest file in the same
+`synapse-exports/` folder the export writes into, so the only file this app could
+import was one this app had last written, and **a file the reader actually has
+could not be imported at all**. The read succeeded, so pressing Import answered
+immediately with no chooser and no question — the owner's report, verbatim:
+
+> The picker could not reach my files. It didn't even attempt to open file
+> selector. It just shows "1 note is already the same and is left alone"
+> immediately I click Import.
+
+The port now names the two capabilities apart, and
+`lib/data/notebook_file_store_platform.dart` chooses the binding for the target:
+
+| Build | `readChosen` — what **Choose a file to import** does | `readLastExport` — what the shortcut does |
+|---|---|---|
+| the browser | the browser's own chooser, built as an `<input type="file">` and clicked (`notebook_file_store_web.dart`). Unchanged by this ticket | fails with a sentence: in a browser an export is a *download*, and a page cannot enumerate the folder the browser chose |
+| Android, iOS | the platform's own document picker, through `lib/data/notebook_import_choice.dart` — `Intent.ACTION_OPEN_DOCUMENT` on Android, `UIDocumentPickerViewController` on iOS, so Downloads, a cloud provider and a removable volume are all reachable | reads the newest `*.synapse.md` in `${getApplicationDocumentsDirectory()}/synapse-exports/` |
+| a platform that is neither | the stub, failing with a sentence | the same |
+
+**The shortcut stays, and only as a shortcut.** "Import the last thing I
+exported" is a legitimate thing to want, and on Android it is the *only* way to
+re-read what is already in the app's sandbox — no file manager lists that folder,
+so the platform's picker cannot reach it. It is therefore a named control of its
+own, **Import the last export instead**, and nothing calls it on the reader's
+behalf. Deleting it would have been defensible too; keeping it is what lets the
+sandbox copy remain readable without ever being what "choose" silently means.
+
+Three outcomes stay three, and none is inferred from another:
+
+- a file was picked and read is `FileChosen`, and the plan panel names the file —
+  `already-mine.synapse.md: 1 note is already the same.` The sentence "already the
+  same" is now only sayable about a file that was actually chosen;
+- closing the chooser is `FileReadCancelled`, which the screen does not render at
+  all, **and which never falls back to reading the app's own folder**. That
+  fallback was the defect;
+- anything the plugin throws is `FileReadFailed`. The plugin's own exception text
+  is *logged*, and the sentence the reader gets says no file could be chosen — the
+  rule `image_picker.dart` and the share handoff already state.
+
+**One dependency, and it is `file_selector`.** It was chosen from the
+alternatives rather than by default:
+
+- It declares implementations for Android, iOS, the web, macOS, Linux and
+  Windows, so no target is left without one. `file_picker` also covers them, but
+  it federates Android into a separate package with its own file-copy and
+  permission surface, while `file_selector`'s Linux, macOS and Windows packages
+  were already in `pubspec.lock` transitively — so this is the smaller addition
+  that answers the same question. Measured: `flutter pub get` added exactly four
+  entries and changed nothing else.
+- `image_picker` cannot be reused: it is a media chooser whose filter is images
+  and video, and it cannot name a `.md` file.
+- `share_plus` cannot be reused either: it shares *out*. Receiving a share needs
+  an Android intent filter and an iOS Share Extension — platform-native
+  configuration that would still not answer a button press with a chooser.
+
+**What the web build costs, measured.** `file_selector` declares a web
+implementation, so Flutter registers it for the web target and compiles it, even
+though the browser path in `notebook_file_store_web.dart` never imports it and
+builds its own `<input type="file">`. That is the same shape as `share_plus`
+above, and the numbers are the same order:
+
+```bash
+ls -t .dart_tool/flutter_build/*/web_plugin_registrant.dart | head -1 \
+  | xargs grep -n 'file_selector\|share_plus'
+# prints: import 'package:file_selector_web/file_selector_web.dart';
+#         FileSelectorWeb.registerWith(registrar);
+#         import 'package:share_plus/src/share_plus_web.dart';
+#         SharePlusWebPlugin.registerWith(registrar);
+
+DEPS=$(dirname "$(find .dart_tool/flutter_build -name main.dart.js.deps | head -1)")
+grep -ci file_selector "$DEPS/main.dart.js.deps"   # 10 libraries, of 2491
+grep -ci share_plus     "$DEPS/main.dart.js.deps"  #  4 libraries
+grep -c  file_selector  build/web/main.dart.js     # 0, as for share_plus
+grep -ci file_selector  build/web/assets/NOTICES   # 7 attributed packages
+```
+
+The last two are the honest half: `main.dart.js` names neither package — dart2js
+minifies the identifiers away, which is why a zero there is *not* evidence that
+the code is absent — while `NOTICES` attributes both, so both really are in this
+build. What the browser *uses* is the `<input type="file">` in
+`notebook_file_store_web.dart`, which imports neither package. Both browser
+harnesses pass unchanged: 12/12 browser checks and 13/13 static-host checks from
+`tool/verify_web.sh`, which is part of the gate and is what settles it rather than
+this paragraph.
+
+### What is asserted, and what needs a device
+
+`test/notebook_file_store_io_test.dart` drives the real store against a real
+temporary directory with the chooser injected: that `readChosen` asks the seam and
+reads what it answers, that cancelling it is `FileReadCancelled` and **does not**
+read an export that is sitting in the app's own folder, that a chooser which
+broke is a failure with a sentence, and that the shortcut still reads the newest
+`*.synapse.md`. One test there calls `pickWithSystemChooser` for real against a
+host that has no plugin behind the channel — the "nowhere to ask, say so" path,
+taken rather than faked. `test/notebook_transfer_test.dart` proves the two reads
+cannot stand in for one another: cancelling the chooser imports nothing even with
+a matching export waiting, and the shortcut reads the folder only when it is
+asked for by name. `test/portable_screen_test.dart` asserts what the reader is
+told after each, including that a cancelled chooser produces **no** "already the
+same" sentence.
+
+**No test opens a real file chooser, and none can.** A host has no chooser to
+show, so what is *unverified* — and needs a device — is that the picker appears
+when Import is pressed, that a file chosen from outside the app (Downloads, Drive,
+a cloud provider) arrives with its text, and that dismissing the picker really
+reports a cancellation on that Android version. Only the first of those is new;
+the export half of this procedure is ticket 0027's and is recorded above.
+**No run of this procedure is recorded here yet.** The procedure, on a real
+Android device:
+
+1. Get a file the app did not write onto the device: mail the export to yourself,
+   or copy `synapse-notebook-<date>.synapse.md` into Downloads or Drive.
+2. `flutter run` on the device, open Settings, and press **Choose a file to
+   import**. The system document picker must appear — *not* an immediate answer
+   and not a spinner.
+3. Pick the file from step 1. Its name must appear in the sentence above the
+   controls, and the notes it holds must arrive: new ones as "would be added", the
+   ones that differ as ticked decisions.
+4. Press **Choose a file to import** again and dismiss the picker. The screen must
+   say nothing at all — no success sentence, no error, and above all no "already
+   the same".
+5. Press **Import the last export instead** and confirm it reads the app's own
+   folder, naming the file it read, without opening any picker.
+6. Record the run here with its date and the device, as the recogniser's is.
 
 ## Web
 

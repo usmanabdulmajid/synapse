@@ -488,4 +488,193 @@ Written before this app had tags or notebooks.
       isEmpty,
     );
   });
+
+  group('ticket 0028: choosing a file and reading the last export are two acts', () {
+    const alreadyMatching = '''
+<!-- synapse-notebook-export -->
+<!-- format: synapse-notebook -->
+<!-- format-version: 1 -->
+
+```json
+{
+  "format": "synapse-notebook",
+  "formatVersion": 1,
+  "notes": [
+    {"id": "n-1", "title": "Mine", "updatedAt": "2026-01-01T00:00:00.000Z"}
+  ]
+}
+```
+
+```markdown
+What I wrote.
+```
+''';
+
+    test(
+      'choosing reads what the platform handed over, and nothing else',
+      () async {
+        final container = createTestContainer(database);
+        await repositoryOf(container).saveNote(
+          Note(
+            id: 'n-1',
+            title: 'Mine',
+            body: 'What I wrote.',
+            updatedAt: DateTime.utc(2026, 1, 1),
+          ),
+        );
+        final files = FakeNotebookFileStore(
+          read: FileChosen(
+            name: 'from-downloads.synapse.md',
+            contents: writeNotebookExport(
+              NotebookExport(
+                exportedAt: DateTime.utc(2026, 2, 1),
+                notes: [
+                  PortableNote(
+                    id: 'n-2',
+                    title: 'Theirs',
+                    body: 'Something new.',
+                    updatedAt: DateTime.utc(2026, 1, 2),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          lastExport: const FileChosen(
+            name: 'the-last-export.synapse.md',
+            contents: alreadyMatching,
+          ),
+        );
+
+        final choice = (await transferOver(
+          repositoryOf(container),
+          files,
+        ).chooseImport()).valueOrNull!;
+
+        expect(choice, isA<ImportChosen>());
+        expect(
+          (choice as ImportChosen).fileName,
+          'from-downloads.synapse.md',
+          reason: 'the file named is the one the platform handed over',
+        );
+        expect(choice.plan.added, 1);
+        expect(files.opens, 1, reason: 'the platform is asked exactly once');
+        expect(
+          files.lastExportOpens,
+          0,
+          reason:
+              'the app\'s own folder is not read on the reader\'s behalf; that '
+              'silent read is the defect this ticket fixes',
+        );
+      },
+    );
+
+    test(
+      'cancelling the chooser imports nothing, even with an export waiting',
+      () async {
+        final container = createTestContainer(database);
+
+        final files = FakeNotebookFileStore(
+          read: const FileReadCancelled(),
+          lastExport: const FileChosen(
+            name: 'the-last-export.synapse.md',
+            contents: alreadyMatching,
+          ),
+        );
+
+        final result = await transferOver(
+          repositoryOf(container),
+          files,
+        ).chooseImport();
+
+        expect(result.isOk, isTrue);
+        expect(
+          result.valueOrNull,
+          isA<ImportCancelled>(),
+          reason: 'cancelling is cancelled; nothing was chosen to import',
+        );
+        expect(
+          files.lastExportOpens,
+          0,
+          reason:
+              'the waiting export is not a fallback for a cancelled chooser',
+        );
+      },
+    );
+
+    test('a chosen file whose notes all match is a plan, named', () async {
+      final container = createTestContainer(database);
+      await repositoryOf(container).saveNote(
+        Note(
+          id: 'n-1',
+          title: 'Mine',
+          body: 'What I wrote.',
+          updatedAt: DateTime.utc(2026, 1, 1),
+        ),
+      );
+      final files = FakeNotebookFileStore(
+        read: const FileChosen(
+          name: 'already-mine.synapse.md',
+          contents: alreadyMatching,
+        ),
+      );
+
+      final choice = (await transferOver(
+        repositoryOf(container),
+        files,
+      ).chooseImport()).valueOrNull!;
+
+      expect(choice, isA<ImportChosen>());
+      final chosen = choice as ImportChosen;
+      expect(
+        chosen.fileName,
+        'already-mine.synapse.md',
+        reason:
+            '"already the same" is only sayable about a file that was actually '
+            'chosen, and the sentence names it',
+      );
+      expect(chosen.plan.unchanged, 1);
+      expect(chosen.plan.added, 0);
+      expect(chosen.plan.conflicts, 0);
+    });
+
+    test(
+      'the shortcut reads the app\'s own folder, and is asked for by name',
+      () async {
+        final container = createTestContainer(database);
+        await repositoryOf(container).saveNote(
+          Note(
+            id: 'n-1',
+            title: 'Mine',
+            body: 'What I wrote.',
+            updatedAt: DateTime.utc(2026, 1, 1),
+          ),
+        );
+        final files = FakeNotebookFileStore(
+          read: const FileReadCancelled(),
+          lastExport: const FileChosen(
+            name: 'the-last-export.synapse.md',
+            contents: alreadyMatching,
+          ),
+        );
+
+        final choice = (await transferOver(
+          repositoryOf(container),
+          files,
+        ).chooseLastExport()).valueOrNull!;
+
+        expect(
+          choice,
+          isA<ImportChosen>(),
+          reason: 'the shortcut is a real option, named by the caller',
+        );
+        expect((choice as ImportChosen).fileName, 'the-last-export.synapse.md');
+        expect(files.lastExportOpens, 1);
+        expect(
+          files.opens,
+          0,
+          reason: 'the shortcut does not open a chooser either',
+        );
+      },
+    );
+  });
 }

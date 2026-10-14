@@ -6,16 +6,20 @@ import 'package:path_provider/path_provider.dart';
 
 import '../domain/notebook_file_store.dart';
 import 'notebook_export_handoff.dart';
+import 'notebook_import_choice.dart';
 
 class PlatformNotebookFileStore implements NotebookFileStore {
   const PlatformNotebookFileStore({
     this.directory,
     this.handOff = shareWithSystemSheet,
+    this.picker = pickWithSystemChooser,
   });
 
   final Future<Directory> Function()? directory;
 
   final FileHandoff handOff;
+
+  final FilePicker picker;
 
   Future<Directory> _resolveDirectory() =>
       directory == null ? _defaultDirectory() : directory!();
@@ -46,7 +50,10 @@ class PlatformNotebookFileStore implements NotebookFileStore {
   }
 
   @override
-  Future<FileReadOutcome> readText() async {
+  Future<FileReadOutcome> readChosen() => picker();
+
+  @override
+  Future<FileReadOutcome> readLastExport() async {
     try {
       final folder = await _resolveDirectory();
       if (!await folder.exists()) {

@@ -175,16 +175,21 @@ class NotebookTransfer {
     };
   }
 
-  Future<Result<ImportChoice>> chooseImport() async {
-    final outcome = await files.readText();
+  Future<Result<ImportChoice>> chooseImport() => _choose(files.readChosen());
+
+  Future<Result<ImportChoice>> chooseLastExport() =>
+      _choose(files.readLastExport());
+
+  Future<Result<ImportChoice>> _choose(Future<FileReadOutcome> read) async {
+    final outcome = await read;
     switch (outcome) {
       case FileReadCancelled():
         return const Ok<ImportChoice>(ImportCancelled());
       case FileReadFailed(:final detail):
         return Err(NotebookTransferFailure(detail));
       case FileChosen(:final name, :final contents):
-        final read = readNotebookExport(contents);
-        switch (read) {
+        final parsed = readNotebookExport(contents);
+        switch (parsed) {
           case UnreadableNotebookExport(:final reason):
             return Err(NotebookTransferFailure(reason));
           case ReadNotebookExport(:final export, :final missing):

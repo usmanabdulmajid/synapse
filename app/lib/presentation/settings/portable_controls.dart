@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:synapse_core/synapse_core.dart';
 
+import '../../core/result.dart';
 import '../../design/design.dart';
 import '../../domain/notebook_transfer.dart';
 import '../../injection.dart';
@@ -20,6 +21,9 @@ class PortableControls extends ConsumerStatefulWidget {
 
 class _PortableControlsState extends ConsumerState<PortableControls> {
   bool _busy = false;
+
+  bool _readingLastExport = false;
+
   bool _isError = false;
   String? _message;
   String? _fileName;
@@ -51,16 +55,26 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
     });
   }
 
-  Future<void> _chooseFile() async {
+  Future<void> _chooseFile() =>
+      _read(useLastExport: false, (transfer) => transfer.chooseImport());
+
+  Future<void> _chooseLastExport() =>
+      _read(useLastExport: true, (transfer) => transfer.chooseLastExport());
+
+  Future<void> _read(
+    Future<Result<ImportChoice>> Function(NotebookTransfer) read, {
+    required bool useLastExport,
+  }) async {
     setState(() {
       _busy = true;
+      _readingLastExport = useLastExport;
       _message = null;
       _isError = false;
       _plan = null;
       _fileName = null;
       _decisions.clear();
     });
-    final result = await ref.read(notebookTransferProvider).chooseImport();
+    final result = await read(ref.read(notebookTransferProvider));
     if (!mounted) return;
 
     final choice = result.valueOrNull;
@@ -167,11 +181,6 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
               icon: const Icon(Icons.download_outlined),
               label: const Text('Export notebook'),
             ),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _chooseFile,
-              icon: const Icon(Icons.upload_file_outlined),
-              label: const Text('Choose a file to import'),
-            ),
             if (_busy)
               const Padding(
                 padding: EdgeInsets.only(top: SynapseSpacing.sm),
@@ -183,6 +192,39 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
               ),
           ],
         ),
+        const SizedBox(height: SynapseSpacing.sm),
+
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _chooseFile,
+              icon: const Icon(Icons.upload_file_outlined),
+              label: const Text('Choose a file to import'),
+            ),
+            const SizedBox(height: SynapseSpacing.xs),
+            Text(
+              'This opens this device\'s own file chooser, so the file can come '
+              'from anywhere you keep it.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
+        const SizedBox(height: SynapseSpacing.xs),
+        TextButton.icon(
+          onPressed: _busy ? null : _chooseLastExport,
+          icon: const Icon(Icons.history_outlined),
+          label: const Text('Import the last export instead'),
+        ),
+        if (_busy) ...[
+          const SizedBox(height: SynapseSpacing.sm),
+          Text(
+            _readingLastExport
+                ? 'Reading the last export Synapse saved…'
+                : 'Asking this device for a file…',
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
         if (_message case final message?) ...[
           const SizedBox(height: SynapseSpacing.md),
           InlineNotice(

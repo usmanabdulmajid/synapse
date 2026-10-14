@@ -13,6 +13,11 @@ class PlatformNotebookFileStore implements NotebookFileStore {
       const FileWriteFailed('Saving a file is not available in this build.');
 
   @override
-  Future<FileReadOutcome> readText() async =>
+  Future<FileReadOutcome> readChosen() async =>
       const FileReadFailed('Choosing a file is not available in this build.');
+
+  @override
+  Future<FileReadOutcome> readLastExport() async => const FileReadFailed(
+    'Reading the app\'s own export folder is not available in this build.',
+  );
 }
