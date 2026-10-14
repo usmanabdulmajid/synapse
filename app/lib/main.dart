@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'app/app_router.dart';
 import 'app/destinations.dart';
@@ -29,12 +28,12 @@ class SynapseApp extends StatefulWidget {
 }
 
 class _SynapseAppState extends State<SynapseApp> {
-  late final GoRouter _router = createAppRouter(
+  late final SynapseRouter _router = createAppRouter(
     initialLocation: widget.initialLocation,
   );
 
   void _retitle() {
-    final location = _router.routerDelegate.currentConfiguration.uri.toString();
+    final location = _router.delegate.currentConfiguration.uri.toString();
     final title = pageTitleFor(const RouteResolver().resolve(location));
     if (title == _lastTitle) return;
     _lastTitle = title;
@@ -57,14 +56,14 @@ class _SynapseAppState extends State<SynapseApp> {
   @override
   void initState() {
     super.initState();
-    _router.routerDelegate.addListener(_retitle);
+    _router.delegate.addListener(_retitle);
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _retitle());
   }
 
   @override
   void dispose() {
-    _router.routerDelegate.removeListener(_retitle);
+    _router.delegate.removeListener(_retitle);
     _router.dispose();
     super.dispose();
   }
@@ -79,7 +78,7 @@ class _SynapseAppState extends State<SynapseApp> {
       debugShowCheckedModeBanner: false,
       theme: SynapseTheme.light,
       darkTheme: SynapseTheme.dark,
-      routerConfig: _router,
+      routerConfig: _router.config,
     );
   }
 }

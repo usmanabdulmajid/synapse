@@ -113,6 +113,33 @@ const String newNoteSegment = NewNoteDestination.segment;
 
 const String defaultLocation = '/notes';
 
+sealed class BackOutcome {
+  const BackOutcome();
+}
+
+class PopBack extends BackOutcome {
+  const PopBack();
+
+  @override
+  String toString() => 'PopBack()';
+}
+
+class GoBack extends BackOutcome {
+  const GoBack(this.destination);
+
+  final Destination destination;
+
+  @override
+  String toString() => 'GoBack($destination)';
+}
+
+class LeaveApp extends BackOutcome {
+  const LeaveApp();
+
+  @override
+  String toString() => 'LeaveApp()';
+}
+
 class RouteResolver {
   const RouteResolver();
 
@@ -137,4 +164,10 @@ class RouteResolver {
   }
 
   bool isKnown(String location) => resolve(location) != defaultDestination;
+
+  BackOutcome back(String location, {required bool canPop}) {
+    if (canPop) return const PopBack();
+    if (resolve(location) == defaultDestination) return const LeaveApp();
+    return const GoBack(defaultDestination);
+  }
 }

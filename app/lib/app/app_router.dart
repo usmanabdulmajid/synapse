@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../presentation/ask/ask_screen.dart';
+import 'back.dart';
 import 'destinations.dart';
 import 'home_screen.dart';
 import 'note_editor_screen.dart';
 import 'notes_screen.dart';
 import '../presentation/settings/settings_screen.dart';
 
-GoRouter createAppRouter({String? initialLocation}) {
+SynapseRouter createAppRouter({String? initialLocation}) {
   final rootNavigatorKey = GlobalKey<NavigatorState>();
   final notesNavigatorKey = GlobalKey<NavigatorState>();
   final askNavigatorKey = GlobalKey<NavigatorState>();
@@ -18,7 +19,11 @@ GoRouter createAppRouter({String? initialLocation}) {
 
   const resolver = RouteResolver();
 
-  return GoRouter(
+  late final GoRouter router;
+
+  final backDispatcher = _BackDispatcher(() => handleBack(router));
+
+  router = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: initialLocation,
 
@@ -76,6 +81,48 @@ GoRouter createAppRouter({String? initialLocation}) {
       ),
     ],
   );
+
+  return SynapseRouter(
+    router: router,
+    config: _ConfigWithBack(
+      router: router,
+      backButtonDispatcher: backDispatcher,
+    ),
+  );
+}
+
+class SynapseRouter {
+  SynapseRouter({required this.router, required this.config});
+
+  final GoRouter router;
+
+  final RouterConfig<Object> config;
+
+  GoRouterDelegate get delegate => router.routerDelegate;
+
+  void dispose() => router.dispose();
+}
+
+class _ConfigWithBack extends RouterConfig<Object> {
+  _ConfigWithBack({
+    required GoRouter router,
+    required BackButtonDispatcher backButtonDispatcher,
+  }) : super(
+         routeInformationProvider: router.routeInformationProvider,
+         routeInformationParser: router.routeInformationParser,
+         routerDelegate: router.routerDelegate,
+         backButtonDispatcher: backButtonDispatcher,
+       );
+}
+
+class _BackDispatcher extends RootBackButtonDispatcher {
+  _BackDispatcher(this.onBack);
+
+  final bool Function() onBack;
+
+  @override
+  Future<bool> invokeCallback(Future<bool> defaultValue) async =>
+      onBack() || await super.invokeCallback(defaultValue);
 }
 
 int? _offset(GoRouterState state, String name) =>

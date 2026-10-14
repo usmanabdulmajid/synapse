@@ -91,4 +91,42 @@ void main() {
       expect(defaultLocation, '/notes');
     });
   });
+
+  group('what back means', () {
+    test('a route above the current one is popped, wherever that is', () {
+      for (final location in ['/notes', '/notes/house', '/ask', '/settings']) {
+        expect(
+          resolver.back(location, canPop: true),
+          const PopBack(),
+          reason: 'at $location',
+        );
+      }
+    });
+
+    test('a note that is not a pushed route goes to the notes list', () {
+      expect(
+        resolver.back('/notes/house', canPop: false),
+        const GoBack(NotesListDestination()),
+      );
+    });
+
+    test('a non-default destination goes to the notes list', () {
+      expect(
+        resolver.back('/ask', canPop: false),
+        const GoBack(NotesListDestination()),
+      );
+      expect(
+        resolver.back('/settings', canPop: false),
+        const GoBack(NotesListDestination()),
+      );
+    });
+
+    test('only the default destination leaves the app', () {
+      expect(resolver.back('/notes', canPop: false), const LeaveApp());
+    });
+
+    test('an unknown location is the default, so back leaves from there', () {
+      expect(resolver.back('/does-not-exist', canPop: false), const LeaveApp());
+    });
+  });
 }

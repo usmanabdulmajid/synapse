@@ -1,0 +1,199 @@
+library;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:synapse_app/app/back.dart';
+import 'package:synapse_app/app/home_screen.dart';
+import 'package:synapse_app/app/note_editor_screen.dart';
+import 'package:synapse_app/data/app_database.dart';
+import 'package:synapse_app/domain/entities.dart';
+
+import 'support/test_harness.dart';
+
+String locationOf(WidgetTester tester) {
+  final anchor = find.byType(HomeScreen).evaluate().isNotEmpty
+      ? find.byType(HomeScreen)
+      : find.byType(NoteEditorScreen);
+  return GoRouter.of(tester.element(anchor))
+      .routerDelegate
+      .currentConfiguration
+      .uri
+      .toString();
+}
+
+Future<bool> pressBack(WidgetTester tester) => tester.binding.handlePopRoute();
+
+Future<void> settleAfterBack(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+Future<void> seedNote(AppDatabase database, String id) =>
+    repositoryOf(createTestContainer(database)).saveNote(
+      Note(
+        id: id,
+        title: 'House',
+        body: 'The spare key is under the third flowerpot.',
+        updatedAt: DateTime(2026, 10, 3),
+        createdAt: DateTime(2026, 10, 3),
+      ),
+    );
+
+void main() {
+  testWidgets('with a note open, back returns to the notes list', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(database, 'house');
+
+    await pumpApp(tester, database);
+    await tester.tap(find.text('House'));
+    await settleAfterBack(tester);
+    expect(locationOf(tester), '/notes/house');
+
+    await pressBack(tester);
+    await settleAfterBack(tester);
+
+    expect(locationOf(tester), '/notes');
+    expect(find.text('No notes yet'), findsNothing);
+    expect(find.text('House'), findsOneWidget);
+  });
+
+  testWidgets('a note opened by a cold deep link also returns to the list', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(database, 'house');
+
+    await pumpApp(tester, database, initialLocation: '/notes/house');
+    expect(locationOf(tester), '/notes/house');
+
+    await pressBack(tester);
+    await settleAfterBack(tester);
+
+    expect(locationOf(tester), '/notes');
+    expect(find.text('House'), findsOneWidget);
+  });
+
+  testWidgets('from the ask screen, back goes to the notes list', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpApp(tester, database, initialLocation: '/ask');
+    expect(locationOf(tester), '/ask');
+
+    await pressBack(tester);
+    await settleAfterBack(tester);
+
+    expect(locationOf(tester), '/notes');
+    expect(find.text('No notes yet'), findsOneWidget);
+  });
+
+  testWidgets('from settings, back goes to the notes list', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpApp(tester, database, initialLocation: '/settings');
+    expect(locationOf(tester), '/settings');
+
+    await pressBack(tester);
+    await settleAfterBack(tester);
+
+    expect(locationOf(tester), '/notes');
+    expect(find.text('No notes yet'), findsOneWidget);
+  });
+
+  testWidgets('with a dialog open, back dismisses it and moves nothing', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(database, 'house');
+
+    await pumpApp(tester, database);
+    expect(locationOf(tester), '/notes');
+
+    await tester.longPress(find.text('House'));
+    await settleAfterBack(tester);
+    expect(find.text('Delete this note?'), findsOneWidget);
+
+    final router = GoRouter.of(tester.element(find.byType(HomeScreen)));
+    expect(
+      handleBack(router),
+      isTrue,
+      reason: 'a dialog is popped, not navigated away from',
+    );
+    await settleAfterBack(tester);
+    expect(locationOf(tester), '/notes');
+
+    await pressBack(tester);
+    await settleAfterBack(tester);
+
+    expect(
+      find.text('Delete this note?'),
+      findsNothing,
+      reason: 'back must dismiss the confirmation',
+    );
+    expect(
+      locationOf(tester),
+      '/notes',
+      reason: 'dismissing a dialog is not navigation',
+    );
+    expect(find.text('House'), findsOneWidget);
+  });
+
+  group('from the notes list', () {
+    testWidgets('back leaves the app', (tester) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
+      var leftTheApp = false;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemNavigator.pop') leftTheApp = true;
+          return null;
+        },
+      );
+
+      await pumpApp(tester, database);
+      expect(locationOf(tester), '/notes');
+
+      await pressBack(tester);
+      await settleAfterBack(tester);
+
+      expect(
+        leftTheApp,
+        isTrue,
+        reason: 'the default destination has nothing left to go back to',
+      );
+    });
+
+    testWidgets('back is declined rather than answered with a move', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
+      await pumpApp(tester, database);
+
+      expect(await pressBack(tester), isFalse);
+    });
+  });
+
+  testWidgets('the handler answers only where there is somewhere to go', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpApp(tester, database, initialLocation: '/ask');
+    expect(await pressBack(tester), isTrue);
+    expect(locationOf(tester), '/notes');
+  });
+}
