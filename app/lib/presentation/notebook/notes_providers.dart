@@ -99,7 +99,7 @@ class SearchNotifier extends AsyncNotifier<SearchResults> {
   @override
   Future<SearchResults> build() async {
     final query = _query;
-    final scope = ref.watch(searchScopeProvider);
+    final scope = ref.watch(effectiveScopeProvider);
     if (query.trim().isEmpty) {
       return const SearchResults(query: '', passages: <RetrievedPassage>[]);
     }

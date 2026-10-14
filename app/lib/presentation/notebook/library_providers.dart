@@ -20,6 +20,24 @@ final searchScopeProvider = NotifierProvider<SearchScopeNotifier, SearchScope>(
   SearchScopeNotifier.new,
 );
 
+final effectiveScopeProvider = Provider<SearchScope>((ref) {
+  final scope = ref.watch(searchScopeProvider);
+  switch (scope) {
+    case NotesScope():
+      return scope;
+    case NotebookScope(:final notebookId):
+      final notebooks = ref.watch(notebooksProvider).value;
+      if (notebooks == null) return scope;
+      return notebooks.any((notebook) => notebook.id == notebookId)
+          ? scope
+          : SearchScope.all;
+    case TagScope(:final tagName):
+      final tags = ref.watch(allTagsProvider).value;
+      if (tags == null) return scope;
+      return tags.any((tag) => tag.name == tagName) ? scope : SearchScope.all;
+  }
+});
+
 final notebooksProvider = FutureProvider<List<Notebook>>((ref) async {
   ref.watch(libraryRevisionProvider);
   final result = await ref.watch(noteRepositoryProvider).listNotebooks();

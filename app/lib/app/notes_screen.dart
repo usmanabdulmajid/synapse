@@ -85,7 +85,7 @@ class _ScopeRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scope = ref.watch(searchScopeProvider);
+    final scope = ref.watch(effectiveScopeProvider);
     final notebooks = ref.watch(notebooksProvider).value ?? const <Notebook>[];
     final tags = ref.watch(allTagsProvider).value ?? const <Tag>[];
 
