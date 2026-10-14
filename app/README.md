@@ -53,6 +53,41 @@ dart run build_runner build
 The generated file must be committed alongside the schema change, or the build
 will not compile.
 
+## Type and icons
+
+**What ships today is the platform's own.** No font is bundled with the app: text is drawn in
+Flutter's default, which is Roboto on Android and the system face on iOS, and the icons are
+Flutter's built-in Material set. The only `fonts:` block in `pubspec.yaml` exists for the **golden
+tests** — Roboto and MaterialIcons taken out of the Flutter SDK, so that a contributor's machine
+and CI render identically.
+
+How many Material glyphs are in use is a grep, not a memory:
+
+```bash
+grep -rho "Icons\.[a-z_]*" lib/ | sort -u | wc -l    # 34
+```
+
+Changing either is a design-system decision rather than a per-screen one, and it reaches further
+than it looks:
+
+| What a font change touches | Why |
+|---|---|
+| `pubspec.yaml` → `flutter: fonts:` | the family has to be bundled and declared, one entry per weight |
+| The **theme**, not a widget | a screen names a family no more than it names a colour; scale overrides belong in `SynapseTypeScale` |
+| The test harness (`FontLoader`) | declaring it is **necessary but not sufficient**: the test engine has no system fonts, so a bundled family that is not loaded renders every glyph as a filled box. That has already happened here once, and it is why the golden images were once solid rectangles |
+| All 12 goldens | every image is re-recorded, and the diff is the evidence that the change landed |
+| A licence beside the font | OFL or Apache, committed with the file, the way the skills carry theirs |
+| The web bundle | the demo downloads the family, and the numbers this README quotes are measured rather than asserted |
+
+Icons are the same shape of decision with one extra trap: a package whose `IconData` values are not
+`const` defeats tree-shaking, so its whole font ships to the browser. Replacing the Material set
+means auditing every usage; adding a set for specific glyphs does not.
+
+**Where the files go.** Font and icon files belong in the app bundle — `assets/fonts/` and
+`assets/icons/`, with their licences beside them — declared in `pubspec.yaml`. The brief that
+decides *which* font or set is a reference under `reference/`, with the files attached to it; the
+move into `assets/` happens as part of the work, so nothing is ever in two places.
+
 ## Where things are
 
 `lib/` is one directory per layer, and one directory per feature inside the
