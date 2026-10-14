@@ -102,9 +102,10 @@ dependencies:
   # side of the conditional import. The browser's export path is untouched — it
   # still downloads through its own anchor and never calls this — but the package
   # is *not* absent from the web bundle: it declares a web implementation, so
-  # Flutter generates a plugin-registrant entry for it and compiles it. That is
-  # measured, not assumed: `main.dart.js.deps` names its library, and both
-  # browser harnesses still pass. See `README.md`.
+  # Flutter registers it for that target and compiles it. Measured, not assumed:
+  # the web plugin registrant Flutter generates names `SharePlusWebPlugin`. Both
+  # browser harnesses still pass. See `README.md` for the check, and for the stale
+  # registrant that makes it easy to conclude the opposite.
   share_plus: ^13.3.1
 
 dev_dependencies:

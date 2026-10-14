@@ -203,11 +203,21 @@ Three outcomes stay three, and none of them is inferred from another:
 
 **The browser bundle carries the package even though the browser path does not
 use it.** `share_plus` declares a web implementation, so `flutter build web`
-generates a plugin-registrant entry for it and compiles it:
-`main.dart.js.deps` names `share_plus`'s library. Nothing on the web export path
+registers it for that target and compiles it. Nothing on the web export path
 reaches it — `notebook_file_store_web.dart` never imports it — and both browser
 harnesses pass unchanged. Claiming the web compile is free of it would be a claim
 this build contradicts, so it is written down instead.
+
+Check it rather than trusting this paragraph, and **mind which build you read**:
+the registrant is generated per build configuration, so a hash left over from
+before this dependency existed does not name it. Reading a stale one is how an
+earlier correction to this very paragraph got the answer backwards.
+
+```bash
+ls -t .dart_tool/flutter_build/*/web_plugin_registrant.dart | head -1 \
+  | xargs grep -n 'share_plus'
+# prints the import and SharePlusWebPlugin.registerWith(registrar)
+```
 
 ### What is asserted, and what needs a device
 
