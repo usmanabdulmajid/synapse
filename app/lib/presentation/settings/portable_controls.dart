@@ -116,7 +116,6 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
 
     ref.invalidate(exportInventoryProvider);
     ref.read(libraryRevisionProvider.notifier).bump();
-    await ref.read(notesProvider.notifier).reload();
     if (!mounted) return;
 
     setState(() {

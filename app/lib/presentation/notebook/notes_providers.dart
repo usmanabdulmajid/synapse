@@ -23,6 +23,7 @@ class LibraryRevision extends Notifier<int> {
 class NotesNotifier extends AsyncNotifier<List<Note>> {
   @override
   Future<List<Note>> build() async {
+    ref.watch(libraryRevisionProvider);
     final result = await ref.watch(noteRepositoryProvider).listNotes();
     return result.getOrElse((failure) => throw failure.userMessage);
   }

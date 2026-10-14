@@ -138,7 +138,8 @@ class _DataControlsState extends ConsumerState<DataControls> {
     final result = await ref.read(demoNotebookProvider).clearAll();
     ref.invalidate(pendingIndexCountProvider);
     ref.invalidate(demoSeedProvider);
-    ref.invalidate(notesProvider);
+
+    ref.read(libraryRevisionProvider.notifier).bump();
 
     final removed = result.valueOrNull;
     setState(() {
@@ -154,6 +155,8 @@ class _DataControlsState extends ConsumerState<DataControls> {
         .read(demoNotebookProvider)
         .load(replaceExisting: replaceExisting);
     ref.invalidate(pendingIndexCountProvider);
+
+    ref.read(libraryRevisionProvider.notifier).bump();
 
     final summary = result.valueOrNull;
     if (summary == null) {
