@@ -10,6 +10,7 @@ import 'data/image_picker.dart';
 import 'data/indexer.dart';
 import 'data/note_repository_impl.dart';
 import 'data/notebook_file_store_platform.dart';
+import 'data/note_share.dart';
 import 'data/providers.dart';
 import 'data/secret_store.dart';
 import 'data/text_recognition_platform.dart';
@@ -18,6 +19,7 @@ import 'domain/ask_question.dart';
 import 'domain/attachment_picker.dart';
 import 'domain/notebook_file_store.dart';
 import 'domain/notebook_transfer.dart';
+import 'domain/note_sharing.dart';
 import 'domain/passage_search.dart';
 import 'domain/repositories.dart';
 import 'domain/text_extraction.dart';
@@ -87,6 +89,10 @@ final imagePickerProvider = Provider<ImagePicker>(
 
 final notebookFileStoreProvider = Provider<NotebookFileStore>(
   (ref) => const PlatformNotebookFileStore(),
+);
+
+final noteSharerProvider = Provider<NoteSharer>(
+  (ref) => const PlatformNoteSharer(),
 );
 
 final notebookTransferProvider = Provider<NotebookTransfer>((ref) {

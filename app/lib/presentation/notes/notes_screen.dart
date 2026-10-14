@@ -9,6 +9,8 @@ import '../../app/destinations.dart';
 import '../../design/design.dart';
 import '../../domain/entities.dart';
 import '../../domain/library.dart';
+import '../../domain/note_sharing.dart';
+import '../../injection.dart';
 import '../notebook/library_providers.dart';
 import '../notebook/notes_providers.dart';
 import '../notebook/startup_providers.dart';
@@ -198,6 +200,16 @@ class _NoteList extends ConsumerWidget {
 
   final List<Note> notes;
 
+  Future<void> _share(BuildContext context, WidgetRef ref, Note note) async {
+    final outcome = await ref
+        .read(noteSharerProvider)
+        .share(title: note.displayTitle, body: note.body);
+    if (outcome is! NoteShareFailed) return;
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(outcome.message)));
+  }
+
   Future<void> _confirmAndDelete(
     BuildContext context,
     WidgetRef ref,
@@ -238,6 +250,9 @@ class _NoteList extends ConsumerWidget {
                 onTap: () => context.go(NoteDestination(id: note.id).location),
 
                 onLongPress: () => _confirmAndDelete(context, ref, note),
+
+                onDelete: () => _confirmAndDelete(context, ref, note),
+                onShare: () => _share(context, ref, note),
               );
             },
           ),

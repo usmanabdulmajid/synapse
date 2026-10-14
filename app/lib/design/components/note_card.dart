@@ -2,13 +2,16 @@ library;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../tokens/color_tokens.dart';
+import '../tokens/motion.dart';
 import '../tokens/paper.dart';
 import '../tokens/scales.dart';
 import 'citation_chip.dart';
 import 'marked_text.dart';
 import 'markdown_text.dart';
+import 'note_card_actions.dart';
 
 const Key noteCardGestureKey = Key('note-card-gesture');
 
@@ -20,6 +23,8 @@ class NoteCard extends StatefulWidget {
     this.citation,
     this.onTap,
     this.onLongPress,
+    this.onDelete,
+    this.onShare,
     this.foldEnabled = true,
     super.key,
   });
@@ -36,22 +41,52 @@ class NoteCard extends StatefulWidget {
 
   final VoidCallback? onLongPress;
 
+  final VoidCallback? onDelete;
+
+  final VoidCallback? onShare;
+
   final bool foldEnabled;
 
   @override
   State<NoteCard> createState() => _NoteCardState();
 }
 
-class _NoteCardState extends State<NoteCard> {
+final Map<NoteCardAction, CustomSemanticsAction> _actionNames = {
+  for (final action in NoteCardAction.values)
+    action: CustomSemanticsAction(label: action.label),
+};
+
+class _NoteCardState extends State<NoteCard>
+    with SingleTickerProviderStateMixin {
   double? _fold;
+
+  bool _dragging = false;
+
+  NoteCardAction? _active;
+
+  bool _dispatched = false;
 
   Offset? _dragStart;
 
   double? _foldAtStart;
 
+  late final AnimationController _foldReset = AnimationController(
+    vsync: this,
+    duration: SynapseMotion.foldReset,
+  )..addListener(_onFoldReset);
+
+  Tween<double>? _resetFrom;
+
   final GlobalKey _paperKey = GlobalKey(debugLabel: 'note card paper');
 
   Size _size = Size.zero;
+
+  List<NoteCardAction> get _actions => [
+    if (widget.onDelete != null) NoteCardAction.delete,
+    if (widget.onShare != null) NoteCardAction.share,
+  ];
+
+  bool get _revealed => _dragging && _actions.isNotEmpty;
 
   PaperFold get _geometry => PaperFold(
     size: _size.isEmpty ? const Size(1, 1) : _size,
@@ -63,6 +98,25 @@ class _NoteCardState extends State<NoteCard> {
     if (box is! RenderBox || !box.hasSize || box.size.isEmpty) return;
     if (box.size == _size || !mounted) return;
     setState(() => _size = box.size);
+  }
+
+  @override
+  void dispose() {
+    _foldReset.dispose();
+    super.dispose();
+  }
+
+  void _onFoldReset() {
+    final from = _resetFrom;
+    if (from == null || !mounted) return;
+    if (_foldReset.status == AnimationStatus.completed) {
+      setState(() {
+        _fold = null;
+        _resetFrom = null;
+      });
+      return;
+    }
+    setState(() => _fold = from.transform(_foldReset.value));
   }
 
   @override
@@ -105,42 +159,75 @@ class _NoteCardState extends State<NoteCard> {
     );
 
     return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: SynapseSpacing.sm),
-        child: GestureDetector(
-          key: noteCardGestureKey,
-          behavior: HitTestBehavior.deferToChild,
-          excludeFromSemantics: true,
+      child: Semantics(
+        value: _active?.label,
 
-          dragStartBehavior: DragStartBehavior.down,
-          onHorizontalDragStart: widget.foldEnabled
-              ? (details) => _dragTo(details.localPosition, start: true)
-              : null,
-          onHorizontalDragUpdate: widget.foldEnabled
-              ? (details) => _dragTo(details.localPosition)
-              : null,
-          onHorizontalDragCancel: widget.foldEnabled ? _release : null,
-          onHorizontalDragEnd: widget.foldEnabled ? (_) => _release() : null,
-          child: CustomPaint(
-            key: _paperKey,
-            painter: NoteCardPaperPainter(
-              geometry: geometry,
-              paper: colors.surface,
-              back: SynapsePaper.back(colors.surface, colors),
-              crease: SynapsePaper.crease(colors.surface, colors),
-              creaseShadow: SynapsePaper.creaseShadow(colors.surface, colors),
-              radius: const Radius.circular(SynapseRadius.lg),
-            ),
-            child: ClipPath(
-              clipper: NoteCardPaperClipper(geometry.fold),
+        customSemanticsActions: {
+          for (final action in _actions)
+            _actionNames[action]!: () => _run(action),
+        },
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: SynapseSpacing.sm),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GestureDetector(
+                key: noteCardGestureKey,
+                behavior: HitTestBehavior.deferToChild,
+                excludeFromSemantics: true,
 
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: SynapsePaper.cardHeight,
+                dragStartBehavior: DragStartBehavior.down,
+                onHorizontalDragStart: widget.foldEnabled
+                    ? (details) => _dragTo(details.localPosition, start: true)
+                    : null,
+                onHorizontalDragUpdate: widget.foldEnabled
+                    ? (details) => _dragTo(details.localPosition)
+                    : null,
+                onHorizontalDragCancel: widget.foldEnabled ? _release : null,
+                onHorizontalDragEnd: widget.foldEnabled
+                    ? (_) => _release()
+                    : null,
+                child: CustomPaint(
+                  key: _paperKey,
+                  painter: NoteCardPaperPainter(
+                    geometry: geometry,
+                    paper: colors.surface,
+                    back: SynapsePaper.back(colors.surface, colors),
+                    crease: SynapsePaper.crease(colors.surface, colors),
+                    creaseShadow: SynapsePaper.creaseShadow(
+                      colors.surface,
+                      colors,
+                    ),
+                    radius: const Radius.circular(SynapseRadius.lg),
+                  ),
+                  child: ClipPath(
+                    clipper: NoteCardPaperClipper(geometry.fold),
+
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: SynapsePaper.cardHeight,
+                      ),
+                      child: Align(heightFactor: 1, child: content),
+                    ),
+                  ),
                 ),
-                child: Align(heightFactor: 1, child: content),
               ),
-            ),
+
+              AnimatedSize(
+                duration: SynapseMotion.actionArea,
+                curve: Curves.easeOut,
+                alignment: Alignment.topCenter,
+                child: _revealed
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: SynapseSpacing.sm),
+                        child: NoteCardActionStrip(
+                          actions: _actions,
+                          active: _active,
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
           ),
         ),
       ),
@@ -150,8 +237,11 @@ class _NoteCardState extends State<NoteCard> {
   void _dragTo(Offset pointer, {bool start = false}) {
     if (!mounted || _size.isEmpty) return;
     if (start) {
+      _dispatched = false;
       _dragStart = pointer;
 
+      _foldReset.stop();
+      _resetFrom = null;
       _foldAtStart = _fold ?? SynapsePaper.restingFold(_size.height);
     }
     final origin = _dragStart ?? pointer;
@@ -160,16 +250,58 @@ class _NoteCardState extends State<NoteCard> {
       travel: pointer - origin,
       folded: _foldAtStart,
     ).fold;
-    if (next == _fold) return;
-    setState(() => _fold = next);
+    final target = _targetAt(pointer);
+    if (next == _fold && target == _active && !start) return;
+    setState(() {
+      _dragging = true;
+      _fold = next;
+      _active = target;
+    });
+  }
+
+  NoteCardAction? _targetAt(Offset pointer) {
+    final actions = _actions;
+    if (actions.isEmpty) return null;
+    return NoteCardActionsLayout(width: _size.width, actions: actions).targetAt(
+      pointer - Offset(0, _size.height + SynapseSpacing.sm),
+      current: _active,
+    );
+  }
+
+  void _run(NoteCardAction action) {
+    switch (action) {
+      case NoteCardAction.delete:
+        widget.onDelete?.call();
+      case NoteCardAction.share:
+        widget.onShare?.call();
+    }
   }
 
   void _release() {
     if (!mounted) return;
-    _dragStart = null;
+    final action = _active;
+    setState(() {
+      _dragging = false;
+      _active = null;
+      _dragStart = null;
+    });
+    _startFoldReset();
+    if (action == null || _dispatched) return;
+    _dispatched = true;
+    _run(action);
+  }
+
+  void _startFoldReset() {
+    final from = _fold;
     _foldAtStart = null;
-    if (_fold == null) return;
-    setState(() => _fold = null);
+    if (from == null) return;
+    final resting = SynapsePaper.restingFold(_size.height);
+    if (from <= resting) {
+      setState(() => _fold = null);
+      return;
+    }
+    _resetFrom = Tween<double>(begin: from, end: resting);
+    _foldReset.forward(from: 0);
   }
 }
 

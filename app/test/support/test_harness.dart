@@ -8,6 +8,7 @@ import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/secret_store.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
 import 'package:synapse_app/domain/notebook_file_store.dart';
+import 'package:synapse_app/domain/note_sharing.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/domain/text_extraction.dart';
 import 'package:synapse_app/injection.dart';
@@ -53,6 +54,7 @@ Future<void> pumpApp(
   NotebookFileStore? fileStore,
   BackgroundIndexer? indexer,
   TextExtractor? textExtractor,
+  NoteSharer? noteSharer,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -73,6 +75,8 @@ Future<void> pumpApp(
           backgroundIndexerProvider.overrideWithValue(indexer),
         if (textExtractor != null)
           textExtractorProvider.overrideWithValue(textExtractor),
+        if (noteSharer != null)
+          noteSharerProvider.overrideWithValue(noteSharer),
       ],
       child: SynapseApp(initialLocation: initialLocation),
     ),
