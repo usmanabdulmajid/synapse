@@ -154,7 +154,7 @@ than it looks:
 | `pubspec.yaml` → `flutter: fonts:` | the family has to be bundled and declared, one entry per weight |
 | The **theme**, not a widget | a screen names a family no more than it names a colour; scale overrides belong in `SynapseTypeScale`. The one exception is `markdown_view.dart`'s code span, which asks for `monospace` because that is how the platform is told a run is to be read literally |
 | The test harness (`FontLoader`) | declaring it is **necessary but not sufficient**: the test engine has no system fonts, so a bundled family that is not loaded renders every glyph as a filled box. That has already happened here once, and it is why the golden images were once solid rectangles. The harness now reads `FontManifest.json`, so the two cannot drift |
-| All 12 goldens | every image is re-recorded, and the diff is the evidence that the change landed |
+| Every golden | re-recorded, and the diff is the evidence that the change landed. A change that touches no component a golden crops leaves all of them byte-identical — which is itself worth knowing before you go looking for a diff that is not there |
 | A licence beside the font | OFL or Apache, committed with the file, the way the skills carry theirs |
 | The web bundle | the demo downloads the family, and the numbers this README quotes are measured rather than asserted |
 
