@@ -9,17 +9,24 @@ import 'support/test_harness.dart';
 class _TitleRecorder {
   final List<String?> labels = [];
 
+  final List<Object?> colours = [];
+
   void start() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
           if (call.method == 'SystemChrome.setApplicationSwitcherDescription') {
-            labels.add((call.arguments as Map)['label'] as String?);
+            final arguments = call.arguments as Map;
+            labels.add(arguments['label'] as String?);
+            colours.add(arguments['primaryColor']);
           }
           return null;
         });
   }
 
-  void clear() => labels.clear();
+  void clear() {
+    labels.clear();
+    colours.clear();
+  }
 
   void stop() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -117,5 +124,31 @@ void main() {
 
     expect(recorder.labels, isNotEmpty);
     expect(recorder.labels.last, 'Ask · Synapse');
+  });
+
+  testWidgets('every title request carries the colour the platform needs', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final recorder = _TitleRecorder()..start();
+    addTearDown(recorder.stop);
+
+    await pumpApp(tester, database);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Settings'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(recorder.labels, isNotEmpty);
+    expect(
+      recorder.colours,
+      everyElement(isA<int>()),
+      reason: 'a null colour is a PlatformException on Android',
+    );
   });
 }

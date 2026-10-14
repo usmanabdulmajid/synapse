@@ -38,8 +38,17 @@ class _SynapseAppState extends State<SynapseApp> {
     final title = pageTitleFor(const RouteResolver().resolve(location));
     if (title == _lastTitle) return;
     _lastTitle = title;
+
+    final scheme =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+            Brightness.dark
+        ? SynapseTheme.darkScheme
+        : SynapseTheme.lightScheme;
     SystemChrome.setApplicationSwitcherDescription(
-      ApplicationSwitcherDescription(label: title),
+      ApplicationSwitcherDescription(
+        label: title,
+        primaryColor: scheme.primary.toARGB32(),
+      ),
     );
   }
 
