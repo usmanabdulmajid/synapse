@@ -221,6 +221,8 @@ void main() {
           'tapTargetMin': 48,
 
           'fieldSm': 160,
+
+          'noteMax': 152,
         },
       };
 

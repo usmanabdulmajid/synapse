@@ -274,7 +274,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 }
 
-class _EditorBody extends StatelessWidget {
+class _EditorBody extends StatefulWidget {
   const _EditorBody({
     required this.noteId,
     required this.title,
@@ -299,80 +299,187 @@ class _EditorBody extends StatelessWidget {
   final int? highlightStart;
 
   @override
+  State<_EditorBody> createState() => _EditorBodyState();
+}
+
+class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
+  final GlobalKey _noteKey = GlobalKey();
+
+  final FocusNode _bodyFocus = FocusNode();
+
+  double _lastInset = 0;
+
+  double? _pageBeforeKeyboard;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _bodyFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    super.didChangeMetrics();
+    final inset = MediaQueryData.fromView(View.of(context)).viewInsets.bottom;
+    final rising = inset > _lastInset;
+    _lastInset = inset;
+    final wasFocused = _bodyFocus.hasFocus;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (rising && wasFocused) {
+        final note = _noteKey.currentContext;
+        final page = note == null ? null : Scrollable.maybeOf(note);
+        _pageBeforeKeyboard ??= page?.position.pixels;
+        _revealNote();
+      } else if (!rising) {
+        _settleNote();
+      }
+    });
+  }
+
+  void _settleNote() {
+    final target = _pageBeforeKeyboard;
+    _pageBeforeKeyboard = null;
+    if (target == null) return;
+    final note = _noteKey.currentContext;
+    if (note == null) return;
+    final page = Scrollable.maybeOf(note);
+    if (page == null) return;
+    page.position.jumpTo(target);
+  }
+
+  String get noteId => widget.noteId;
+  TextEditingController get title => widget.title;
+  TextEditingController get body => widget.body;
+  bool get reading => widget.reading;
+  bool get showsEscapingHint => widget.showsEscapingHint;
+  VoidCallback? get onDismissEscapingHint => widget.onDismissEscapingHint;
+  int? get highlightStart => widget.highlightStart;
+
+  void _revealNote() {
+    final note = _noteKey.currentContext;
+    if (note == null) return;
+
+    final page = Scrollable.maybeOf(note);
+    if (page == null) return;
+    final noteBox = note.findRenderObject() as RenderBox?;
+    if (noteBox == null || !noteBox.hasSize) return;
+
+    final media = MediaQueryData.fromView(View.of(context));
+    final visibleBottom = media.size.height - media.viewInsets.bottom;
+    final overlap =
+        noteBox.localToGlobal(Offset.zero).dy +
+        noteBox.size.height -
+        visibleBottom;
+    if (overlap <= 0) return;
+    final position = page.position;
+    final target = (position.pixels + overlap).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (target == position.pixels) return;
+    page.position.jumpTo(target);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final reading = this.reading;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (reading && showsEscapingHint)
-            _EscapingHint(onDismiss: onDismissEscapingHint),
+      child: LayoutBuilder(
+        builder: (context, page) {
+          final room = page.maxHeight;
+          final noteHeight = room < SynapseSizing.noteMax
+              ? room
+              : SynapseSizing.noteMax;
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: page.maxHeight),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (reading && showsEscapingHint)
+                    _EscapingHint(onDismiss: onDismissEscapingHint),
 
-          ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: SynapseSizing.tapTargetMin,
-            ),
-            child: reading
-                ? Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text.rich(
-                      renderedInline(
-                        title.text,
-                        Theme.of(context).textTheme.titleLarge,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: SynapseSizing.tapTargetMin,
+                    ),
+                    child: reading
+                        ? Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text.rich(
+                              renderedInline(
+                                title.text,
+                                Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ),
+                          )
+                        : TextField(
+                            controller: title,
+
+                            decoration: const InputDecoration(
+                              hintText: 'Title',
+                              labelText: 'Note title',
+                              border: InputBorder.none,
+                            ),
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                  ),
+                  const Divider(),
+                  if (highlightStart != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: SynapseSpacing.sm),
+                      child: Text(
+                        'Opened at the cited passage.',
+                        style: Theme.of(context).textTheme.labelSmall,
                       ),
                     ),
-                  )
-                : TextField(
-                    controller: title,
 
-                    decoration: const InputDecoration(
-                      hintText: 'Title',
-                      labelText: 'Note title',
-                      border: InputBorder.none,
-                    ),
-                    style: Theme.of(context).textTheme.titleLarge,
+                  SizedBox(
+                    key: _noteKey,
+                    height: noteHeight,
+                    child: reading
+                        ? _RenderedNote(body: body.text)
+                        : TextField(
+                            controller: body,
+                            focusNode: _bodyFocus,
+                            maxLines: null,
+                            expands: true,
+                            textAlignVertical: TextAlignVertical.top,
+                            keyboardType: TextInputType.multiline,
+                            decoration: const InputDecoration(
+                              hintText: 'Write a note…',
+                              labelText: 'Note body',
+                              border: InputBorder.none,
+                            ),
+                          ),
                   ),
-          ),
-          const Divider(),
-          if (highlightStart != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: SynapseSpacing.sm),
-              child: Text(
-                'Opened at the cited passage.',
-                style: Theme.of(context).textTheme.labelSmall,
+                  const SizedBox(height: SynapseSpacing.md),
+
+                  NoteLibraryRegion(noteId: noteId),
+                  const SizedBox(height: SynapseSpacing.md),
+
+                  NoteAttachmentsRegion(
+                    noteId: noteId,
+                    noteTitle: title.text.trim().isEmpty ? null : title.text,
+                  ),
+                  const SizedBox(height: SynapseSpacing.md),
+
+                  RelatedNotesRegion(noteId: noteId),
+                  const _IndexStatusBar(),
+                ],
               ),
             ),
-          Expanded(
-            child: reading
-                ? _RenderedNote(body: body.text)
-                : TextField(
-                    controller: body,
-                    maxLines: null,
-                    expands: true,
-                    textAlignVertical: TextAlignVertical.top,
-                    keyboardType: TextInputType.multiline,
-                    decoration: const InputDecoration(
-                      hintText: 'Write a note…',
-                      labelText: 'Note body',
-                      border: InputBorder.none,
-                    ),
-                  ),
-          ),
-          const SizedBox(height: SynapseSpacing.md),
-
-          NoteLibraryRegion(noteId: noteId),
-          const SizedBox(height: SynapseSpacing.md),
-
-          NoteAttachmentsRegion(
-            noteId: noteId,
-            noteTitle: title.text.trim().isEmpty ? null : title.text,
-          ),
-          const SizedBox(height: SynapseSpacing.md),
-
-          RelatedNotesRegion(noteId: noteId),
-          const _IndexStatusBar(),
-        ],
+          );
+        },
       ),
     );
   }
