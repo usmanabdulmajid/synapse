@@ -63,7 +63,13 @@ class NoteCard extends StatelessWidget {
                 ),
           subtitle: subtitle == null
               ? null
-              : MarkdownText(subtitle, style: theme.textTheme.labelSmall),
+              : MarkdownText(
+                  subtitle,
+
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: context.synapseColors.onSurfaceVariant,
+                  ),
+                ),
           onTap: onTap,
           onLongPress: onLongPress,
         ),
