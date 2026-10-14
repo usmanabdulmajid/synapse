@@ -1,5 +1,6 @@
 library;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../tokens/color_tokens.dart';
@@ -43,6 +44,10 @@ class NoteCard extends StatefulWidget {
 
 class _NoteCardState extends State<NoteCard> {
   double? _fold;
+
+  Offset? _dragStart;
+
+  double? _foldAtStart;
 
   final GlobalKey _paperKey = GlobalKey(debugLabel: 'note card paper');
 
@@ -106,8 +111,10 @@ class _NoteCardState extends State<NoteCard> {
           key: noteCardGestureKey,
           behavior: HitTestBehavior.deferToChild,
           excludeFromSemantics: true,
+
+          dragStartBehavior: DragStartBehavior.down,
           onHorizontalDragStart: widget.foldEnabled
-              ? (details) => _dragTo(details.localPosition)
+              ? (details) => _dragTo(details.localPosition, start: true)
               : null,
           onHorizontalDragUpdate: widget.foldEnabled
               ? (details) => _dragTo(details.localPosition)
@@ -126,7 +133,13 @@ class _NoteCardState extends State<NoteCard> {
             ),
             child: ClipPath(
               clipper: NoteCardPaperClipper(geometry.fold),
-              child: content,
+
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: SynapsePaper.cardHeight,
+                ),
+                child: Align(heightFactor: 1, child: content),
+              ),
             ),
           ),
         ),
@@ -134,15 +147,28 @@ class _NoteCardState extends State<NoteCard> {
     );
   }
 
-  void _dragTo(Offset pointer) {
+  void _dragTo(Offset pointer, {bool start = false}) {
     if (!mounted || _size.isEmpty) return;
-    final next = PaperFold.forPointer(size: _size, pointer: pointer).fold;
+    if (start) {
+      _dragStart = pointer;
+
+      _foldAtStart = _fold ?? SynapsePaper.restingFold(_size.height);
+    }
+    final origin = _dragStart ?? pointer;
+    final next = PaperFold.forTravel(
+      size: _size,
+      travel: pointer - origin,
+      folded: _foldAtStart,
+    ).fold;
     if (next == _fold) return;
     setState(() => _fold = next);
   }
 
   void _release() {
-    if (!mounted || _fold == null) return;
+    if (!mounted) return;
+    _dragStart = null;
+    _foldAtStart = null;
+    if (_fold == null) return;
     setState(() => _fold = null);
   }
 }

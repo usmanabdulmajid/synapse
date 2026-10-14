@@ -415,6 +415,122 @@ void main() {
     });
   });
 
+  group('the fold is read from a drag, not from a position', () {
+    const sheet = Size(360, SynapsePaper.cardHeight);
+    final resting = SynapsePaper.restingFold(sheet.height);
+    final max = SynapsePaper.maxFold(sheet.width, sheet.height);
+    final span = sheet.width * SynapsePaper.foldTravelRatio;
+
+    double foldAt(Offset travel, {double? from}) =>
+        PaperFold.forTravel(size: sheet, travel: travel, folded: from).fold;
+
+    test(
+      'a drag uses the whole resting-to-maximum range, and stops at both ends',
+      () {
+        expect(foldAt(Offset.zero), closeTo(resting, 1e-9));
+        expect(
+          foldAt(Offset(-span * 0.5, 0)),
+          closeTo((resting + max) / 2, 1e-9),
+        );
+        expect(foldAt(Offset(-span, 0)), closeTo(max, 1e-9));
+
+        expect(foldAt(Offset(0, span)), closeTo(max, 1e-9));
+
+        expect(foldAt(Offset(-span * 3, 0)), closeTo(max, 1e-9));
+        expect(foldAt(Offset(span, 0)), closeTo(resting, 1e-9));
+        expect(foldAt(Offset(0, -span)), closeTo(resting, 1e-9));
+
+        expect(max - resting, greaterThan(20));
+        expect(SynapsePaper.cardHeight, greaterThanOrEqualTo(140));
+      },
+    );
+
+    test('the range is traversed once, monotonically', () {
+      var previous = double.negativeInfinity;
+      for (var step = 0; step <= 24; step++) {
+        final fold = foldAt(Offset(-span * step / 24, 0));
+        expect(
+          fold,
+          greaterThanOrEqualTo(previous),
+          reason: 'the fold went backwards at step $step',
+        );
+        previous = fold;
+      }
+      expect(previous, closeTo(max, 1e-9));
+    });
+
+    test('the span is the card\'s own width, so it scales with the card', () {
+      for (final width in [180.0, 360.0, 720.0]) {
+        const height = SynapsePaper.cardHeight;
+        final size = Size(width, height);
+        final travel = Offset(-width * SynapsePaper.foldTravelRatio, 0);
+        expect(
+          PaperFold.forTravel(size: size, travel: travel).fold,
+          closeTo(SynapsePaper.maxFold(width, height), 1e-9),
+          reason: 'a card $width wide did not fold over its own width',
+        );
+      }
+    });
+
+    test('a travel square to the fold\'s diagonal folds nothing', () {
+      expect(foldAt(const Offset(60, 60)), closeTo(resting, 1e-9));
+      expect(foldAt(const Offset(-60, -60)), closeTo(resting, 1e-9));
+    });
+
+    test(
+      'the displacement alone decides, so where the drag began does not',
+      () {
+        for (final travel in [
+          const Offset(-40, 0),
+          const Offset(-20, 20),
+          const Offset(0, 40),
+          const Offset(30, 70),
+        ]) {
+          expect(
+            foldAt(travel),
+            closeTo(foldAt(travel), 1e-9),
+            reason: 'the fold depended on something other than the travel',
+          );
+        }
+
+        expect(
+          foldAt(Offset(-span * 0.25, 0)),
+          lessThan(foldAt(Offset(-span * 0.75, 0))),
+        );
+      },
+    );
+
+    test('an interrupted return carries on from where it had reached', () {
+      final half = (resting + max) / 2;
+      expect(foldAt(Offset.zero, from: half), closeTo(half, 1e-9));
+      expect(foldAt(Offset(-span, 0), from: half), closeTo(max, 1e-9));
+      expect(foldAt(Offset(span, 0), from: half), closeTo(half, 1e-9));
+    });
+
+    test('every fold a drag can name is still an attached, simple fold', () {
+      for (var step = -4; step <= 24; step++) {
+        for (final travel in [
+          Offset(-span * step / 12, 0),
+          Offset(0, span * step / 12),
+          Offset(-span * step / 24, span * step / 24),
+        ]) {
+          final geometry = PaperFold.forTravel(size: sheet, travel: travel);
+          final reason = 'at travel $travel';
+          expect(geometry.isAttached, isTrue, reason: reason);
+          expect(geometry.isSimple, isTrue, reason: reason);
+          expect(
+            geometry.sideOfCrease(geometry.foldedCorner) *
+                geometry.sideOfCrease(
+                  const Offset(20, SynapsePaper.cardHeight / 2),
+                ),
+            greaterThan(0),
+            reason: 'the fold inverted $reason',
+          );
+        }
+      }
+    });
+  });
+
   group('the paths the painter draws', () {
     test('the body path excludes the fold and the flap path is that region', () {
       final geometry = foldOf(30);

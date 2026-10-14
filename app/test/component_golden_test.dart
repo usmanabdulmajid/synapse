@@ -26,7 +26,9 @@ void main() {
     final mode = brightness.name;
 
     testWidgets('the note card golden — $mode', (tester) async {
-      await tester.pumpWidget(goldenSurfaceFor(sampleCard, brightness));
+      await tester.pumpWidget(
+        goldenSurfaceFor(sampleCard, brightness, size: const Size(360, 200)),
+      );
       await tester.pumpAndSettle();
 
       await expectLater(

@@ -187,12 +187,14 @@ void main() {
       await pumpApp(tester, database, initialLocation: '/notes/$readId');
       expect(locationOf(tester), '/notes/$readId');
 
-      await tester.tap(
-        find.descendant(
-          of: region(),
-          matching: find.widgetWithText(NoteCard, relatedTitle),
-        ),
+      final entry = find.descendant(
+        of: region(),
+        matching: find.widgetWithText(NoteCard, relatedTitle),
       );
+
+      await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
+      await tester.tap(entry);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 

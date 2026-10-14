@@ -88,24 +88,20 @@ void main() {
     final sheet = tester.getSize(find.byKey(noteCardGestureKey));
     final resting = painterOf(tester).geometry.fold;
     final cap = SynapsePaper.maxFold(sheet.width, sheet.height);
-    final positions = <Offset>[
-      Offset(sheet.width - 12, 12),
-      Offset(sheet.width - 24, 24),
-      Offset(sheet.width - 36, 36),
-      Offset(sheet.width - 48, 48),
-      Offset(sheet.width - 60, 60),
-    ];
 
-    final gesture = await tester.startGesture(topLeft + positions.first);
+    final span = sheet.width * SynapsePaper.foldTravelRatio;
+
+    final origin = Offset(sheet.width / 2, sheet.height / 2);
+    final gesture = await tester.startGesture(topLeft + origin);
     await tester.pump();
 
-    var previous = double.negativeInfinity;
-    for (final position in positions) {
-      await gesture.moveTo(topLeft + position);
+    var previous = resting;
+    for (final fraction in [0.2, 0.35, 0.5, 0.65, 0.8, 1.0]) {
+      await gesture.moveTo(topLeft + origin + Offset(-span * fraction, 0));
       await tester.pump();
 
       final geometry = painterOf(tester).geometry;
-      final reason = 'at pointer $position';
+      final reason = 'at ${(fraction * 100).round()}% of the drag';
 
       expect(geometry.size, sheet, reason: reason);
 
@@ -116,13 +112,8 @@ void main() {
 
       expect(
         geometry.fold,
-        closeTo(
-          (((sheet.width - position.dx) + position.dy) /
-                  (2 * 1.4142135623730951))
-              .clamp(resting, cap),
-          1e-6,
-        ),
-        reason: '$reason: the fold is not derived from the pointer',
+        closeTo(resting + (cap - resting) * fraction, 1e-6),
+        reason: '$reason: the fold is not derived from the drag',
       );
 
       expect(
@@ -150,20 +141,69 @@ void main() {
       previous = geometry.fold;
     }
 
+    expect(painterOf(tester).geometry.fold, closeTo(cap, 1e-6));
     expect(painterOf(tester).geometry.fold, greaterThan(restingGeometry.fold));
 
     await gesture.up();
     await tester.pump();
+    await tester.pumpAndSettle();
     expect(painterOf(tester).geometry.isResting, isTrue);
 
-    final second = await tester.startGesture(topLeft + positions.last);
+    final second = await tester.startGesture(topLeft + origin);
     await tester.pump();
-    await second.moveTo(topLeft + positions[1]);
+    await second.moveTo(topLeft + origin + Offset(-span * 0.6, 0));
     await tester.pump();
     expect(painterOf(tester).geometry.isResting, isFalse);
     await second.cancel();
     await tester.pump();
+    await tester.pumpAndSettle();
     expect(painterOf(tester).geometry.isResting, isTrue);
+  });
+
+  testWidgets('the same drag folds the same, wherever on the card it began', (
+    tester,
+  ) async {
+    await tester.pumpWidget(hosted(card()));
+    await tester.pump();
+
+    final topLeft = tester.getTopLeft(find.byKey(const ValueKey<int>(0)));
+    final sheet = tester.getSize(find.byKey(noteCardGestureKey));
+    final resting = SynapsePaper.restingFold(sheet.height);
+    final cap = SynapsePaper.maxFold(sheet.width, sheet.height);
+    final span = sheet.width * SynapsePaper.foldTravelRatio;
+
+    final origins = <Offset>[
+      Offset(sheet.width - 12, 12),
+      Offset(sheet.width / 2, sheet.height / 2),
+      Offset(12, sheet.height - 12),
+    ];
+
+    final folds = <double>[];
+    for (final origin in origins) {
+      await tester.pumpWidget(hosted(card()));
+      await tester.pumpAndSettle();
+      expect(
+        painterOf(tester).geometry.isResting,
+        isTrue,
+        reason: 'the card folded before the drag began at $origin',
+      );
+
+      final gesture = await tester.startGesture(topLeft + origin);
+      await tester.pump();
+      await gesture.moveTo(topLeft + origin + Offset(-span * 0.5, 0));
+      await tester.pump();
+      folds.add(painterOf(tester).geometry.fold);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    expect(
+      folds.toSet(),
+      hasLength(1),
+      reason: 'the fold depended on where the drag began: $folds',
+    );
+    expect(folds.first, closeTo((resting + cap) / 2, 1e-6));
   });
 
   testWidgets('the folded surface obscures the card it covers', (tester) async {

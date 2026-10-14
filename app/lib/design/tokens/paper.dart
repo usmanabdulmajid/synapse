@@ -21,7 +21,11 @@ extension PaperComposite on Color {
 }
 
 abstract final class SynapsePaper {
+  static const double cardHeight = 160;
+
   static const double restingFoldRatio = 0.15;
+
+  static const double foldTravelRatio = 0.45;
 
   static double restingFold(double height) => height * restingFoldRatio;
 
@@ -31,6 +35,12 @@ abstract final class SynapsePaper {
     final byHeight = height / 2 * maxFoldRatio;
     final byWidth = width / 2;
     return byHeight < byWidth ? byHeight : byWidth;
+  }
+
+  static double foldProgress(double width, Offset travel) {
+    final span = width * foldTravelRatio;
+    if (span <= 0) return 0;
+    return ((travel.dy - travel.dx) / span).clamp(0.0, 1.0);
   }
 
   static const double backLift = 0.06;
@@ -65,6 +75,19 @@ final class PaperFold {
 
   factory PaperFold.resting(Size size) =>
       PaperFold(size: size, fold: SynapsePaper.restingFold(size.height));
+
+  factory PaperFold.forTravel({
+    required Size size,
+    required Offset travel,
+    double? folded,
+  }) {
+    final from = folded ?? SynapsePaper.restingFold(size.height);
+    final remaining = SynapsePaper.maxFold(size.width, size.height) - from;
+    return PaperFold(
+      size: size,
+      fold: from + SynapsePaper.foldProgress(size.width, travel) * remaining,
+    );
+  }
 
   factory PaperFold.forPointer({required Size size, required Offset pointer}) {
     final travelled = ((size.width - pointer.dx) + pointer.dy) / _diagonal;
