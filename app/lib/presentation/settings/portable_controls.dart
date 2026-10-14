@@ -328,7 +328,7 @@ String _missingSummary(List<MissingExportField> missing) {
 String? _exportMessage(ExportOutcome outcome) => switch (outcome) {
   ExportCancelled() => null,
   ExportWritten(:final fileName, :final notes, :final imagesNotIncluded) =>
-    'Saved ${_count(notes, 'note')} to $fileName.'
+    'Exported ${_count(notes, 'note')} as $fileName.'
         '${imagesNotIncluded == 0 ? '' : ' ${_count(imagesNotIncluded, 'image')} '
                   '${imagesNotIncluded == 1 ? 'is' : 'are'} named in it but not included.'}',
 };

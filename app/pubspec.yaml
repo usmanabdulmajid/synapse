@@ -76,6 +76,37 @@ dependencies:
   # which is exactly the shape the conditional import is for.
   google_mlkit_text_recognition: ^0.17.1
 
+  # The platform's own share sheet, **on the device only**, behind the same
+  # conditional import as everything else that needs a host capability.
+  #
+  # Ticket 0027's one new dependency, and it is the mechanism the ticket asks
+  # for: on Android an export written into the app's private documents directory
+  # is a real file that no file manager shows and no other app can open, so the
+  # export has to be *handed* to the system, and sharing is how Android does
+  # that. Two things make this the right one rather than a file dialog:
+  #
+  #  * Its result carries a three-valued status — shared, dismissed, unavailable
+  #    — which is exactly the distinction `NotebookFileStore` already draws
+  #    between written, cancelled and failed. A package that reported only
+  #    success or an error would force "the user changed their mind" to be told
+  #    as a failure, which the ticket forbids.
+  #  * It is the plus_plugins community package, maintained by the Flutter
+  #    community and behind the share sheet of a very large number of apps, so
+  #    the alternative — a hand-written `Intent.ACTION_SEND` channel for Android
+  #    plus a second one for iOS — is more code with a worse chance of being
+  #    right.
+  #
+  # Nothing above the port depends on it: `NotebookFileStore` is unchanged, the
+  # file the tests drive is a fake, and it is reached only through
+  # `lib/data/notebook_export_handoff.dart`, which is compiled on the `dart:io`
+  # side of the conditional import. The browser's export path is untouched — it
+  # still downloads through its own anchor and never calls this — but the package
+  # is *not* absent from the web bundle: it declares a web implementation, so
+  # Flutter generates a plugin-registrant entry for it and compiles it. That is
+  # measured, not assumed: `main.dart.js.deps` names its library, and both
+  # browser harnesses still pass. See `README.md`.
+  share_plus: ^13.3.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

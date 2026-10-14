@@ -168,6 +168,77 @@ The control for that observation is to replace the conditional import with
 `export 'text_recognition_native.dart';` and rebuild: the greps are then measuring
 a build that does carry the recogniser.
 
+## An export has to leave the app
+
+`NotebookFileStore` (`lib/domain/notebook_file_store.dart`) is the port, and
+`lib/data/notebook_file_store_platform.dart` chooses the binding with a
+conditional import:
+
+| Build | Bound store | What an export does |
+|---|---|---|
+| the browser | `PlatformNotebookFileStore` (`lib/data/notebook_file_store_web.dart`) | a blob and an anchor, so the browser downloads the file into the folder the reader's browser uses |
+| Android, iOS | `PlatformNotebookFileStore` (`lib/data/notebook_file_store_io.dart`) | writes into the app's own `synapse-exports/` folder, then hands that file to the platform's **share sheet** through `lib/data/notebook_export_handoff.dart`, which is where `share_plus` is imported and nowhere else |
+| any other `dart:io` target — none of which this repository builds | the same io store | the same code path; only Android, iOS and macOS reach a real sheet, and there is no `linux/`, `macos/` or `windows/` directory to build one from |
+| a platform that is neither | the stub | fails with a sentence rather than pretending |
+
+**Why the share sheet, and not the folder.** Writing into
+`${getApplicationDocumentsDirectory()}/synapse-exports/` produces a real file and
+a successful return, and on Android that file is invisible: no file manager lists
+the sandbox and no other app may open it. Ticket 0027 is that report from a real
+device, and the fix is the platform's own mechanism — the app cannot name a
+reachable path, and the reader can name one in the sheet.
+
+Three outcomes stay three, and none of them is inferred from another:
+
+- a chosen target is `FileWritten`, and the screen says `Exported 1 note as
+  synapse-notebook-<date>.synapse.md` — the file's name, *not* a location the app
+  cannot see;
+- a dismissed sheet is `FileWriteCancelled`, which the screen does not render at
+  all: changing your mind is not an error;
+- anything the plugin throws is `FileWriteFailed`, and so is a platform that will
+  not share a file at all (Linux and Windows, which is why neither is built here).
+  The plugin's exception text is *logged*, not shown — the rule `image_picker.dart`
+  already states — and the sentence the reader gets says the export has not left
+  Synapse.
+
+**The browser bundle carries the package even though the browser path does not
+use it.** `share_plus` declares a web implementation, so `flutter build web`
+generates a plugin-registrant entry for it and compiles it:
+`main.dart.js.deps` names `share_plus`'s library. Nothing on the web export path
+reaches it — `notebook_file_store_web.dart` never imports it — and both browser
+harnesses pass unchanged. Claiming the web compile is free of it would be a claim
+this build contradicts, so it is written down instead.
+
+### What is asserted, and what needs a device
+
+`test/notebook_file_store_io_test.dart` drives the real store against a real
+temporary directory with the handoff injected: that the file the system is handed
+exists on disk and holds what was exported, that a dismissed sheet comes back
+cancelled rather than written or failed, that a handover that failed says so, and
+that a write which failed never opens a sheet. `test/notebook_export_handoff_test.dart`
+drives the mapping from the plugin's own three-valued status to those three
+outcomes, and calls the real handoff once against a host that has no plugin
+behind the channel — which is the "nowhere to put it, say so" path, taken for
+real rather than through a fake. `test/portable_screen_test.dart` asserts what the
+reader is told after each.
+
+**No test shows a share sheet, and none can.** A host has no sheet to show, so
+the call that produces those statuses is not exercised anywhere in `flutter test`.
+What is therefore *unverified* — and needs a device — is that the sheet appears,
+that the reader can choose a destination such as Files or Drive, that the file
+arrives there under its exported name, and that dismissing the sheet really comes
+back as `dismissed` on that Android version. **No run of that procedure is
+recorded here yet.** The procedure, on a real Android device:
+
+1. `flutter run` on the device, open Settings, and press **Export notebook**.
+2. The system share sheet must appear. Choose a destination that keeps files —
+   Files, or Drive — and save it.
+3. Open the destination outside Synapse and confirm the file is there, named
+   `synapse-notebook-<date>.synapse.md`, and that its text is the notebook's.
+4. Export again and dismiss the sheet. The screen must say nothing: no success
+   sentence and no error.
+5. Record the run here with its date and the device, as the recogniser's is.
+
 ## Web
 
 The web build needs `sqlite3.wasm` and `drift_worker.js` in `web/`. Both are
