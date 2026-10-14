@@ -2,6 +2,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 
@@ -68,7 +69,7 @@ void main() {
       );
       expectMinimumTarget(tester, field);
 
-      final reveal = find.widgetWithIcon(IconButton, Icons.visibility);
+      final reveal = find.widgetWithIcon(IconButton, LucideIcons.eye);
       expectAnnounced(tester, reveal, 'Show key');
       expectMinimumTarget(tester, reveal);
 

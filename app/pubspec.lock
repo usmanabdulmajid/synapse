@@ -339,6 +339,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  flutter_lucide:
+    dependency: "direct main"
+    description:
+      name: flutter_lucide
+      sha256: c3cf2ace642f4a7fe724074621b71840ba8c72c26397eb2d9237629c69f86e3a
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.56.0"
   flutter_plugin_android_lifecycle:
     dependency: transitive
     description:

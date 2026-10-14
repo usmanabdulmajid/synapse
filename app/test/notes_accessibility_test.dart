@@ -2,6 +2,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/entities.dart';
@@ -145,7 +146,7 @@ void main() {
 
       await pumpApp(tester, database);
 
-      final search = find.widgetWithIcon(IconButton, Icons.search);
+      final search = find.widgetWithIcon(IconButton, LucideIcons.search);
       expectAnnounced(tester, search, 'Search');
       await expectFocusable(tester, search);
       expectMinimumTarget(tester, search);
@@ -204,12 +205,12 @@ void main() {
       addTearDown(database.close);
 
       await pumpApp(tester, database);
-      await tester.tap(find.widgetWithIcon(IconButton, Icons.search));
+      await tester.tap(find.widgetWithIcon(IconButton, LucideIcons.search));
       await tester.pump();
 
       expectAnnounced(
         tester,
-        find.widgetWithIcon(IconButton, Icons.close),
+        find.widgetWithIcon(IconButton, LucideIcons.x),
         'Close search',
       );
       handle.dispose();
@@ -227,12 +228,12 @@ void main() {
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
 
-      final save = find.widgetWithIcon(IconButton, Icons.check);
+      final save = find.widgetWithIcon(IconButton, LucideIcons.check);
       expectAnnounced(tester, save, 'Save and close');
       await expectFocusable(tester, save);
       expectMinimumTarget(tester, save);
 
-      final delete = find.widgetWithIcon(IconButton, Icons.delete_outline);
+      final delete = find.widgetWithIcon(IconButton, LucideIcons.trash);
       expectAnnounced(tester, delete, 'Delete note');
       await expectFocusable(tester, delete);
       expectMinimumTarget(tester, delete);

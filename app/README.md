@@ -37,10 +37,15 @@ layout change, re-record them:
 flutter test --tags golden --update-goldens
 ```
 
-Roboto is bundled under `test/fonts/` and loaded explicitly in the test. This is
-not optional: the test engine has no system fonts, and without it every glyph
-renders as a filled box, which makes the golden useless for spotting a text
-layout bug. The golden images themselves are committed under `test/goldens/`.
+`test/support/golden_support.dart` loads every family `pubspec.yaml` declares, by
+reading the build's own `FontManifest.json` rather than naming a family and a
+path. This is not optional: the test engine has no system fonts, and a family
+that is declared but not loaded renders every glyph as a filled box, which makes
+the golden useless for spotting a text layout bug. Reading the manifest is what
+stops the loader and the declaration drifting apart — a family missing from the
+manifest is one the app does not bundle, and it stays a box in the image rather
+than being quietly substituted for. The golden images themselves are committed
+under `test/goldens/`.
 
 `app/lib/data/app_database.g.dart` is drift's generated code and **is** committed,
 so a fresh clone can run `flutter test` without a code-generation step. After
@@ -55,16 +60,90 @@ will not compile.
 
 ## Type and icons
 
-**What ships today is the platform's own.** No font is bundled with the app: text is drawn in
-Flutter's default, which is Roboto on Android and the system face on iOS, and the icons are
-Flutter's built-in Material set. The only `fonts:` block in `pubspec.yaml` exists for the **golden
-tests** — Roboto and MaterialIcons taken out of the Flutter SDK, so that a contributor's machine
-and CI render identically.
+**Text is Manrope, bundled; the glyphs are Lucide.** Text used to be the platform's own — Roboto on
+Android, the system face on iOS — and the icons were Flutter's built-in Material set, 34 distinct
+glyphs. Neither is true now, and nothing is fetched at runtime: the web demo is a portfolio link and
+has to draw its own type with no network dependency and no flash of a fallback face.
 
-How many Material glyphs are in use is a grep, not a memory:
+**The type.** Four static instances — regular 400, medium 500, semi-bold 600 and bold 700 — are
+committed in `assets/fonts/` with the OFL licence beside them, declared one entry per weight under
+`flutter: fonts:` as the family `Manrope`, and set on the theme in `lib/design/synapse_theme.dart`
+rather than in any widget. Four is the direction's "few weights, few sizes"; a fifth would be
+indecision, and the type ladder in `SynapseTypeScale` uses two of them. Where each file came from,
+and its SHA-256, is in the table below.
+
+**The glyphs.** `flutter_lucide: ^1.56.0` replaces Material, and the mapping is a judgement rather
+than a rename: Lucide is a stroke set, so Material's filled/outlined pairs — `notes`/`notes_outlined`,
+`forum`/`forum_outlined`, `settings`/`settings_outlined`, `visibility`/`visibility_off` — collapse to
+one stroke glyph each, and the `NavigationBar`'s own selection indicator carries the state the filled
+twin used to. How much of each set is in use is a grep, not a memory:
 
 ```bash
-grep -rho "Icons\.[a-z_]*" lib/ | sort -u | wc -l    # 34
+# Material glyphs left in code, the two comments about the framework's own aside: 0
+grep -rnE '(^|[^A-Za-z_])Icons\.[a-z_]' lib/ | grep -vE ':[0-9]+: *(//|\*)' | wc -l   # 0
+# Distinct Lucide glyphs the app names: 32
+grep -rho "LucideIcons\.[a-z_]*" lib/ | sort -u | wc -l                               # 32
+```
+
+Two of the 34 were never in our source at all, and no grep over `lib/` could find them because the
+**framework** supplies them: the editor's app bar inherited a `BackButton`, which draws
+`Icons.arrow_back`, and `DropdownButtonFormField` draws `Icons.arrow_drop_down` when it is given no
+icon. Both are now supplied by the app — a Lucide `arrow_left` leading control that keeps
+`MaterialLocalizations`' own back tooltip and `Navigator.maybePop`, and a Lucide `chevron_down` as the
+dropdown's `icon:` — so the set is Lucide end to end. `test/type_and_icons_test.dart` fails on the
+next `Icons.` that appears in `lib/`, which is what keeps that true rather than remembered.
+
+**`uses-material-design` stays `true`, at a measured cost of 7,736 bytes.** The brief asked whether it
+could go once nothing uses Material icons. It was set to `false` and built: that removes
+`MaterialIcons-Regular.otf` from `build/web/assets/` and takes the asset tree from 1,820,696 to
+1,812,879 bytes, and changes `main.dart.js` by nothing at all. The price is two warnings, one of them
+the icon tree-shaker's own `Expected to find fonts for (MaterialIcons, …)` — the framework saying it
+still holds `const IconData` values for glyphs it may draw, which is the blank box this change exists
+to prevent — and `flutter_lucide` declares `uses-material-design: true` in its own pubspec, so `false`
+is not even a settled state. 7,736 bytes buys the framework's own affordances a font to draw with;
+the tree-shaken subset is what remains, not the 1.6 MB file, and it is in the web numbers below.
+
+**Where the files came from.** Verified rather than trusted — the weight is the font's own
+`OS/2.usWeightClass`, the file is a static instance (`fvar` absent), and the SHA-256 is of the bytes
+committed here. The URLs are Google Fonts' CSS API (`fonts.googleapis.com/css2?family=Manrope:wght@…`)
+resolved to the v20 files it serves to a client that does not accept WOFF2:
+
+| File | Weight | Bytes | SHA-256 |
+|---|---|---|---|
+| `assets/fonts/Manrope-Regular.ttf` | 400 | 94,972 | `a13d9b41b0a471ce58f0e46d377fa3cc76615e4632c3b15eb397caadf7a13f0a` |
+| `assets/fonts/Manrope-Medium.ttf` | 500 | 95,060 | `f433e5d333be1128d8ec8a28b8aadd0314d10e14e4105406076666bc830fc15d` |
+| `assets/fonts/Manrope-SemiBold.ttf` | 600 | 95,096 | `6bad1a774228464cc88b8b0271555b266f7a3c64a7bedf15e165fdab4f6ac0ce` |
+| `assets/fonts/Manrope-Bold.ttf` | 700 | 94,928 | `b9584e099e0e7f1e1e914c3037aabb9010c50346a3ce8df5eeeeecc0563044d8` |
+
+`assets/fonts/LICENSE-Manrope-OFL.txt` is the OFL 1.1 text Manrope ships with, from
+`github.com/google/fonts/blob/main/ofl/manrope/OFL.txt`; it names the Manrope Project Authors, and
+its own SHA-256 is `58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b`.
+
+**What it costs in the browser.** Measured with the commands below, on the build before this change
+(commit `c9830c2`) and after it:
+
+| | Before | After | Change |
+|---|---|---|---|
+| `build/web/main.dart.js` | 3,286,067 B | 3,286,377 B | +310 B |
+| `build/web/assets/` (14 files after) | 3,420,074 B | 1,820,696 B | −1,599,378 B (−47%) |
+| the family in the build | no font bundled; Roboto and MaterialIcons in `test/fonts/` shipped too | Manrope, four weights (380,056 B), plus Lucide tree-shaken to 11,660 B and MaterialIcons to 7,736 B | — |
+
+`main.dart.js` moves by 310 bytes because the type is an asset and not code: the four faces load from
+`assets/fonts/`, the Lucide font is tree-shaken from 917,804 to 11,660 bytes — its `IconData` values
+are `const`, which is what makes that possible — and `build/web/assets/FontManifest.json` carries
+`Manrope` with its four weights and `packages/flutter_lucide/lucide`. Nothing in the build requests
+Manrope over the network: the one `fonts.gstatic.com` URL in `main.dart.js` is the engine's own
+fallback-font base for glyphs no bundled family covers, not a request for the app's type.
+
+```bash
+flutter build web --release
+wc -c < build/web/main.dart.js                       # 3286377
+python3 -c "import os; print(sum(os.path.getsize(os.path.join(r, f)) \
+  for r, _, fs in os.walk('build/web/assets') for f in fs))"    # 1820696
+ls build/web/assets/assets/fonts/                    # Manrope-Regular/Medium/SemiBold/Bold.ttf
+python3 -c "import json; print([f['family'] for f in \
+  json.load(open('build/web/assets/FontManifest.json'))])"
+grep -c Manrope-Regular.ttf build/web/assets/AssetManifest.bin   # 1, so it is in the bundle
 ```
 
 Changing either is a design-system decision rather than a per-screen one, and it reaches further
@@ -73,15 +152,22 @@ than it looks:
 | What a font change touches | Why |
 |---|---|
 | `pubspec.yaml` → `flutter: fonts:` | the family has to be bundled and declared, one entry per weight |
-| The **theme**, not a widget | a screen names a family no more than it names a colour; scale overrides belong in `SynapseTypeScale` |
-| The test harness (`FontLoader`) | declaring it is **necessary but not sufficient**: the test engine has no system fonts, so a bundled family that is not loaded renders every glyph as a filled box. That has already happened here once, and it is why the golden images were once solid rectangles |
+| The **theme**, not a widget | a screen names a family no more than it names a colour; scale overrides belong in `SynapseTypeScale`. The one exception is `markdown_view.dart`'s code span, which asks for `monospace` because that is how the platform is told a run is to be read literally |
+| The test harness (`FontLoader`) | declaring it is **necessary but not sufficient**: the test engine has no system fonts, so a bundled family that is not loaded renders every glyph as a filled box. That has already happened here once, and it is why the golden images were once solid rectangles. The harness now reads `FontManifest.json`, so the two cannot drift |
 | All 12 goldens | every image is re-recorded, and the diff is the evidence that the change landed |
 | A licence beside the font | OFL or Apache, committed with the file, the way the skills carry theirs |
 | The web bundle | the demo downloads the family, and the numbers this README quotes are measured rather than asserted |
 
 Icons are the same shape of decision with one extra trap: a package whose `IconData` values are not
-`const` defeats tree-shaking, so its whole font ships to the browser. Replacing the Material set
-means auditing every usage; adding a set for specific glyphs does not.
+`const` defeats tree-shaking, so its whole font ships to the browser — Lucide's are `const`, and the
+number above is the check. Replacing the Material set means auditing every usage, including the ones
+the framework supplies; adding a set for specific glyphs does not.
+
+A fifth trap is the one this change hit: **the framework's own affordances name Material glyphs in
+const defaults**, so a scan of `lib/` cannot see them even when every one of the app's own usages has
+moved. `flutter build web --release` names them, in the tree-shaker's
+`Expected to find fonts for (MaterialIcons, …)` line — which is why that line is quoted above rather
+than suppressed.
 
 **Where the files go.** Font and icon files belong in the app bundle — `assets/fonts/` and
 `assets/icons/`, with their licences beside them — declared in `pubspec.yaml`. The brief that
@@ -358,7 +444,7 @@ ls -t .dart_tool/flutter_build/*/web_plugin_registrant.dart | head -1 \
 #         SharePlusWebPlugin.registerWith(registrar);
 
 DEPS=$(dirname "$(find .dart_tool/flutter_build -name main.dart.js.deps | head -1)")
-grep -ci file_selector "$DEPS/main.dart.js.deps"   # 10 libraries, of 2491
+grep -ci file_selector "$DEPS/main.dart.js.deps"   # 10 libraries, of 2494
 grep -ci share_plus     "$DEPS/main.dart.js.deps"  #  4 libraries
 grep -c  file_selector  build/web/main.dart.js     # 0, as for share_plus
 grep -ci file_selector  build/web/assets/NOTICES   # 7 attributed packages

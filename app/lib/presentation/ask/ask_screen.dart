@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -47,9 +48,9 @@ class _AskScreenState extends ConsumerState<AskScreen> {
               hintText: 'Ask your notes a question…',
 
               labelText: 'Ask your notes a question',
-              prefixIcon: const Icon(Icons.help_outline),
+              prefixIcon: const Icon(LucideIcons.circle_question_mark),
               suffixIcon: IconButton(
-                icon: const Icon(Icons.send),
+                icon: const Icon(LucideIcons.send),
                 tooltip: 'Ask',
                 onPressed: () => _ask(_controller.text),
               ),
@@ -146,7 +147,7 @@ class _ProviderNotice extends ConsumerWidget {
       child: Row(
         children: [
           Icon(
-            Icons.science_outlined,
+            LucideIcons.flask_conical,
             size: SynapseSizing.glyphSm,
             color: colors.onSurfaceVariant,
           ),
@@ -178,7 +179,7 @@ class _AskEmptyState extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              Icons.forum_outlined,
+              LucideIcons.messages_square,
               size: SynapseSizing.glyphLg,
               color: colors.onSurfaceVariant,
             ),
@@ -215,7 +216,7 @@ class _FailureCard extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              Icons.error_outline,
+              LucideIcons.circle_alert,
               size: SynapseSizing.glyphMd,
               color: colors.onErrorContainer,
             ),

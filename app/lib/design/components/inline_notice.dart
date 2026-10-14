@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../tokens/color_tokens.dart';
 import '../tokens/scales.dart';
@@ -27,9 +28,9 @@ class InlineNotice extends StatelessWidget {
     final colors = context.synapseColors;
 
     final (Color colour, IconData defaultIcon) = switch (tone) {
-      NoticeTone.info => (colors.onSurfaceVariant, Icons.info_outline),
-      NoticeTone.success => (colors.primary, Icons.check_circle_outline),
-      NoticeTone.error => (colors.error, Icons.error_outline),
+      NoticeTone.info => (colors.onSurfaceVariant, LucideIcons.info),
+      NoticeTone.success => (colors.primary, LucideIcons.circle_check),
+      NoticeTone.error => (colors.error, LucideIcons.circle_alert),
     };
 
     return Row(

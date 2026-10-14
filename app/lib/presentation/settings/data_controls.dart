@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/design.dart';
@@ -50,22 +51,22 @@ class _DataControlsState extends ConsumerState<DataControls> {
           children: [
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _run(_indexNow),
-              icon: const Icon(Icons.bolt_outlined),
+              icon: const Icon(LucideIcons.zap),
               label: const Text('Index now'),
             ),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _run(() => _loadDemo(false)),
-              icon: const Icon(Icons.science_outlined),
+              icon: const Icon(LucideIcons.flask_conical),
               label: const Text('Load sample notebook'),
             ),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _run(() => _loadDemo(true)),
-              icon: const Icon(Icons.restart_alt),
+              icon: const Icon(LucideIcons.rotate_ccw),
               label: const Text('Replace with sample'),
             ),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _run(_confirmClear),
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(LucideIcons.trash),
               label: const Text('Clear all notes'),
             ),
             if (_busy)

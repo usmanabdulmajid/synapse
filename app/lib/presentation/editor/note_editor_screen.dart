@@ -3,6 +3,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -213,11 +214,18 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: Navigator.canPop(context)
+            ? IconButton(
+                icon: const Icon(LucideIcons.arrow_left),
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => Navigator.maybePop(context),
+              )
+            : null,
         title: Text(_appBarTitle),
         actions: [
           if (!NoteEditorScreen.isNew(widget.noteId))
             IconButton(
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(LucideIcons.trash),
 
               tooltip: 'Delete note',
               onPressed: _state == _LoadState.ready ? _delete : null,
@@ -225,14 +233,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
           if (_state == _LoadState.ready)
             IconButton(
-              icon: Icon(
-                _reading ? Icons.edit_outlined : Icons.visibility_outlined,
-              ),
+              icon: Icon(_reading ? LucideIcons.pencil : LucideIcons.eye),
               tooltip: _reading ? 'Edit the note' : 'Read the note',
               onPressed: _toggleReading,
             ),
           IconButton(
-            icon: const Icon(Icons.check),
+            icon: const Icon(LucideIcons.check),
             tooltip: 'Save and close',
             onPressed: _saveAndClose,
           ),
@@ -241,14 +247,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       body: switch (_state) {
         _LoadState.loading => const Center(child: CircularProgressIndicator()),
         _LoadState.missing => const _EditorMessage(
-          icon: Icons.search_off,
+          icon: LucideIcons.search_x,
           title: 'Note not found',
           message:
               'This note is not in your notebook. It may have been deleted, or '
               'the link may be out of date.',
         ),
         _LoadState.failed => _EditorMessage(
-          icon: Icons.error_outline,
+          icon: LucideIcons.circle_alert,
           title: 'Something went wrong',
           message: _failureMessage,
         ),
@@ -516,7 +522,7 @@ class _EscapingHint extends StatelessWidget {
         'Markdown is rendered here. To show a marker as text, put a backslash '
         r'before it (\*), or wrap it in backticks (`*`).',
       ),
-      leading: const Icon(Icons.help_outline),
+      leading: const Icon(LucideIcons.circle_question_mark),
       actions: [TextButton(onPressed: onDismiss, child: const Text('Got it'))],
     );
   }
@@ -578,7 +584,7 @@ class _IndexStatusBar extends ConsumerWidget {
         child: Row(
           children: [
             Icon(
-              count == 0 ? Icons.check_circle_outline : Icons.sync,
+              count == 0 ? LucideIcons.circle_check : LucideIcons.refresh_cw,
               size: SynapseSizing.glyphSm,
               color: count == 0 ? colors.primary : colors.onSurfaceVariant,
             ),

@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../tokens/color_tokens.dart';
 import '../tokens/scales.dart';
@@ -55,7 +56,7 @@ class AnswerCitationSummary extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.verified_outlined,
+            LucideIcons.badge_check,
             size: SynapseSizing.glyphSm,
             color: colors.primary,
           ),
@@ -109,7 +110,9 @@ class AnswerUnsourcedNotice extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
-                isUngrounded ? Icons.report_gmailerrorred : Icons.help_outline,
+                isUngrounded
+                    ? LucideIcons.octagon_alert
+                    : LucideIcons.circle_question_mark,
                 size: SynapseSizing.glyphMd,
                 color: colors.onErrorContainer,
               ),
@@ -144,7 +147,7 @@ class AnswerRefusalNotice extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              Icons.search_off,
+              LucideIcons.search_x,
               size: SynapseSizing.glyphMd,
               color: colors.onSurfaceVariant,
             ),

@@ -18,6 +18,12 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.8
 
+  # The icon set, replacing Flutter's built-in Material glyphs. Lucide is a
+  # stroke set, so its `IconData` values are `const` and dart2js tree-shakes its
+  # font down to the glyphs this app names — measured in `README.md`, never
+  # assumed, because a package with non-const icons would ship all 1,879.
+  flutter_lucide: ^1.56.0
+
   # Retrieval core: chunking, hybrid search, citations, eval. Pure Dart.
   synapse_core:
     path: ../packages/synapse_core
@@ -163,22 +169,41 @@ dev_dependencies:
   cross_file: ^0.3.5
 
 flutter:
+  # True, and the brief asked whether it could go. It cannot, and the reason is
+  # measured rather than argued.
+  #
+  # Nothing in `lib/` names a Material glyph any more — `test/type_and_icons_test.dart`
+  # scans for one, and the two the *framework* supplies (the app bar's
+  # `BackButton` drawing `Icons.arrow_back`, `DropdownButtonFormField` drawing
+  # `Icons.arrow_drop_down`) are now supplied by the app as Lucide. Setting this
+  # false was tried and built: it removes `MaterialIcons-Regular.otf` from
+  # `build/web/assets/` and saves **7,736 bytes** — the tree-shaken subset, not
+  # the 1.6 MB font — and costs two warnings, one of them the icon tree-shaker's
+  # own `Expected to find fonts for (MaterialIcons, …)`, which is the framework
+  # saying it still holds const `IconData` values for glyphs it may draw. That
+  # warning is the blank box this ticket exists to prevent, and `flutter_lucide`
+  # declares this flag true in its own pubspec, so false is not even a clean
+  # state. 7,736 bytes is the price of the framework's own affordances keeping a
+  # font to draw with; the numbers are in `README.md`.
   uses-material-design: true
 
-  # Fonts for golden tests only. Flutter's test environment has no system fonts
-  # and substitutes a placeholder that draws every glyph as a box — text and
-  # icons alike — which makes a golden useless for spotting a layout regression
-  # and makes the UI look broken in images meant to demonstrate it.
+  # The app's text face, bundled rather than fetched: the web demo is a portfolio
+  # link and must draw its own type with no network dependency and no flash of a
+  # fallback face.
   #
-  # Both are taken from the Flutter SDK, so they are identical on a contributor's
-  # machine and in CI. The test also loads them with `FontLoader`; declaring them
-  # here is necessary but not sufficient.
+  # The four static instances come from Google Fonts (Manrope is OFL; the licence
+  # is beside them) — regular 400, medium 500, semi-bold 600 and bold 700, one
+  # entry per weight. `test/support/golden_support.dart` loads what this block
+  # declares, read from the build's own `FontManifest.json`: declaring a family
+  # here is **necessary but not sufficient**, and the test engine draws every
+  # glyph as a filled box for a family that is declared but not loaded.
   fonts:
-    - family: Roboto
+    - family: Manrope
       fonts:
-        - asset: test/fonts/Roboto-Regular.ttf
-        - asset: test/fonts/Roboto-Medium.ttf
+        - asset: assets/fonts/Manrope-Regular.ttf
+        - asset: assets/fonts/Manrope-Medium.ttf
           weight: 500
-    - family: MaterialIcons
-      fonts:
-        - asset: test/fonts/MaterialIcons-Regular.otf
+        - asset: assets/fonts/Manrope-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Manrope-Bold.ttf
+          weight: 700

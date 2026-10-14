@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/failure.dart';
@@ -35,7 +36,7 @@ class RecognitionProgress extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.text_fields,
+            LucideIcons.type,
             size: SynapseSizing.glyphSm,
             color: colors.onSurfaceVariant,
           ),
@@ -280,7 +281,7 @@ class _AttachControls extends StatelessWidget {
           ),
           child: TextButton.icon(
             onPressed: busy ? null : onAttach,
-            icon: const Icon(Icons.image_outlined),
+            icon: const Icon(LucideIcons.image),
             label: const Text('Add image'),
           ),
         ),
@@ -346,7 +347,7 @@ class AttachmentThumbnail extends StatelessWidget {
                 ),
                 TextButton.icon(
                   onPressed: onRemove,
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const Icon(LucideIcons.trash),
                   label: Text('Remove image $announcedName'),
                 ),
               ],

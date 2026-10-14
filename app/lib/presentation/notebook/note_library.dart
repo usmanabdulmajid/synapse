@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/design.dart';
@@ -131,7 +132,7 @@ class _NoteLibraryRegionState extends ConsumerState<NoteLibraryRegion> {
             ),
             TextButton.icon(
               onPressed: _busy ? null : _addTag,
-              icon: const Icon(Icons.add),
+              icon: const Icon(LucideIcons.plus),
               label: const Text('Tag'),
             ),
           ],
@@ -147,6 +148,8 @@ class _NoteLibraryRegionState extends ConsumerState<NoteLibraryRegion> {
                   labelText: 'Notebook',
                   isDense: true,
                 ),
+
+                icon: const Icon(LucideIcons.chevron_down),
                 items: [
                   const DropdownMenuItem<String?>(
                     value: null,
@@ -166,7 +169,7 @@ class _NoteLibraryRegionState extends ConsumerState<NoteLibraryRegion> {
                 padding: const EdgeInsets.only(left: SynapseSpacing.sm),
                 child: TextButton.icon(
                   onPressed: _busy ? null : () => _deleteNotebook(notebook),
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const Icon(LucideIcons.trash),
                   label: Text('Delete “${notebook.name}”'),
                 ),
               ),

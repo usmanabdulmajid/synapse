@@ -3,6 +3,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/core/result.dart';
@@ -102,7 +103,11 @@ void main() {
       'Ask your notes a question',
     );
 
-    expectAnnounced(tester, find.widgetWithIcon(IconButton, Icons.send), 'Ask');
+    expectAnnounced(
+      tester,
+      find.widgetWithIcon(IconButton, LucideIcons.send),
+      'Ask',
+    );
 
     handle.dispose();
   });

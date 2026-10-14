@@ -1,5 +1,6 @@
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -21,7 +22,7 @@ Widget goldenSurfaceFor(
 
   return MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: base.copyWith(textTheme: base.textTheme.apply(fontFamily: 'Roboto')),
+    theme: base,
     home: Scaffold(
       body: Center(
         child: RepaintBoundary(
@@ -42,12 +43,20 @@ Widget goldenSurfaceFor(
 }
 
 Future<void> loadTestFonts() async {
-  final text = FontLoader('Roboto')
-    ..addFont(rootBundle.load('test/fonts/Roboto-Regular.ttf'))
-    ..addFont(rootBundle.load('test/fonts/Roboto-Medium.ttf'));
-  final icons = FontLoader('MaterialIcons')
-    ..addFont(rootBundle.load('test/fonts/MaterialIcons-Regular.otf'));
-  await Future.wait([text.load(), icons.load()]);
+  final manifest = json.decode(
+    await rootBundle.loadString('FontManifest.json'),
+  ) as List<dynamic>;
+
+  final loaders = <FontLoader>[];
+  for (final entry in manifest.cast<Map<String, dynamic>>()) {
+    final loader = FontLoader(entry['family'] as String);
+    for (final font
+        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    loaders.add(loader);
+  }
+  await Future.wait([for (final loader in loaders) loader.load()]);
 }
 
 void ensureGoldenDirectory() {

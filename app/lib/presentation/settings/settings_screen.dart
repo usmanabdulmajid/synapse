@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/design.dart';
@@ -90,7 +91,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 'provider you choose.',
             border: const OutlineInputBorder(),
             suffixIcon: IconButton(
-              icon: Icon(_obscured ? Icons.visibility : Icons.visibility_off),
+              icon: Icon(_obscured ? LucideIcons.eye : LucideIcons.eye_off),
 
               tooltip: _obscured ? 'Show key' : 'Hide key',
               onPressed: () => setState(() => _obscured = !_obscured),
@@ -100,7 +101,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const SizedBox(height: SynapseSpacing.md),
         FilledButton.icon(
           onPressed: _save,
-          icon: const Icon(Icons.save_outlined),
+          icon: const Icon(LucideIcons.save),
           label: const Text('Save key'),
         ),
         if (_status case final status?) ...[

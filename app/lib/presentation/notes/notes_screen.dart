@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -70,7 +71,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
             width: double.infinity,
             child: FilledButton.icon(
               onPressed: () => context.go(const NewNoteDestination().location),
-              icon: const Icon(Icons.add),
+              icon: const Icon(LucideIcons.plus),
               label: const Text('New note'),
             ),
           ),
@@ -128,7 +129,7 @@ class _SampleNotebookBanner extends StatelessWidget {
         'ordinary notes — edit or delete them freely, or clear them from '
         'Settings.',
       ),
-      leading: const Icon(Icons.science_outlined),
+      leading: const Icon(LucideIcons.flask_conical),
       actions: [TextButton(onPressed: onDismiss, child: const Text('Got it'))],
     );
   }
@@ -166,7 +167,7 @@ class _SearchBar extends StatelessWidget {
                     decoration: const InputDecoration(
                       hintText: 'Search your notes…',
                       labelText: 'Search your notes',
-                      prefixIcon: Icon(Icons.search),
+                      prefixIcon: Icon(LucideIcons.search),
                       border: OutlineInputBorder(),
                     ),
                     onChanged: onChanged,
@@ -177,7 +178,7 @@ class _SearchBar extends StatelessWidget {
                   ),
           ),
           IconButton(
-            icon: Icon(isSearching ? Icons.close : Icons.search),
+            icon: Icon(isSearching ? LucideIcons.x : LucideIcons.search),
             tooltip: isSearching ? 'Close search' : 'Search',
             onPressed: onToggle,
           ),
@@ -225,7 +226,7 @@ class _NoteList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (notes.isEmpty) {
       return const _EmptyState(
-        icon: Icons.note_add_outlined,
+        icon: LucideIcons.file_plus,
         title: 'No notes yet',
         message:
             'Write your first note. It is chunked and indexed on this device, '
@@ -275,7 +276,7 @@ class _SearchResults extends ConsumerWidget {
     if (results.passages.isEmpty) {
       if (results.isUnsearched) {
         return const _EmptyState(
-          icon: Icons.search,
+          icon: LucideIcons.search,
           title: 'Search your notes',
           message:
               'Type a word or a phrase. Results are ranked by relevance and '
@@ -283,7 +284,7 @@ class _SearchResults extends ConsumerWidget {
         );
       }
       return _EmptyState(
-        icon: Icons.search_off,
+        icon: LucideIcons.search_x,
         title: 'No matches',
         message:
             'Nothing in your notes matches “${results.query}”. Try different '
@@ -394,7 +395,7 @@ class _ErrorState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _EmptyState(
-      icon: Icons.error_outline,
+      icon: LucideIcons.circle_alert,
       title: 'Something went wrong',
       message: message,
     );

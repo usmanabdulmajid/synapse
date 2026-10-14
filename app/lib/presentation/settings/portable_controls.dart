@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:synapse_core/synapse_core.dart';
 
@@ -178,7 +179,7 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
           children: [
             OutlinedButton.icon(
               onPressed: _busy ? null : _export,
-              icon: const Icon(Icons.download_outlined),
+              icon: const Icon(LucideIcons.download),
               label: const Text('Export notebook'),
             ),
             if (_busy)
@@ -199,7 +200,7 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
           children: [
             OutlinedButton.icon(
               onPressed: _busy ? null : _chooseFile,
-              icon: const Icon(Icons.upload_file_outlined),
+              icon: const Icon(LucideIcons.file_up),
               label: const Text('Choose a file to import'),
             ),
             const SizedBox(height: SynapseSpacing.xs),
@@ -213,7 +214,8 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
         const SizedBox(height: SynapseSpacing.xs),
         TextButton.icon(
           onPressed: _busy ? null : _chooseLastExport,
-          icon: const Icon(Icons.history_outlined),
+
+          icon: const Icon(LucideIcons.file_clock),
           label: const Text('Import the last export instead'),
         ),
         if (_busy) ...[
@@ -304,7 +306,7 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
           children: [
             FilledButton.icon(
               onPressed: _busy || written == 0 ? null : _apply,
-              icon: const Icon(Icons.check),
+              icon: const Icon(LucideIcons.check),
               label: Text('Import ${_count(written, 'note')}'),
             ),
             TextButton(
