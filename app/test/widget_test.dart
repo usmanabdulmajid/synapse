@@ -23,12 +23,11 @@ void main() {
 
     await pumpApp(tester, database);
 
-    expect(find.text('Ask'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(navDestination('Ask'), findsOneWidget);
+    expect(navDestination('Settings'), findsOneWidget);
+    expect(navDestination('Notes'), findsOneWidget);
 
-    await tester.tap(find.text('Ask'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tapTab(tester, 'Ask');
 
     expect(find.text('Ask your notebook'), findsOneWidget);
     expect(find.text('Ask your notes a question…'), findsOneWidget);
@@ -39,9 +38,7 @@ void main() {
     addTearDown(database.close);
 
     await pumpApp(tester, database);
-    await tester.tap(find.text('Ask'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tapTab(tester, 'Ask');
 
     expect(
       find.textContaining('Demo mode: answers are extracted'),
@@ -56,9 +53,7 @@ void main() {
     addTearDown(database.close);
 
     await pumpApp(tester, database);
-    await tester.tap(find.text('Settings'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tapTab(tester, 'Settings');
 
     expect(find.text('API key'), findsOneWidget);
     expect(find.text('Save key'), findsOneWidget);
@@ -78,9 +73,7 @@ void main() {
     addTearDown(database.close);
 
     await pumpApp(tester, database);
-    await tester.tap(find.text('Settings'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tapTab(tester, 'Settings');
 
     expect(find.text('Load sample notebook'), findsOneWidget);
     expect(find.text('Index now'), findsOneWidget);

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/entities.dart';
 
+import 'support/nav_bar.dart';
 import 'support/test_harness.dart';
 
 Future<void> pumpAppAt(
@@ -94,9 +95,7 @@ void main() {
     await pumpAppAt(tester, database, '/notes');
     expect(find.text('No notes yet'), findsOneWidget);
 
-    await tester.tap(find.text('Settings'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tapNavDestination(tester, navDestination('Settings'));
 
     expect(find.text('Save key'), findsOneWidget);
     expect(find.text('No notes yet'), findsNothing);

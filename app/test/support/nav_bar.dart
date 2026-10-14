@@ -37,6 +37,12 @@ Future<void> tapTab(WidgetTester tester, String label) async {
   await tester.pump(const Duration(milliseconds: 50));
 }
 
+Future<void> tapNavDestination(WidgetTester tester, Finder destination) async {
+  await tester.tap(destination);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+}
+
 String locationOf(WidgetTester tester) {
   final shell = find.byType(HomeScreen).evaluate();
   final anchor = shell.isNotEmpty

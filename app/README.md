@@ -193,7 +193,7 @@ diagram: there is no `screens/` or `widgets/` directory to search.
 | `lib/data/sample_notebook.dart` | The curated demo notebook: hand-written so specific retrieval behaviour is demonstrable |
 | `lib/presentation/notebook/startup_providers.dart` | Runs startup seeding on the web demo, and refreshes the list once it lands |
 | `../packages/synapse_core/` | The pure-Dart half — chunking, retrieval, context, citations, the eval metrics, the indexing planner and export/import serialization. No Flutter import is allowed there |
-| `tool/` | Helper scripts: web asset verification, and the two browser harnesses (`verify_web_url.mjs` with the SPA fallback, `verify_static_host_fallback.mjs` with the 404 fallback) |
+| `tool/` | Helper scripts: web asset verification, the two browser harnesses (`verify_web_url.mjs` with the SPA fallback, `verify_static_host_fallback.mjs` with the 404 fallback), and `capture_nav_lens.mjs`, which photographs the glass bar's lens and measures it |
 | `test/` | The suite: widget and repository tests run against a real in-memory SQLite, the rest are pure functions and goldens |
 
 ### What the glass bar's tests can and cannot see
@@ -202,31 +202,47 @@ The shell's bar is a `BackdropFilter` behind a translucent fill, with its
 destinations and its add button drawn over it. Three claims about it are asserted
 without a device. `test/glass_nav_bar_test.dart` drives the real app: each
 destination still moves the location, each is announced by name and as selected
-or not, the add button carries a tooltip, no label, a name, focus and a 48dp
-target, and it opens a note from all three destinations.
+or not, only the current one draws a label and it sits beside its icon, the add
+button carries a tooltip, no label, a name, focus and a 48dp target, and it opens
+a note from all three destinations. The bar's two ends are measured too, because
+"at opposite ends with the leftover between them" is a claim about geometry: at
+390px the separation is 74.5px of a 360px row, and on a 1024px window it is the
+same 74.5px rather than a chasm.
 `test/design/glass_tokens_test.dart` holds every blur, fill, border and highlight
 value to a written-out inventory and measures the bar's own label against the
-composited fill — 4.5:1 or better in both themes. `test/glass_bar_golden_test.dart`
-records the surface in both modes over a patterned page.
+fill composited over the worst blurred backdrop the theme can leave — the
+scheme's own surfaces and the two ends of their luminance range, 4.75:1 or better
+in light mode and 6.89:1 in dark.
+`test/glass_bar_golden_test.dart` records the surface in both modes over a
+patterned page.
 
-Two things are therefore *unverified* here, and both need a device or a browser:
+Two things are therefore *unverified* by `flutter test`, and one of them is now
+covered in a browser:
 
 1. **What the blur does to a real backdrop, and what it costs.** The host tests
    cannot rasterise a `BackdropFilter`: the golden capture flattens the layer the
    filter samples, so the two bar goldens contain the fill, the hairline, the
-   highlight and the layout, and the frosting itself is absent from both. Neither
-   the raster cost nor the appearance over scrolling content is measurable in
-   `flutter test`, and the build/pump timings a test harness can produce are
-   dominated by harness overhead — so nothing here claims a number for either.
-   What is asserted structurally is the region: two filters, each clipped to its
-   own rounded element, over the bar's pixels rather than the screen's.
-2. **Legibility over real content.** The label's contrast is asserted against the
-   fill composited over the canvas, which is the only backdrop that is known
-   before anything scrolls. Over a photograph or a wall of body text the ratio is
-   whatever the fill lets through, and the fill's opacity is the answer to that
-   rather than a measurement of it.
+   highlight and the layout, and the frosting itself is absent from both. The
+   **appearance** half is measured in a browser instead —
+   `tool/capture_nav_lens.mjs` drives the built web app in headless Chrome and
+   measures the same band of the same page once with the bar over it and once
+   with nothing over it: the band under the glass keeps 44% of the edge energy
+   and 48% of the ink in light mode, 64% and 69% in dark. The **raster cost** is
+   not measured anywhere: the build/pump timings a test harness can produce are
+   dominated by harness overhead, so nothing here claims a number for it. What is
+   asserted structurally is the region: two filters, each clipped to its own
+   rounded element, over the bar's pixels rather than the screen's.
+2. **Legibility over real content.** The label's contrast is now measured against
+   the blurred backdrop rather than the canvas, and the blur's own bound is
+   stated: a blurred backdrop is the *mean* of its neighbourhood, and a mean
+   cannot leave the range of the surfaces the theme draws. Over content outside
+   that range — a full-bleed white page behind a dark-theme bar, say — no alpha in
+   the translucent range keeps a light label at 4.5:1, which is a property of
+   translucency rather than of these numbers. The floor asserted is the one the
+   app can actually guarantee, over its own palette.
 
-Neither can be given a date or a device here, so neither is recorded as run.
+The lens capture is a browser check with a real exit code, not a golden: run it
+with `node tool/capture_nav_lens.mjs` after `flutter build web --release`.
 
 ### Two non-obvious constraints
 

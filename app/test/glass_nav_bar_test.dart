@@ -3,7 +3,9 @@ library;
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:synapse_app/design/design.dart';
 
 import 'support/accessibility.dart';
 import 'support/nav_bar.dart';
@@ -74,6 +76,76 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('the inactive destinations are named with no text drawn', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
+      await pumpApp(tester, database);
+
+      for (final label in ['Ask', 'Settings']) {
+        final item = navDestination(label);
+        expect(
+          find.descendant(of: item, matching: find.byType(Text)),
+          findsNothing,
+          reason: '"$label" draws a label; only the current one should',
+        );
+        expectAnnounced(tester, item, label);
+      }
+
+      expect(
+        find.descendant(of: navDestination('Ask'), matching: find.byType(Text)),
+        findsNothing,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('only the current destination draws its label, beside its '
+        'icon', (tester) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
+      await pumpApp(tester, database);
+
+      final selected = navDestination('Notes');
+      expect(
+        find.descendant(of: selected, matching: find.byType(Text)),
+        findsOneWidget,
+        reason: 'the current destination draws no label',
+      );
+
+      final glyph = tester.getCenter(
+        find.descendant(of: selected, matching: find.byType(Icon)),
+      );
+      final label = tester.getCenter(
+        find.descendant(of: selected, matching: find.byType(Text)),
+      );
+      expect(
+        label.dy,
+        closeTo(glyph.dy, 1),
+        reason:
+            'the label is not beside the icon; it is at dy '
+            '${label.dy} against the glyph at ${glyph.dy}',
+      );
+      expect(
+        label.dx,
+        greaterThan(glyph.dx),
+        reason: 'the label should be to the right of the icon',
+      );
+
+      for (final label in ['Ask', 'Settings']) {
+        expect(
+          find.descendant(
+            of: navDestination(label),
+            matching: find.byType(Text),
+          ),
+          findsNothing,
+        );
+      }
+    });
+
     testWidgets('the selected destination is announced as selected', (
       tester,
     ) async {
@@ -103,6 +175,91 @@ void main() {
         Tristate.isFalse,
       );
       handle.dispose();
+    });
+  });
+
+  group('the bar is two ends of one row', () {
+    Widget bar() => MaterialApp(
+      theme: SynapseTheme.light,
+      home: Scaffold(
+        bottomNavigationBar: GlassNavBar(
+          items: const [
+            GlassNavItem(icon: LucideIcons.file_text, label: 'Notes'),
+            GlassNavItem(icon: LucideIcons.messages_square, label: 'Ask'),
+            GlassNavItem(icon: LucideIcons.settings, label: 'Settings'),
+          ],
+          selectedIndex: 0,
+          onSelect: (_) {},
+          onAddNote: () {},
+        ),
+      ),
+    );
+
+    Finder barRow() => find
+        .descendant(of: navBar(), matching: find.byType(ConstrainedBox))
+        .first;
+
+    Future<double> leftoverBetweenEnds(
+      WidgetTester tester,
+      Size viewport,
+    ) async {
+      await tester.binding.setSurfaceSize(viewport);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(bar());
+      await tester.pump();
+      final nav = tester.getRect(find.byKey(navDestinationsKey));
+      final add = tester.getRect(navAddButton());
+      return add.left - nav.right;
+    }
+
+    testWidgets('the two controls are pushed apart, not laid side by side', (
+      tester,
+    ) async {
+      const phone = Size(390, 844);
+      final leftover = await leftoverBetweenEnds(tester, phone);
+
+      final row = tester.getRect(barRow());
+      final nav = tester.getRect(find.byKey(navDestinationsKey));
+      final add = tester.getRect(navAddButton());
+
+      expect(nav.left, closeTo(row.left, 0.5));
+      expect(add.right, closeTo(row.right, 0.5));
+
+      expect(
+        leftover,
+        greaterThan(SynapseGlass.gap),
+        reason: 'the ends are still adjacent; the leftover is $leftover',
+      );
+
+      expect(
+        leftover / row.width,
+        inInclusiveRange(0.12, 0.30),
+        reason: 'the leftover is ${leftover / row.width} of the row',
+      );
+    });
+
+    testWidgets('the leftover grows with the row but stays bounded', (
+      tester,
+    ) async {
+      final narrow = await leftoverBetweenEnds(tester, const Size(320, 640));
+      final phone = await leftoverBetweenEnds(tester, const Size(480, 800));
+      final wide = await leftoverBetweenEnds(tester, const Size(1024, 768));
+
+      expect(narrow, lessThan(phone));
+
+      expect(
+        wide,
+        phone,
+        reason:
+            'the separation is a chasm on a wide window: $wide against '
+            '$phone on a phone',
+      );
+      expect(
+        tester.getRect(barRow()).width,
+        lessThanOrEqualTo(SynapseGlass.barWidth),
+      );
+
+      expect(narrow, greaterThan(0));
     });
   });
 

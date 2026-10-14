@@ -21,6 +21,8 @@ final class GlassNavItem {
   String get semanticsLabel => label;
 }
 
+const Key navDestinationsKey = Key('glass-nav-destinations');
+
 class GlassNavBar extends StatelessWidget {
   const GlassNavBar({
     required this.items,
@@ -59,10 +61,13 @@ class GlassNavBar extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: SynapseGlass.barWidth),
             child: SizedBox(
               height: SynapseGlass.barHeight,
+
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Flexible(
+                    key: navDestinationsKey,
                     child: _GlassSurface(
                       clip: _pill,
                       child: Padding(
@@ -88,7 +93,6 @@ class GlassNavBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: SynapseGlass.gap),
                   _GlassSurface(
                     clip: _round,
 
@@ -179,9 +183,10 @@ class _NavItem extends StatelessWidget {
               padding: const EdgeInsets.symmetric(
                 horizontal: SynapseGlass.itemPadding,
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   ExcludeSemantics(
                     child: Icon(
@@ -190,20 +195,21 @@ class _NavItem extends StatelessWidget {
                       color: foreground,
                     ),
                   ),
-                  const SizedBox(height: SynapseSpacing.xs),
-                  ExcludeSemantics(
-                    child: Text(
-                      item.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: foreground,
-                        fontWeight: selected
-                            ? FontWeight.w600
-                            : FontWeight.w400,
+                  if (selected) ...[
+                    const SizedBox(width: SynapseGlass.iconLabelGap),
+
+                    ExcludeSemantics(
+                      child: Text(
+                        item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: foreground,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

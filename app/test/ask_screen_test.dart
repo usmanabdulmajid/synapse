@@ -13,6 +13,7 @@ import 'package:synapse_app/injection.dart';
 import 'package:synapse_app/main.dart';
 import 'package:synapse_core/synapse_core.dart';
 
+import 'support/nav_bar.dart';
 import 'support/test_harness.dart';
 
 class FixedReplyLlm implements LlmProvider {
@@ -77,9 +78,7 @@ Future<void> pumpAskScreen(
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
 
-  await tester.tap(find.text('Ask'));
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 50));
+  await tapNavDestination(tester, navDestination('Ask'));
 
   await tester.enterText(
     find.byType(TextField).first,

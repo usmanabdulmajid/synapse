@@ -22,11 +22,11 @@ final class GlassFill {
 }
 
 abstract final class SynapseGlass {
-  static const double blurRadius = 24;
+  static const double blurRadius = 40;
 
-  static const double fillOpacityLight = 0.86;
+  static const double fillOpacityLight = 0.35;
 
-  static const double fillOpacityDark = 0.84;
+  static const double fillOpacityDark = 0.4;
 
   static const double tintOpacityLight = 0.12;
 
@@ -46,7 +46,7 @@ abstract final class SynapseGlass {
 
   static const double itemHeight = 48;
 
-  static const double itemMinWidth = 64;
+  static const double itemMinWidth = 44;
 
   static const double addButton = 52;
 
@@ -54,11 +54,13 @@ abstract final class SynapseGlass {
 
   static const double barHeight = 64;
 
-  static const double barWidth = 480;
+  static const double barWidth = 360;
 
   static const double itemPadding = 12;
 
   static const double gap = 12;
+
+  static const double iconLabelGap = 8;
 
   static const double icon = 24;
 

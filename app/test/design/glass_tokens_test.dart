@@ -2,17 +2,67 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' show Color;
+import 'package:flutter/material.dart' show Color, ColorScheme;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/design/design.dart';
+
+List<Color> _backdropSurfaces(ColorScheme scheme) => [
+  scheme.surface,
+  scheme.surfaceContainerLowest,
+  scheme.surfaceContainerLow,
+  scheme.surfaceContainer,
+  scheme.surfaceContainerHigh,
+  scheme.surfaceContainerHighest,
+  scheme.surfaceDim,
+  scheme.surfaceBright,
+];
+
+({double darkest, double lightest}) _backdropBounds(ColorScheme scheme) {
+  final luminances = _backdropSurfaces(scheme)
+      .map((color) => color.computeLuminance())
+      .toList();
+  return (
+    darkest: luminances.reduce(math.min),
+    lightest: luminances.reduce(math.max),
+  );
+}
+
+double _worstOnBlurredBackdrop(ColorScheme scheme, Color foreground) {
+  final fill = SynapseGlass.fill(scheme);
+  final bounds = _backdropBounds(scheme);
+  final readings = <double>[
+    for (final surface in _backdropSurfaces(scheme))
+      contrastRatio(foreground, fill.over(surface)),
+    for (final luminance in [bounds.darkest, bounds.lightest])
+      _ratioAtLuminance(foreground, fill, luminance),
+  ];
+  return readings.reduce(math.min);
+}
+
+double _ratioAtLuminance(
+  Color foreground,
+  GlassFill fill,
+  double backdropLuminance,
+) {
+  final grey = _greyOfLuminance(backdropLuminance);
+  return contrastRatio(foreground, fill.over(grey));
+}
+
+Color _greyOfLuminance(double luminance) {
+  final clamped = luminance.clamp(0.0, 1.0);
+  final channel = clamped <= 0.0031308
+      ? clamped * 12.92
+      : 1.055 * math.pow(clamped, 1 / 2.4) - 0.055;
+  return Color.from(alpha: 1, red: channel, green: channel, blue: channel);
+}
 
 void main() {
   group('the glass tokens', () {
     test('the inventory is exactly the published glass values', () {
       const expected = <String, double>{
-        'blurRadius': 24,
-        'fillOpacityLight': 0.86,
-        'fillOpacityDark': 0.84,
+        'blurRadius': 40,
+        'fillOpacityLight': 0.35,
+        'fillOpacityDark': 0.4,
         'tintOpacityLight': 0.12,
         'tintOpacityDark': 0.16,
         'borderOpacityLight': 0.45,
@@ -22,13 +72,14 @@ void main() {
         'hairline': 1,
         'ringInset': 1,
         'itemHeight': 48,
-        'itemMinWidth': 64,
+        'itemMinWidth': 44,
         'addButton': 52,
         'barPadding': 8,
         'barHeight': 64,
-        'barWidth': 480,
+        'barWidth': 360,
         'itemPadding': 12,
         'gap': 12,
+        'iconLabelGap': 8,
         'icon': 24,
       };
 
@@ -52,6 +103,7 @@ void main() {
         'barWidth': SynapseGlass.barWidth,
         'itemPadding': SynapseGlass.itemPadding,
         'gap': SynapseGlass.gap,
+        'iconLabelGap': SynapseGlass.iconLabelGap,
         'icon': SynapseGlass.icon,
       };
 
@@ -77,10 +129,25 @@ void main() {
         expect(opacity, lessThanOrEqualTo(1));
       }
 
-      expect(SynapseGlass.fillOpacityLight, greaterThanOrEqualTo(0.7));
-      expect(SynapseGlass.fillOpacityDark, greaterThanOrEqualTo(0.7));
-      expect(SynapseGlass.fillOpacityLight, lessThan(1));
-      expect(SynapseGlass.fillOpacityDark, lessThan(1));
+      for (final opacity in [
+        SynapseGlass.fillOpacityLight,
+        SynapseGlass.fillOpacityDark,
+      ]) {
+        expect(
+          opacity,
+          inInclusiveRange(0.25, 0.45),
+          reason:
+              'the fill is not in the translucent range the reference shows; '
+              'legibility is the blur\'s job, not the fill\'s',
+        );
+      }
+
+      expect(
+        SynapseGlass.blurRadius,
+        greaterThanOrEqualTo(32),
+        reason:
+            'the sigma is too low to destroy the detail the fill lets through',
+      );
 
       expect(SynapseGlass.tintOpacityLight, lessThan(0.5));
       expect(SynapseGlass.tintOpacityDark, lessThan(0.5));
@@ -151,35 +218,92 @@ void main() {
       final dark = SynapseGlass.fill(SynapseTheme.darkScheme);
       expect(light.color, isNot(dark.color));
       expect(light.color.a, isNot(dark.color.a));
+      expect(light.color.a, lessThan(1));
+      expect(dark.color.a, lessThan(1));
 
-      expect(light.color.a, greaterThan(dark.color.a));
+      expect(dark.color.a, greaterThan(light.color.a));
     });
 
-    test('the label on the fill clears the body floor, over the canvas', () {
+    test('the label clears the body floor over the worst blurred backdrop', () {
       for (final scheme in [
         SynapseTheme.lightScheme,
         SynapseTheme.darkScheme,
       ]) {
         final colors = SynapseColors.of(scheme);
-        final composited = SynapseGlass.fill(scheme).over(colors.canvas);
-        expect(composited.a, 1, reason: 'the fill was never composited');
-        expect(
-          contrastRatio(colors.onSurface, composited),
-          greaterThanOrEqualTo(ContrastFloor.body.minimum),
-          reason:
-              '${scheme.brightness.name}: the bar label on the glass is below '
-              'the 4.5:1 body floor',
+        final bounds = _backdropBounds(scheme);
+        final mode = scheme.brightness.name;
+
+        // ignore: avoid_print
+        print(
+          '$mode backdrop bounds: '
+          'darkest ${_greyOfLuminance(bounds.darkest)} '
+          'lightest ${_greyOfLuminance(bounds.lightest)}',
         );
 
-        expect(
-          contrastRatio(colors.onSurfaceVariant, composited),
-          greaterThanOrEqualTo(ContrastFloor.body.minimum),
-          reason:
-              '${scheme.brightness.name}: the unselected bar label on the glass '
-              'is below the 4.5:1 body floor',
-        );
+        for (final (name, foreground) in [
+          ('selected', colors.primary),
+          ('unselected', colors.onSurfaceVariant),
+        ]) {
+          final worst = _worstOnBlurredBackdrop(scheme, foreground);
+          final onDarkest = _ratioAtLuminance(
+            foreground,
+            SynapseGlass.fill(scheme),
+            bounds.darkest,
+          );
+          final onLightest = _ratioAtLuminance(
+            foreground,
+            SynapseGlass.fill(scheme),
+            bounds.lightest,
+          );
+          final onOwnSurfaces = _backdropSurfaces(scheme)
+              .map(
+                (s) => contrastRatio(
+                  foreground,
+                  SynapseGlass.fill(scheme).over(s),
+                ),
+              )
+              .reduce(math.min);
+          // ignore: avoid_print
+          print(
+            '$mode ${name.padRight(10)} '
+            'worst ${worst.toStringAsFixed(2)}:1 '
+            "(over the scheme's own surfaces "
+            '${onOwnSurfaces.toStringAsFixed(2)}:1, '
+            'over the lightest grey ${onLightest.toStringAsFixed(2)}:1, '
+            'over the darkest grey ${onDarkest.toStringAsFixed(2)}:1)',
+          );
+          expect(
+            worst,
+            greaterThanOrEqualTo(ContrastFloor.body.minimum),
+            reason:
+                '$mode: the $name bar label on the glass is '
+                '${worst.toStringAsFixed(2)}:1 over the worst blurred '
+                'backdrop, below the 4.5:1 body floor',
+          );
+        }
       }
     });
+
+    test(
+      'the fill is translucent enough for the backdrop to be the variable',
+      () {
+        for (final scheme in [
+          SynapseTheme.lightScheme,
+          SynapseTheme.darkScheme,
+        ]) {
+          final fill = SynapseGlass.fill(scheme);
+          expect(fill.color.a, lessThan(1));
+          final bounds = _backdropBounds(scheme);
+          expect(
+            fill.over(_greyOfLuminance(bounds.lightest)),
+            isNot(fill.over(_greyOfLuminance(bounds.darkest))),
+            reason:
+                '${scheme.brightness.name}: the fill is opaque enough that the '
+                'backdrop makes no difference, so it is not a lens',
+          );
+        }
+      },
+    );
 
     test('the border is perceivable against the fill it encloses', () {
       for (final scheme in [
