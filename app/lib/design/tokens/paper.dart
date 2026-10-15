@@ -21,7 +21,7 @@ extension PaperComposite on Color {
 }
 
 abstract final class SynapsePaper {
-  static const double cardHeight = 210;
+  static const double cardHeight = 230;
 
   static const double restingFoldRatio = 0.15;
 

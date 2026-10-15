@@ -226,15 +226,15 @@ void main() {
 
       expect(
         down.foldedCorner,
-        offsetCloseTo(const Offset(360 - 44.5477, 104.5477), 1e-4),
+        offsetCloseTo(const Offset(360 - 48.7904, 108.7904), 1e-4),
       );
       expect(
         left.foldedCorner,
-        offsetCloseTo(const Offset(360 - 104.5477, 44.5477), 1e-4),
+        offsetCloseTo(const Offset(360 - 108.7904, 48.7904), 1e-4),
       );
       expect(
         diagonal.foldedCorner,
-        offsetCloseTo(const Offset(360 - 104.5477, 104.5477), 1e-4),
+        offsetCloseTo(const Offset(360 - 108.7904, 108.7904), 1e-4),
       );
 
       final downDir = down.crease.to - down.crease.from;
