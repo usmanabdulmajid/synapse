@@ -175,74 +175,95 @@ class _NoteCardState extends State<NoteCard>
         },
         child: Padding(
           padding: const EdgeInsets.only(bottom: SynapseSpacing.sm),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+
+          child: Stack(
             children: [
-              RawGestureDetector(
-                key: noteCardGestureKey,
-                behavior: HitTestBehavior.deferToChild,
-                excludeFromSemantics: true,
-                gestures: widget.foldEnabled
-                    ? <Type, GestureRecognizerFactory>{
-                        LongPressGestureRecognizer:
-                            GestureRecognizerFactoryWithHandlers<
-                              LongPressGestureRecognizer
-                            >(
-                              () => LongPressGestureRecognizer(
-                                duration: SynapseMotion.foldArm,
-                              ),
-                              (recognizer) {
-                                recognizer.onLongPressStart = _arm;
-                                recognizer.onLongPressMoveUpdate = (details) =>
-                                    _dragTo(details.localPosition);
-                                recognizer.onLongPressEnd = (_) => _release();
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RawGestureDetector(
+                    key: noteCardGestureKey,
+                    behavior: HitTestBehavior.deferToChild,
+                    excludeFromSemantics: true,
+                    gestures: widget.foldEnabled
+                        ? <Type, GestureRecognizerFactory>{
+                            LongPressGestureRecognizer:
+                                GestureRecognizerFactoryWithHandlers<
+                                  LongPressGestureRecognizer
+                                >(
+                                  () => LongPressGestureRecognizer(
+                                    duration: SynapseMotion.foldArm,
+                                  ),
+                                  (recognizer) {
+                                    recognizer.onLongPressStart = _arm;
+                                    recognizer.onLongPressMoveUpdate = (
+                                      details,
+                                    ) => _dragTo(details.localPosition);
+                                    recognizer.onLongPressEnd = (_) =>
+                                        _release();
 
-                                recognizer.onLongPressCancel = () =>
-                                    _release(cancelled: true);
-                              },
-                            ),
-                      }
-                    : const <Type, GestureRecognizerFactory>{},
-                child: CustomPaint(
-                  key: _paperKey,
-                  painter: NoteCardPaperPainter(
-                    geometry: geometry,
-                    paper: colors.surface,
-                    back: SynapsePaper.back(colors.surface, colors),
-                    crease: SynapsePaper.crease(colors.surface, colors),
-                    creaseShadow: SynapsePaper.creaseShadow(
-                      colors.surface,
-                      colors,
-                    ),
-                    radius: const Radius.circular(SynapseRadius.lg),
-                  ),
-                  child: ClipPath(
-                    clipper: NoteCardPaperClipper(_foldedCorner),
-
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: SynapsePaper.cardHeight,
+                                    recognizer.onLongPressCancel = () =>
+                                        _release(cancelled: true);
+                                  },
+                                ),
+                          }
+                        : const <Type, GestureRecognizerFactory>{},
+                    child: CustomPaint(
+                      key: _paperKey,
+                      painter: NoteCardPaperPainter(
+                        geometry: geometry,
+                        paper: colors.surface,
+                        back: SynapsePaper.back(colors.surface, colors),
+                        crease: SynapsePaper.crease(colors.surface, colors),
+                        creaseShadow: SynapsePaper.creaseShadow(
+                          colors.surface,
+                          colors,
+                        ),
+                        radius: const Radius.circular(SynapseRadius.lg),
                       ),
-                      child: Align(heightFactor: 1, child: content),
+                      child: ClipPath(
+                        clipper: NoteCardPaperClipper(_foldedCorner),
+
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: SynapsePaper.cardHeight,
+                          ),
+                          child: Align(heightFactor: 1, child: content),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  AnimatedSize(
+                    duration: SynapseMotion.actionArea,
+                    curve: Curves.easeOut,
+                    alignment: Alignment.topCenter,
+                    child: _revealed
+                        ? Padding(
+                            padding: const EdgeInsets.only(
+                              top: SynapseSpacing.sm,
+                            ),
+                            child: NoteCardActionStrip(
+                              actions: _actions,
+                              active: _active,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+              if (_dragging)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: _FoldOverlayPainter(
+                        geometry: geometry,
+                        back: SynapsePaper.back(colors.surface, colors),
+                        radius: const Radius.circular(SynapseRadius.lg),
+                      ),
                     ),
                   ),
                 ),
-              ),
-
-              AnimatedSize(
-                duration: SynapseMotion.actionArea,
-                curve: Curves.easeOut,
-                alignment: Alignment.topCenter,
-                child: _revealed
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: SynapseSpacing.sm),
-                        child: NoteCardActionStrip(
-                          actions: _actions,
-                          active: _active,
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
             ],
           ),
         ),
@@ -436,5 +457,36 @@ class NoteCardPaperPainter extends CustomPainter {
       oldDelegate.back != back ||
       oldDelegate.crease != crease ||
       oldDelegate.creaseShadow != creaseShadow ||
+      oldDelegate.radius != radius;
+}
+
+class _FoldOverlayPainter extends CustomPainter {
+  const _FoldOverlayPainter({
+    required this.geometry,
+    required this.back,
+    required this.radius,
+  });
+
+  final PaperFold geometry;
+
+  final Color back;
+
+  final Radius radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(
+      Rect.fromLTRB(0, geometry.size.height, size.width, size.height),
+    );
+    canvas.drawPath(geometry.flapPath(radius), Paint()..color = back);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_FoldOverlayPainter oldDelegate) =>
+      oldDelegate.geometry.foldedCorner != geometry.foldedCorner ||
+      oldDelegate.geometry.size != geometry.size ||
+      oldDelegate.back != back ||
       oldDelegate.radius != radius;
 }

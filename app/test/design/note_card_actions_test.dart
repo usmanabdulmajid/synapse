@@ -174,7 +174,7 @@ void main() {
     });
 
     test(
-      'the two targets sit in the card, evenly, either side of its middle',
+      'the two targets sit 32 from the card edges, with the room between them',
       () {
         final layout = NoteCardActionsLayout(
           width: cardWidth,
@@ -185,20 +185,26 @@ void main() {
 
         expect(remove.width, layout.diameter);
         expect(remove.height, layout.diameter);
+        expect(send.width, layout.diameter);
+        expect(send.height, layout.diameter);
 
+        expect(remove.left, closeTo(NoteCardActionsLayout.inset, 1e-9));
+        expect(
+          send.right,
+          closeTo(cardWidth - NoteCardActionsLayout.inset, 1e-9),
+        );
         expect(remove.right, lessThanOrEqualTo(send.left));
-        expect(send.right, lessThanOrEqualTo(cardWidth));
-        expect(remove.left, greaterThanOrEqualTo(0));
 
         expect(
           send.left - remove.right,
-          closeTo(NoteCardActionsLayout.gap, 1e-9),
+          closeTo(
+            cardWidth - 2 * NoteCardActionsLayout.inset - 2 * layout.diameter,
+            1e-9,
+          ),
         );
-        expect(remove.left, closeTo(cardWidth - send.right, 1e-9));
-        expect(
-          (remove.center.dx + send.center.dx) / 2,
-          closeTo(cardWidth / 2, 1e-9),
-        );
+
+        expect(remove.center.dy, closeTo(send.center.dy, 1e-9));
+        expect(remove.center.dy, closeTo(layout.diameter / 2, 1e-9));
       },
     );
 
@@ -498,6 +504,56 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('the fold entering the action area activates neither action', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        hosted(actionable(onDelete: () {}, onShare: () {})),
+      );
+      await tester.pump();
+
+      final sheet = sheetRect(tester);
+      final gesture = await tester.startGesture(sheet.center);
+      await tester.pump(
+        SynapseMotion.foldArm + const Duration(milliseconds: 40),
+      );
+      await tester.pump();
+      await gesture.moveTo(
+        sheet.topLeft + Offset(sheet.width * 0.2, sheet.height / 2),
+      );
+      await tester.pump();
+
+      final remove = circleOf(tester, NoteCardAction.delete);
+      final send = circleOf(tester, NoteCardAction.share);
+      final gapX = (remove.right + send.left) / 2;
+      await gesture.moveTo(
+        globalPoint(tester, Offset(gapX, remove.bottom + SynapseSpacing.xxl)),
+      );
+      await tester.pump(SynapseMotion.highlight);
+
+      expect(
+        painterOf(tester).geometry.foldedCorner.dy,
+        greaterThan(sheet.height),
+        reason: 'the fold did not extend into the action area',
+      );
+      expect(
+        activeActions(tester),
+        isEmpty,
+        reason: 'the fold entering the action area activated an action',
+      );
+      expect(labelOpacity(tester, NoteCardAction.delete), 0.0);
+      expect(labelOpacity(tester, NoteCardAction.share), 0.0);
+
+      await gesture.moveTo(
+        globalPoint(tester, circleOf(tester, NoteCardAction.share).center),
+      );
+      await tester.pump(SynapseMotion.highlight);
+      expect(activeActions(tester), {NoteCardAction.share});
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
     testWidgets(
       'leaving every bound clears both, and the fold keeps tracking',
       (tester) async {
@@ -512,10 +568,11 @@ void main() {
         final folded = painterOf(tester).geometry.foldedCorner;
 
         final remove = circleOf(tester, NoteCardAction.delete);
+        final send = circleOf(tester, NoteCardAction.share);
         await gesture.moveTo(
           globalPoint(
             tester,
-            Offset(remove.left - SynapseSpacing.xxl, remove.center.dy),
+            Offset((remove.right + send.left) / 2, remove.center.dy),
           ),
         );
         await tester.pump(SynapseMotion.highlight);

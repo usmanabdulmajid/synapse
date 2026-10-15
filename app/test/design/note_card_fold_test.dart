@@ -224,14 +224,63 @@ void main() {
     expect(controller.offset, closeTo(scrollBefore, 1e-9));
     expect(geometry.isAttached, isTrue);
     expect(geometry.isSimple, isTrue);
-    expect(geometry.crease.from.dx, greaterThanOrEqualTo(0));
-    expect(geometry.crease.to.dy, lessThanOrEqualTo(sheet.height));
+    expect(
+      geometry.crease.from.dx,
+      inInclusiveRange(-1e-6, sheet.width + 1e-6),
+    );
+    expect(geometry.crease.to.dy, inInclusiveRange(-1e-6, sheet.height + 1e-6));
     expect(geometry.foldedCorner.dx, greaterThan(0));
-    expect(geometry.foldedCorner.dy, lessThanOrEqualTo(sheet.height));
+    expect(
+      geometry.foldedCorner.dy,
+      greaterThan(sheet.height),
+      reason: 'the corner did not extend below the card',
+    );
 
     await gesture.up();
     await tester.pumpAndSettle();
     expect(controller.offset, closeTo(scrollBefore, 1e-9));
+  });
+
+  testWidgets('the expanded paint region exists only while a drag is armed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(hosted(card(onDelete: () {}, onShare: () {})));
+    await tester.pump();
+
+    final cardFinder = find.byKey(const ValueKey<int>(0));
+    Finder painters() =>
+        find.descendant(of: cardFinder, matching: find.byType(CustomPaint));
+
+    expect(painters(), findsOneWidget);
+
+    final sheet = sheetRect(tester);
+    final gesture = await press(tester, sheet.center);
+    await gesture.moveTo(
+      sheet.topLeft + Offset(sheet.width * 0.5, sheet.height + 80),
+    );
+    await tester.pump();
+
+    expect(
+      painterOf(tester).geometry.foldedCorner.dy,
+      greaterThan(sheet.height),
+    );
+    expect(painters(), findsNWidgets(2));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(painters(), findsOneWidget);
+    expect(painterOf(tester).geometry.isResting, isTrue);
+
+    final second = await press(tester, sheet.center);
+    await second.moveTo(
+      sheet.topLeft + Offset(sheet.width * 0.5, sheet.height + 80),
+    );
+    await tester.pump();
+    expect(painters(), findsNWidgets(2));
+    await second.cancel();
+    await tester.pumpAndSettle();
+    expect(painters(), findsOneWidget);
+    expect(painterOf(tester).geometry.isResting, isTrue);
   });
 
   testWidgets('a leftward drag folds the card, continuously', (tester) async {

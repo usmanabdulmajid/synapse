@@ -37,6 +37,8 @@ final class NoteCardActionsLayout {
 
   static const double gap = SynapseSpacing.lg;
 
+  static const double inset = SynapseSpacing.huge;
+
   static const double hysteresis = SynapseSpacing.xs;
 
   final double width;
@@ -50,15 +52,16 @@ final class NoteCardActionsLayout {
 
   double get diameter => diameterFor(width);
 
-  double get _groupWidth =>
-      actions.length * diameter + (actions.length - 1) * gap;
-
-  double get _left => (width - _groupWidth) / 2;
+  double get _spacingBetween {
+    final count = actions.length;
+    if (count <= 1) return 0;
+    return (width - 2 * inset - count * diameter) / (count - 1);
+  }
 
   Rect circleOf(NoteCardAction action) {
     final index = actions.indexOf(action);
     return Rect.fromLTWH(
-      _left + index * (diameter + gap),
+      inset + index * (diameter + _spacingBetween),
       0,
       diameter,
       diameter,
@@ -98,21 +101,24 @@ class NoteCardActionStrip extends StatelessWidget {
           width: constraints.maxWidth,
           actions: actions,
         );
-        return Row(
+        return Padding(
           key: noteCardActionStripKey,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (final action in actions) ...[
-              if (action != actions.first)
-                const SizedBox(width: NoteCardActionsLayout.gap),
-              NoteCardActionTarget(
-                key: noteCardActionKey(action),
-                action: action,
-                active: active == action,
-                diameter: layout.diameter,
-              ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: NoteCardActionsLayout.inset,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              for (final action in actions)
+                NoteCardActionTarget(
+                  key: noteCardActionKey(action),
+                  action: action,
+                  active: active == action,
+                  diameter: layout.diameter,
+                ),
             ],
-          ],
+          ),
         );
       },
     );

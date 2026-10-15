@@ -35,6 +35,17 @@ bool isValidFoldedCorner(Offset c, Size size) {
   return pTopX >= 0 && pTopX <= w && pRightY >= 0 && pRightY <= h;
 }
 
+double deepestTravelY(Size size) =>
+    2 *
+    size.width *
+    size.width *
+    size.height /
+    (size.width * size.width + size.height * size.height);
+
+double triangleArea(Offset a, Offset b, Offset c) =>
+    (a.dx * (b.dy - c.dy) + b.dx * (c.dy - a.dy) + c.dx * (a.dy - b.dy)).abs() /
+    2;
+
 void expectSamePoints(
   Iterable<Offset> actual,
   Iterable<Offset> expected, {
@@ -63,24 +74,6 @@ void expectSamePoints(
 }
 
 void expectValidFold(PaperFold geometry, Size size, String reason) {
-  for (final point in [
-    geometry.corner,
-    geometry.foldedCorner,
-    geometry.crease.from,
-    geometry.crease.to,
-  ]) {
-    expect(
-      point.dx,
-      inInclusiveRange(-1e-9, size.width + 1e-9),
-      reason: 'a vertex left the card horizontally $reason: $point',
-    );
-    expect(
-      point.dy,
-      inInclusiveRange(-1e-9, size.height + 1e-9),
-      reason: 'a vertex left the card vertically $reason: $point',
-    );
-  }
-
   expect(
     geometry.crease.from.dy,
     closeTo(0, 1e-9),
@@ -100,6 +93,12 @@ void expectValidFold(PaperFold geometry, Size size, String reason) {
     geometry.crease.to.dy,
     inInclusiveRange(-1e-9, size.height + 1e-9),
     reason: 'the crease left the right edge $reason',
+  );
+
+  expect(
+    geometry.reflectionOf(geometry.corner),
+    offsetCloseTo(geometry.foldedCorner, 1e-6),
+    reason: 'the flap detached from the corner $reason',
   );
   expect(geometry.isAttached, isTrue, reason: reason);
   expect(geometry.isSimple, isTrue, reason: reason);
@@ -370,7 +369,8 @@ void main() {
         travel: const Offset(0, 10000),
       );
       expectValidFold(down, sheet, 'after an extreme downward drag');
-      expect(down.foldedCorner.dy, closeTo(sheet.height, 1e-9));
+      expect(down.foldedCorner.dy, closeTo(deepestTravelY(sheet), 1e-6));
+      expect(down.foldedCorner.dy, greaterThan(sheet.height));
       expect(down.foldedCorner.dx, greaterThan(0));
       expect(down.crease.from.dx, greaterThanOrEqualTo(0));
       expect(down.crease.to.dy, lessThanOrEqualTo(sheet.height));
@@ -383,8 +383,101 @@ void main() {
       expect(left.foldedCorner.dx, greaterThanOrEqualTo(0));
       expect(left.crease.from.dx, greaterThanOrEqualTo(0));
 
-      expect(down.foldedArea(sheet), closeTo(down.foldArea, 1e-6));
       expect(left.foldedArea(sheet), closeTo(left.foldArea, 1e-6));
+      expect(down.foldedArea(sheet), lessThan(down.foldArea));
+    });
+  });
+
+  group('the peel extends below the card, and stays attached', () {
+    test('the corner passes below the card while the hinge stays put', () {
+      final below = const <Offset>[
+        Offset(210, 250),
+        Offset(180, 280),
+        Offset(160, 300),
+      ];
+      for (final c in below) {
+        final geometry = foldAt(c, size: sheet);
+        final reason = 'at C\' $c';
+
+        expect(geometry.foldedCorner, offsetCloseTo(c, 1e-6), reason: reason);
+        expect(
+          geometry.foldedCorner.dy,
+          greaterThan(sheet.height),
+          reason: reason,
+        );
+        expectValidFold(geometry, sheet, reason);
+      }
+    });
+
+    test('the flap vertex hangs below the card, the hinge vertices do not', () {
+      final geometry = foldAt(const Offset(180, 280), size: sheet);
+      expect(geometry.foldedCorner.dy, greaterThan(sheet.height));
+      expect(geometry.crease.from.dy, closeTo(0, 1e-9));
+      expect(geometry.crease.to.dx, closeTo(sheet.width, 1e-9));
+      expect(geometry.crease.to.dy, inInclusiveRange(0, sheet.height));
+    });
+
+    test('the flap stays attached and coherent at extended positions', () {
+      final below = const <Offset>[
+        Offset(210, 250),
+        Offset(180, 280),
+        Offset(160, 300),
+      ];
+      for (final c in below) {
+        final geometry = foldAt(c, size: sheet);
+        final reason = 'at C\' $c';
+
+        final flapArea = triangleArea(
+          geometry.crease.from,
+          geometry.foldedCorner,
+          geometry.crease.to,
+        );
+        expect(flapArea, closeTo(geometry.foldArea, 1e-6), reason: reason);
+
+        expect(
+          geometry.reflectionOf(geometry.corner),
+          offsetCloseTo(geometry.foldedCorner, 1e-6),
+          reason: reason,
+        );
+        expect(
+          geometry.reflectionOf(geometry.crease.from),
+          offsetCloseTo(geometry.crease.from, 1e-6),
+          reason: reason,
+        );
+        expect(
+          geometry.reflectionOf(geometry.crease.to),
+          offsetCloseTo(geometry.crease.to, 1e-6),
+          reason: reason,
+        );
+
+        final foldedSide = geometry.sideOfCrease(geometry.foldedCorner);
+        expect(
+          geometry.sideOfCrease(geometry.corner),
+          closeTo(-foldedSide, 1e-6),
+          reason: reason,
+        );
+
+        expect(geometry.foldedArea(sheet), lessThan(geometry.foldArea));
+      }
+    });
+
+    test('the fold keeps changing as the pointer moves below the card', () {
+      final near = foldAt(const Offset(180, 250), size: sheet);
+      final far = foldAt(const Offset(180, 280), size: sheet);
+      expect(near.foldedCorner.dy, greaterThan(sheet.height));
+      expect(far.foldedCorner.dy, greaterThan(near.foldedCorner.dy));
+      expect(
+        (far.foldedCorner - near.foldedCorner).distance,
+        greaterThan(0),
+        reason: 'the fold froze below the card',
+      );
+      expect(
+        (far.crease.to - near.crease.to).distance,
+        greaterThan(0),
+        reason: 'the crease froze below the card',
+      );
+      expectValidFold(near, sheet, 'near');
+      expectValidFold(far, sheet, 'far');
     });
   });
 

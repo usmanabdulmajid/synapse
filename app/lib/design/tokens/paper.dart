@@ -167,14 +167,10 @@ final class PaperFold {
   }
 
   bool get isAttached {
-    final points = [corner, foldedCorner, crease.from, crease.to];
-    return points.every(
-      (point) =>
-          point.dx >= -1e-9 &&
-          point.dx <= size.width + 1e-9 &&
-          point.dy >= -1e-9 &&
-          point.dy <= size.height + 1e-9,
-    );
+    return crease.from.dx >= -1e-9 &&
+        crease.from.dx <= size.width + 1e-9 &&
+        crease.to.dy >= -1e-9 &&
+        crease.to.dy <= size.height + 1e-9;
   }
 
   bool get isSimple {
@@ -206,11 +202,15 @@ final class PaperFold {
     final w = size.width;
     final h = size.height;
     final a = SynapsePaper.restingLeg(size);
-    final ty = foldedCorner.dy.clamp(a, math.min(h, w)).toDouble();
+    final tyMax = 2 * w * w * h / (w * w + h * h);
+    final ty = foldedCorner.dy.clamp(a, tyMax).toDouble();
     final tx = foldedCorner.dx - w;
     final txsq = w * w - ty * ty;
     final tysq = h * h - (ty - h) * (ty - h);
-    final txLow = math.max(-w, -math.sqrt(tysq < 0 ? 0.0 : tysq));
+    final txLow = math.max(
+      -w - math.sqrt(txsq < 0 ? 0.0 : txsq),
+      -math.sqrt(tysq < 0 ? 0.0 : tysq),
+    );
     final txHigh = math.min(-a, -w + math.sqrt(txsq < 0 ? 0.0 : txsq));
     final lower = math.min(txLow, txHigh);
     final upper = math.max(txLow, txHigh);
