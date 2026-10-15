@@ -101,6 +101,7 @@ Future<TestGesture> dragToStrip(
     sheet.topLeft + Offset(sheet.width / 2, sheet.height / 2),
     kind: kind,
   );
+  await tester.pump(SynapseMotion.foldArm + const Duration(milliseconds: 40));
   await tester.pump();
   await gesture.moveTo(
     sheet.topLeft + Offset(sheet.width * 0.2, sheet.height / 2),
@@ -133,6 +134,18 @@ double labelOpacity(WidgetTester tester, NoteCardAction action) => tester
       ),
     )
     .opacity;
+
+LongPressGestureRecognizer cardRecogniser(WidgetTester tester) {
+  final detector = tester.widget<RawGestureDetector>(
+    find.byKey(noteCardGestureKey),
+  );
+  final factory =
+      detector.gestures[LongPressGestureRecognizer]!
+          as GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>;
+  final recogniser = factory.constructor();
+  factory.initializer(recogniser);
+  return recogniser;
+}
 
 void main() {
   group('the action layout', () {
@@ -426,6 +439,10 @@ void main() {
 
       final sheet = sheetRect(tester);
       final gesture = await tester.startGesture(sheet.center);
+
+      await tester.pump(
+        SynapseMotion.foldArm + const Duration(milliseconds: 40),
+      );
       await tester.pump();
 
       for (final fraction in [0.8, 0.5, 0.2]) {
@@ -827,19 +844,17 @@ void main() {
       await gesture.up();
       await tester.pump();
 
-      final detector = tester.widget<GestureDetector>(
-        find.byKey(noteCardGestureKey),
-      );
-      detector.onHorizontalDragEnd!(DragEndDetails());
-      detector.onHorizontalDragCancel!();
-      detector.onHorizontalDragEnd!(DragEndDetails());
+      final detector = cardRecogniser(tester);
+      detector.onLongPressEnd!(LongPressEndDetails());
+      detector.onLongPressCancel!();
+      detector.onLongPressEnd!(LongPressEndDetails());
       await tester.pump();
 
       await tester.pumpWidget(
         hosted(actionable(onDelete: () => deletes++, onShare: () {})),
       );
       await tester.pump();
-      detector.onHorizontalDragEnd!(DragEndDetails());
+      cardRecogniser(tester).onLongPressEnd!(LongPressEndDetails());
       await tester.pump();
 
       expect(deletes, 1, reason: 'the deletion flow ran more than once');
@@ -855,11 +870,9 @@ void main() {
       final gesture = await dragOnto(tester, NoteCardAction.share);
       await gesture.up();
       await tester.pump();
-      final detector = tester.widget<GestureDetector>(
-        find.byKey(noteCardGestureKey),
-      );
-      detector.onHorizontalDragEnd!(DragEndDetails());
-      detector.onHorizontalDragCancel!();
+      final detector = cardRecogniser(tester);
+      detector.onLongPressEnd!(LongPressEndDetails());
+      detector.onLongPressCancel!();
       await tester.pump();
 
       expect(shares, 1, reason: 'the share sheet was asked for twice');
@@ -875,6 +888,10 @@ void main() {
       final sheet = sheetRect(tester);
       final gesture = await tester.startGesture(
         sheet.topLeft + Offset(sheet.width * 0.8, sheet.height * 0.4),
+      );
+
+      await tester.pump(
+        SynapseMotion.foldArm + const Duration(milliseconds: 40),
       );
       await tester.pump();
       await gesture.moveTo(

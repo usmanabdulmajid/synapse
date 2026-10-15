@@ -21,7 +21,7 @@ extension PaperComposite on Color {
 }
 
 abstract final class SynapsePaper {
-  static const double cardHeight = 160;
+  static const double cardHeight = 210;
 
   static const double restingFoldRatio = 0.15;
 
@@ -29,10 +29,10 @@ abstract final class SynapsePaper {
 
   static double restingFold(double height) => height * restingFoldRatio;
 
-  static const double maxFoldRatio = 0.85;
+  static const double maxFoldRatio = 0.9;
 
   static double maxFold(double width, double height) {
-    final byHeight = height / 2 * maxFoldRatio;
+    final byHeight = height / _root2 * maxFoldRatio;
     final byWidth = width / 2;
     return byHeight < byWidth ? byHeight : byWidth;
   }

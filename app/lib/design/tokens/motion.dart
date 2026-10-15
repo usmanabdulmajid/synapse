@@ -15,9 +15,12 @@ abstract final class SynapseMotion {
 
   static const Duration actionArea = Duration(milliseconds: 240);
 
+  static const Duration foldArm = Duration(milliseconds: 300);
+
   static const List<MotionStep> steps = [
     MotionStep('highlight', highlight),
     MotionStep('foldReset', foldReset),
     MotionStep('actionArea', actionArea),
+    MotionStep('foldArm', foldArm),
   ];
 }

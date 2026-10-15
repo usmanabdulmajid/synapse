@@ -10,6 +10,7 @@ void main() {
         'highlight': 140,
         'foldReset': 280,
         'actionArea': 240,
+        'foldArm': 300,
       };
       expect({
         for (final step in SynapseMotion.steps)
@@ -19,9 +20,10 @@ void main() {
       expect(SynapseMotion.highlight.inMilliseconds, expected['highlight']);
       expect(SynapseMotion.foldReset.inMilliseconds, expected['foldReset']);
       expect(SynapseMotion.actionArea.inMilliseconds, expected['actionArea']);
+      expect(SynapseMotion.foldArm.inMilliseconds, expected['foldArm']);
     });
 
-    test('each duration is inside the range the 0004 brief gives', () {
+    test('each duration is inside the range the brief gives', () {
       expect(
         SynapseMotion.highlight.inMilliseconds,
         inInclusiveRange(100, 180),
@@ -37,15 +39,22 @@ void main() {
         inInclusiveRange(200, 320),
         reason: 'the action area left the brief\'s range',
       );
+
+      expect(
+        SynapseMotion.foldArm.inMilliseconds,
+        inInclusiveRange(250, 350),
+        reason: 'the arming press left the owner\'s range',
+      );
     });
 
-    test('the three are different lengths, and none is a default', () {
+    test('the durations are different lengths, and none is a default', () {
       final durations = SynapseMotion.steps
           .map((step) => step.duration)
           .toSet();
       expect(durations, hasLength(SynapseMotion.steps.length));
 
       expect(durations, isNot(contains(const Duration(milliseconds: 200))));
+      expect(durations, isNot(contains(const Duration(milliseconds: 500))));
       for (final step in SynapseMotion.steps) {
         expect(
           step.duration,

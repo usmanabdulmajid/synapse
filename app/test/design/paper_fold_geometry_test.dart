@@ -310,13 +310,19 @@ void main() {
         ).fold,
         closeTo(42.4264, 1e-4),
       );
+
       expect(
         PaperFold.forPointer(
           size: cardSize,
-          pointer: const Offset(240, 60),
+          pointer: const Offset(0, 120),
         ).fold,
         closeTo(SynapsePaper.maxFold(cardSize.width, cardSize.height), 1e-9),
         reason: 'a fold past the cap must stop at the cap',
+      );
+
+      expect(
+        SynapsePaper.maxFold(cardSize.width, cardSize.height),
+        lessThan(cardSize.height / 1.4142135623730951),
       );
       expect(resting.isResting, isTrue);
       expect(
@@ -444,6 +450,29 @@ void main() {
         expect(SynapsePaper.cardHeight, greaterThanOrEqualTo(140));
       },
     );
+
+    test('the crease reaches the lower region of the card at its cap', () {
+      final capped = PaperFold.forTravel(
+        size: sheet,
+        travel: Offset(0, span * 4),
+      );
+      expect(capped.fold, closeTo(max, 1e-9));
+      expect(
+        capped.crease.to.dy,
+        closeTo(SynapsePaper.maxFoldRatio * sheet.height, 1e-9),
+      );
+      expect(capped.crease.to.dy, closeTo(0.9 * 210, 1e-9));
+
+      expect(capped.crease.to.dy, greaterThan(sheet.height * 0.8));
+      expect(capped.crease.to.dy, lessThan(sheet.height));
+      expect(capped.foldedCorner.dy, lessThan(sheet.height));
+      expect(capped.isAttached, isTrue);
+      expect(capped.isSimple, isTrue);
+
+      const oldCap = 160 / 2 * 0.85;
+      expect(capped.fold, greaterThan(oldCap));
+      expect(sheet.height / 2 * 0.85, lessThan(max));
+    });
 
     test('the range is traversed once, monotonically', () {
       var previous = double.negativeInfinity;

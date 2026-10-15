@@ -38,7 +38,7 @@ final List<_State> _states = [
       ],
     ),
 
-    const Size(400, 400),
+    const Size(400, 440),
   ),
   _State(
     'uncited',

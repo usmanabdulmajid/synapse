@@ -60,6 +60,7 @@ Future<void> dragCardOnto(
   final circle = layout.circleOf(action);
 
   final gesture = await tester.startGesture(sheet.center);
+  await tester.pump(SynapseMotion.foldArm + const Duration(milliseconds: 40));
   await tester.pump();
   await gesture.moveTo(
     sheet.topLeft + Offset(sheet.width * 0.2, sheet.height / 2),

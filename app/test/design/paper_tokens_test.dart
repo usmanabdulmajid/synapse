@@ -20,7 +20,7 @@ void main() {
     test('the inventory is exactly the published paper values', () {
       const expected = <String, double>{
         'restingFoldRatio': 0.15,
-        'maxFoldRatio': 0.85,
+        'maxFoldRatio': 0.9,
         'backLift': 0.06,
         'creaseOpacity': 0.16,
         'creaseWidth': 1,
@@ -46,16 +46,23 @@ void main() {
       () {
         expect(SynapsePaper.restingFold(140), closeTo(21, 1e-9));
         expect(SynapsePaper.restingFold(120), closeTo(18, 1e-9));
+        expect(SynapsePaper.restingFold(210), closeTo(31.5, 1e-9));
 
-        expect(SynapsePaper.maxFold(360, 120), closeTo(51, 1e-9));
+        expect(SynapsePaper.maxFold(360, 120), closeTo(76.3675, 1e-3));
 
         expect(SynapsePaper.maxFold(80, 120), closeTo(40, 1e-9));
 
-        for (final height in [48.0, 120.0, 200.0]) {
+        const sheetHeight = SynapsePaper.cardHeight;
+        final cap = SynapsePaper.maxFold(360, sheetHeight);
+        expect(cap, closeTo(sheetHeight / 1.4142135623730951 * 0.9, 1e-9));
+        expect(cap * 1.4142135623730951, closeTo(0.9 * sheetHeight, 1e-9));
+        expect(cap * 1.4142135623730951, greaterThan(sheetHeight * 0.8));
+
+        for (final height in [48.0, 120.0, 210.0, 400.0]) {
           for (final width in [60.0, 200.0, 400.0]) {
             expect(
               SynapsePaper.maxFold(width, height),
-              lessThan(height / 2),
+              lessThan(height / 1.4142135623730951),
               reason:
                   'a fold could reach the far edge of a $width x $height card',
             );

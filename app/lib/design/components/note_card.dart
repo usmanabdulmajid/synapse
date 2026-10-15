@@ -60,6 +60,10 @@ class _NoteCardState extends State<NoteCard>
     with SingleTickerProviderStateMixin {
   double? _fold;
 
+  bool _armed = false;
+
+  bool _movedBeyondArm = false;
+
   bool _dragging = false;
 
   NoteCardAction? _active;
@@ -171,22 +175,31 @@ class _NoteCardState extends State<NoteCard>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              GestureDetector(
+              RawGestureDetector(
                 key: noteCardGestureKey,
                 behavior: HitTestBehavior.deferToChild,
                 excludeFromSemantics: true,
+                gestures: widget.foldEnabled
+                    ? <Type, GestureRecognizerFactory>{
+                        LongPressGestureRecognizer:
+                            GestureRecognizerFactoryWithHandlers<
+                              LongPressGestureRecognizer
+                            >(
+                              () => LongPressGestureRecognizer(
+                                duration: SynapseMotion.foldArm,
+                              ),
+                              (recognizer) {
+                                recognizer.onLongPressStart = _arm;
+                                recognizer.onLongPressMoveUpdate = (details) =>
+                                    _dragTo(details.localPosition);
+                                recognizer.onLongPressEnd = (_) => _release();
 
-                dragStartBehavior: DragStartBehavior.down,
-                onHorizontalDragStart: widget.foldEnabled
-                    ? (details) => _dragTo(details.localPosition, start: true)
-                    : null,
-                onHorizontalDragUpdate: widget.foldEnabled
-                    ? (details) => _dragTo(details.localPosition)
-                    : null,
-                onHorizontalDragCancel: widget.foldEnabled ? _release : null,
-                onHorizontalDragEnd: widget.foldEnabled
-                    ? (_) => _release()
-                    : null,
+                                recognizer.onLongPressCancel = () =>
+                                    _release(cancelled: true);
+                              },
+                            ),
+                      }
+                    : const <Type, GestureRecognizerFactory>{},
                 child: CustomPaint(
                   key: _paperKey,
                   painter: NoteCardPaperPainter(
@@ -234,24 +247,33 @@ class _NoteCardState extends State<NoteCard>
     );
   }
 
-  void _dragTo(Offset pointer, {bool start = false}) {
+  void _arm(LongPressStartDetails details) {
     if (!mounted || _size.isEmpty) return;
-    if (start) {
-      _dispatched = false;
-      _dragStart = pointer;
 
-      _foldReset.stop();
-      _resetFrom = null;
-      _foldAtStart = _fold ?? SynapsePaper.restingFold(_size.height);
-    }
+    _dispatched = false;
+    _dragStart = details.localPosition;
+    _foldReset.stop();
+    _resetFrom = null;
+    _foldAtStart = _fold ?? SynapsePaper.restingFold(_size.height);
+    _armed = true;
+    _movedBeyondArm = false;
+  }
+
+  void _dragTo(Offset pointer) {
+    if (!mounted || _size.isEmpty || !_armed) return;
     final origin = _dragStart ?? pointer;
+    final travel = pointer - origin;
+    if (!_movedBeyondArm) {
+      if (travel.distance <= kTouchSlop) return;
+      _movedBeyondArm = true;
+    }
     final next = PaperFold.forTravel(
       size: _size,
-      travel: pointer - origin,
+      travel: travel,
       folded: _foldAtStart,
     ).fold;
     final target = _targetAt(pointer);
-    if (next == _fold && target == _active && !start) return;
+    if (next == _fold && target == _active) return;
     setState(() {
       _dragging = true;
       _fold = next;
@@ -277,18 +299,29 @@ class _NoteCardState extends State<NoteCard>
     }
   }
 
-  void _release() {
+  void _release({bool cancelled = false}) {
     if (!mounted) return;
+    if (!_armed && !_dragging) return;
     final action = _active;
+    final longPress = !cancelled && _armed && !_movedBeyondArm;
     setState(() {
+      _armed = false;
+      _movedBeyondArm = false;
       _dragging = false;
       _active = null;
       _dragStart = null;
     });
     _startFoldReset();
-    if (action == null || _dispatched) return;
-    _dispatched = true;
-    _run(action);
+    if (_dispatched) return;
+    if (action != null) {
+      _dispatched = true;
+      _run(action);
+      return;
+    }
+    if (longPress && widget.onLongPress != null) {
+      _dispatched = true;
+      widget.onLongPress!();
+    }
   }
 
   void _startFoldReset() {
