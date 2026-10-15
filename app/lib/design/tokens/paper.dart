@@ -25,24 +25,21 @@ abstract final class SynapsePaper {
 
   static const double restingFoldRatio = 0.15;
 
-  static const double foldTravelRatio = 0.45;
-
-  static double foldTravelSpan(double width) =>
-      _root2 * width * foldTravelRatio;
-
   static double restingFold(double height) => height * restingFoldRatio;
 
-  static double maxFold(double width, double height) {
-    final byWidth = width / 2;
-    final byHeight = height / _root2;
-    return byHeight < byWidth ? byHeight : byWidth;
+  static double restingLeg(Size size) {
+    final leg = _root2 * restingFold(size.height);
+    final fit = math.min(size.width, size.height);
+    return leg < fit ? leg : fit;
   }
 
-  static double foldProgress(double width, Offset travel) {
-    final span = foldTravelSpan(width);
-    if (span <= 0) return 0;
-    return (((travel.dy - travel.dx) / _root2) / span).clamp(0.0, 1.0);
+  static Offset restingTravel(Size size) {
+    final leg = restingLeg(size);
+    return Offset(-leg, leg);
   }
+
+  static Offset restingCorner(Size size) =>
+      Offset(size.width, 0) + restingTravel(size);
 
   static const double backLift = 0.06;
 
@@ -68,62 +65,56 @@ abstract final class SynapsePaper {
 
 @immutable
 final class PaperFold {
-  PaperFold({required this.size, required double fold})
-    : fold = fold.clamp(
-        SynapsePaper.restingFold(size.height),
-        SynapsePaper.maxFold(size.width, size.height),
-      );
+  PaperFold({required this.size, required Offset foldedCorner})
+    : foldedCorner = _clampFoldedCorner(foldedCorner, size);
 
   factory PaperFold.resting(Size size) =>
-      PaperFold(size: size, fold: SynapsePaper.restingFold(size.height));
+      PaperFold(size: size, foldedCorner: SynapsePaper.restingCorner(size));
 
   factory PaperFold.forTravel({
     required Size size,
     required Offset travel,
-    double? folded,
+    Offset? foldedCorner,
   }) {
-    final from = folded ?? SynapsePaper.restingFold(size.height);
-    final remaining = SynapsePaper.maxFold(size.width, size.height) - from;
-    return PaperFold(
-      size: size,
-      fold: from + SynapsePaper.foldProgress(size.width, travel) * remaining,
-    );
-  }
-
-  factory PaperFold.forPointer({required Size size, required Offset pointer}) {
-    final travelled = ((size.width - pointer.dx) + pointer.dy) / _diagonal;
-    final resting = SynapsePaper.restingFold(size.height);
-    return PaperFold(
-      size: size,
-      fold: travelled < resting ? resting : travelled,
-    );
+    final from = foldedCorner ?? SynapsePaper.restingCorner(size);
+    return PaperFold(size: size, foldedCorner: from + travel);
   }
 
   final Size size;
 
-  final double fold;
+  final Offset foldedCorner;
 
   Offset get corner => Offset(size.width, 0);
 
-  Offset get foldedCorner => Offset(size.width - _root2 * fold, _root2 * fold);
+  Offset get travel => foldedCorner - corner;
 
-  double get travel => _root2 * fold;
+  bool get isResting =>
+      (foldedCorner - SynapsePaper.restingCorner(size)).distance <= 1e-9;
 
-  PaperCrease get crease => PaperCrease(
-    Offset(size.width - _root2 * fold, 0),
-    Offset(size.width, _root2 * fold),
-  );
+  PaperCrease get crease {
+    final t = travel;
+    final l2 = t.dx * t.dx + t.dy * t.dy;
+    return PaperCrease(
+      Offset(size.width + l2 / (2 * t.dx), 0),
+      Offset(size.width, l2 / (2 * t.dy)),
+    );
+  }
 
-  bool get isResting => fold <= SynapsePaper.restingFold(size.height) + 1e-9;
-
-  double get foldArea => fold * fold;
+  double get foldArea {
+    final topLeg = size.width - crease.from.dx;
+    final rightLeg = crease.to.dy;
+    return topLeg * rightLeg / 2;
+  }
 
   double foldedArea(Size against) {
-    if (foldedCorner.dy <= against.height &&
-        foldedCorner.dx >= 0 &&
-        foldedCorner.dx <= against.width) {
-      return foldArea;
-    }
+    final inside = [foldedCorner, crease.from, crease.to].every(
+      (point) =>
+          point.dx >= -1e-9 &&
+          point.dx <= against.width + 1e-9 &&
+          point.dy >= -1e-9 &&
+          point.dy <= against.height + 1e-9,
+    );
+    if (inside) return foldArea;
     return _clippedArea(against);
   }
 
@@ -186,11 +177,14 @@ final class PaperFold {
     );
   }
 
-  bool get isSimple =>
-      foldArea > 0 &&
-      foldedCorner.dy < size.height &&
-      foldedCorner.dx > 0 &&
-      foldedCorner.dx <= size.width;
+  bool get isSimple {
+    final t = travel;
+    return t.dx < 0 &&
+        t.dy > 0 &&
+        foldArea > 0 &&
+        crease.from.dx >= -1e-9 &&
+        crease.to.dy <= size.height + 1e-9;
+  }
 
   Path bodyPath(Radius corner) {
     final silhouette = Path()
@@ -204,22 +198,28 @@ final class PaperFold {
 
   Path flapPath(Radius corner) => Path()..addPolygon(_flapTriangle(), true);
 
-  List<Offset> _removedTriangle() => [
-    Offset(size.width - _root2 * fold, 0),
-    corner,
-    Offset(size.width, _root2 * fold),
-  ];
+  List<Offset> _removedTriangle() => [crease.from, corner, crease.to];
 
-  List<Offset> _flapTriangle() => [
-    reflectionOf(Offset(size.width - _root2 * fold, 0)),
-    reflectionOf(corner),
-    reflectionOf(Offset(size.width, _root2 * fold)),
-  ];
+  List<Offset> _flapTriangle() => [crease.from, foldedCorner, crease.to];
+
+  static Offset _clampFoldedCorner(Offset foldedCorner, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final a = SynapsePaper.restingLeg(size);
+    final ty = foldedCorner.dy.clamp(a, math.min(h, w)).toDouble();
+    final tx = foldedCorner.dx - w;
+    final txsq = w * w - ty * ty;
+    final tysq = h * h - (ty - h) * (ty - h);
+    final txLow = math.max(-w, -math.sqrt(tysq < 0 ? 0.0 : tysq));
+    final txHigh = math.min(-a, -w + math.sqrt(txsq < 0 ? 0.0 : txsq));
+    final lower = math.min(txLow, txHigh);
+    final upper = math.max(txLow, txHigh);
+    final txc = tx.clamp(lower, upper).toDouble();
+    return Offset(w + txc, ty);
+  }
 }
 
 final double _root2 = math.sqrt(2);
-
-final double _diagonal = 2 * _root2;
 
 @immutable
 final class PaperCrease {

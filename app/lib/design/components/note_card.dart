@@ -58,7 +58,7 @@ final Map<NoteCardAction, CustomSemanticsAction> _actionNames = {
 
 class _NoteCardState extends State<NoteCard>
     with SingleTickerProviderStateMixin {
-  double? _fold;
+  Offset? _foldedCorner;
 
   bool _armed = false;
 
@@ -72,14 +72,14 @@ class _NoteCardState extends State<NoteCard>
 
   Offset? _dragStart;
 
-  double? _foldAtStart;
+  Offset? _foldedCornerAtStart;
 
   late final AnimationController _foldReset = AnimationController(
     vsync: this,
     duration: SynapseMotion.foldReset,
   )..addListener(_onFoldReset);
 
-  Tween<double>? _resetFrom;
+  Tween<Offset>? _resetFrom;
 
   final GlobalKey _paperKey = GlobalKey(debugLabel: 'note card paper');
 
@@ -92,10 +92,13 @@ class _NoteCardState extends State<NoteCard>
 
   bool get _revealed => _dragging && _actions.isNotEmpty;
 
-  PaperFold get _geometry => PaperFold(
-    size: _size.isEmpty ? const Size(1, 1) : _size,
-    fold: _fold ?? SynapsePaper.restingFold(_size.height),
-  );
+  PaperFold get _geometry {
+    final size = _size.isEmpty ? const Size(1, 1) : _size;
+    return PaperFold(
+      size: size,
+      foldedCorner: _foldedCorner ?? SynapsePaper.restingCorner(size),
+    );
+  }
 
   void _measure() {
     final box = _paperKey.currentContext?.findRenderObject();
@@ -115,12 +118,12 @@ class _NoteCardState extends State<NoteCard>
     if (from == null || !mounted) return;
     if (_foldReset.status == AnimationStatus.completed) {
       setState(() {
-        _fold = null;
+        _foldedCorner = null;
         _resetFrom = null;
       });
       return;
     }
-    setState(() => _fold = from.transform(_foldReset.value));
+    setState(() => _foldedCorner = from.transform(_foldReset.value));
   }
 
   @override
@@ -214,7 +217,7 @@ class _NoteCardState extends State<NoteCard>
                     radius: const Radius.circular(SynapseRadius.lg),
                   ),
                   child: ClipPath(
-                    clipper: NoteCardPaperClipper(geometry.fold),
+                    clipper: NoteCardPaperClipper(_foldedCorner),
 
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(
@@ -254,7 +257,7 @@ class _NoteCardState extends State<NoteCard>
     _dragStart = details.localPosition;
     _foldReset.stop();
     _resetFrom = null;
-    _foldAtStart = _fold ?? SynapsePaper.restingFold(_size.height);
+    _foldedCornerAtStart = _foldedCorner ?? SynapsePaper.restingCorner(_size);
     _armed = true;
     _movedBeyondArm = false;
   }
@@ -270,13 +273,13 @@ class _NoteCardState extends State<NoteCard>
     final next = PaperFold.forTravel(
       size: _size,
       travel: travel,
-      folded: _foldAtStart,
-    ).fold;
+      foldedCorner: _foldedCornerAtStart,
+    ).foldedCorner;
     final target = _targetAt(pointer);
-    if (next == _fold && target == _active) return;
+    if (next == _foldedCorner && target == _active) return;
     setState(() {
       _dragging = true;
-      _fold = next;
+      _foldedCorner = next;
       _active = target;
     });
   }
@@ -325,32 +328,33 @@ class _NoteCardState extends State<NoteCard>
   }
 
   void _startFoldReset() {
-    final from = _fold;
-    _foldAtStart = null;
+    final from = _foldedCorner;
+    _foldedCornerAtStart = null;
     if (from == null) return;
-    final resting = SynapsePaper.restingFold(_size.height);
-    if (from <= resting) {
-      setState(() => _fold = null);
+    final resting = SynapsePaper.restingCorner(_size);
+    if ((from - resting).distance <= 1e-9) {
+      setState(() => _foldedCorner = null);
       return;
     }
-    _resetFrom = Tween<double>(begin: from, end: resting);
+    _resetFrom = Tween<Offset>(begin: from, end: resting);
     _foldReset.forward(from: 0);
   }
 }
 
 class NoteCardPaperClipper extends CustomClipper<Path> {
-  const NoteCardPaperClipper(this.fold);
+  const NoteCardPaperClipper(this.foldedCorner);
 
-  final double? fold;
+  final Offset? foldedCorner;
 
   @override
   Path getClip(Size size) => PaperFold(
     size: size,
-    fold: fold ?? SynapsePaper.restingFold(size.height),
+    foldedCorner: foldedCorner ?? SynapsePaper.restingCorner(size),
   ).bodyPath(const Radius.circular(SynapseRadius.lg));
 
   @override
-  bool shouldReclip(NoteCardPaperClipper oldClipper) => oldClipper.fold != fold;
+  bool shouldReclip(NoteCardPaperClipper oldClipper) =>
+      oldClipper.foldedCorner != foldedCorner;
 }
 
 class NoteCardPaperPainter extends CustomPainter {
@@ -426,7 +430,7 @@ class NoteCardPaperPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(NoteCardPaperPainter oldDelegate) =>
-      oldDelegate.geometry.fold != geometry.fold ||
+      oldDelegate.geometry.foldedCorner != geometry.foldedCorner ||
       oldDelegate.geometry.size != geometry.size ||
       oldDelegate.paper != paper ||
       oldDelegate.back != back ||

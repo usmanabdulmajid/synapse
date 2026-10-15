@@ -85,6 +85,11 @@ List<PaintedOp> paint(PaperFold geometry, Brightness brightness) {
 
 const Size cardSize = Size(360, 80);
 
+const double _root2 = 1.4142135623730951;
+
+Offset diagonalFoldedCorner(double fold) =>
+    Offset(cardSize.width - _root2 * fold, _root2 * fold);
+
 void main() {
   group('the paper the painter lays down', () {
     test("is the card's own surface role, in both modes", () {
@@ -92,7 +97,10 @@ void main() {
         final colors = brightness == Brightness.light
             ? SynapseColors.light()
             : SynapseColors.dark();
-        final ops = paint(PaperFold(size: cardSize, fold: 20), brightness);
+        final ops = paint(
+          PaperFold(size: cardSize, foldedCorner: diagonalFoldedCorner(20)),
+          brightness,
+        );
 
         expect(ops, isNotEmpty, reason: '$brightness: nothing was painted');
         expect(
@@ -111,7 +119,10 @@ void main() {
         final colors = brightness == Brightness.light
             ? SynapseColors.light()
             : SynapseColors.dark();
-        final geometry = PaperFold(size: cardSize, fold: 20);
+        final geometry = PaperFold(
+          size: cardSize,
+          foldedCorner: diagonalFoldedCorner(20),
+        );
         final ops = paint(geometry, brightness);
 
         final back = SynapsePaper.back(colors.surface, colors).toARGB32();
@@ -144,7 +155,10 @@ void main() {
         final colors = brightness == Brightness.light
             ? SynapseColors.light()
             : SynapseColors.dark();
-        final geometry = PaperFold(size: cardSize, fold: 20);
+        final geometry = PaperFold(
+          size: cardSize,
+          foldedCorner: diagonalFoldedCorner(20),
+        );
         final ops = paint(geometry, brightness);
 
         final crease = SynapsePaper.crease(colors.surface, colors).toARGB32();
@@ -162,7 +176,10 @@ void main() {
 
     test('casts the shadow onto the sheet, not onto the flap', () {
       final colors = SynapseColors.light();
-      final geometry = PaperFold(size: cardSize, fold: 20);
+      final geometry = PaperFold(
+        size: cardSize,
+        foldedCorner: diagonalFoldedCorner(20),
+      );
       final ops = paint(geometry, Brightness.light);
 
       final shadow = SynapsePaper.creaseShadow(
@@ -215,7 +232,7 @@ void main() {
     test('a deeper fold moves the crease and the folded surface with it', () {
       PaintedOp flapAt(double fold) =>
           paint(
-            PaperFold(size: cardSize, fold: fold),
+            PaperFold(size: cardSize, foldedCorner: diagonalFoldedCorner(fold)),
             Brightness.light,
           ).firstWhere(
             (op) =>
@@ -223,8 +240,10 @@ void main() {
                 op.clips.single.getBounds() == op.path.getBounds() &&
                 op.path.getBounds().width < cardSize.width / 2,
           );
-      PaintedOp creaseAt(double fold) =>
-          paint(PaperFold(size: cardSize, fold: fold), Brightness.light).last;
+      PaintedOp creaseAt(double fold) => paint(
+        PaperFold(size: cardSize, foldedCorner: diagonalFoldedCorner(fold)),
+        Brightness.light,
+      ).last;
 
       expect(flapAt(16).path.getBounds(), isNot(flapAt(30).path.getBounds()));
 
@@ -239,7 +258,10 @@ void main() {
         reason: 'the crease did not move with the fold',
       );
 
-      final geometry = PaperFold(size: cardSize, fold: 30);
+      final geometry = PaperFold(
+        size: cardSize,
+        foldedCorner: diagonalFoldedCorner(30),
+      );
       final expected = ui.Rect.fromLTRB(
         geometry.foldedCorner.dx,
         0,

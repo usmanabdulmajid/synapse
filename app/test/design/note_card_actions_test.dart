@@ -509,7 +509,7 @@ void main() {
         final gesture = await dragOnto(tester, NoteCardAction.delete);
         await tester.pump(SynapseMotion.highlight);
         expect(activeActions(tester), {NoteCardAction.delete});
-        final folded = painterOf(tester).geometry.fold;
+        final folded = painterOf(tester).geometry.foldedCorner;
 
         final remove = circleOf(tester, NoteCardAction.delete);
         await gesture.moveTo(
@@ -528,7 +528,11 @@ void main() {
         expect(labelOpacity(tester, NoteCardAction.delete), 0.0);
         expect(labelOpacity(tester, NoteCardAction.share), 0.0);
 
-        expect(painterOf(tester).geometry.fold, isNot(closeTo(folded, 1e-9)));
+        expect(
+          (painterOf(tester).geometry.foldedCorner - folded).distance,
+          greaterThan(1e-9),
+          reason: 'clearing the target stopped the fold',
+        );
         expect(painterOf(tester).geometry.isResting, isFalse);
 
         await gesture.up();

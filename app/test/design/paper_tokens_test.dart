@@ -1,6 +1,6 @@
 library;
 
-import 'dart:ui' show Color;
+import 'dart:ui' show Color, Size;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/design/design.dart';
@@ -20,7 +20,6 @@ void main() {
     test('the inventory is exactly the published paper values', () {
       const expected = <String, double>{
         'restingFoldRatio': 0.15,
-        'foldTravelRatio': 0.45,
         'backLift': 0.06,
         'creaseOpacity': 0.16,
         'creaseWidth': 1,
@@ -30,7 +29,6 @@ void main() {
 
       final actual = <String, double>{
         'restingFoldRatio': SynapsePaper.restingFoldRatio,
-        'foldTravelRatio': SynapsePaper.foldTravelRatio,
         'backLift': SynapsePaper.backLift,
         'creaseOpacity': SynapsePaper.creaseOpacity,
         'creaseWidth': SynapsePaper.creaseWidth,
@@ -41,59 +39,39 @@ void main() {
       expect(actual, expected);
     });
 
-    test('the span is the diagonal travel the foldTravelRatio names', () {
-      expect(SynapsePaper.foldTravelSpan(360), closeTo(229.1026, 1e-4));
-      expect(
-        SynapsePaper.foldTravelSpan(360),
-        closeTo(1.4142135623730951 * 162, 1e-9),
-      );
-      expect(SynapsePaper.foldTravelSpan(0), 0);
-    });
-
-    test('the resting fold scales with the card, and the cap with the card', () {
+    test('the resting corner scales with the card, and fits it', () {
       expect(SynapsePaper.restingFold(140), closeTo(21, 1e-9));
       expect(SynapsePaper.restingFold(120), closeTo(18, 1e-9));
       expect(SynapsePaper.restingFold(210), closeTo(31.5, 1e-9));
 
-      expect(SynapsePaper.maxFold(360, 120), closeTo(84.8528, 1e-4));
+      const leg120 = 18 * 1.4142135623730951;
       expect(
-        SynapsePaper.maxFold(360, 120),
-        closeTo(120 / 1.4142135623730951, 1e-9),
+        SynapsePaper.restingLeg(const Size(360, 120)),
+        closeTo(leg120, 1e-9),
       );
+      final travel = SynapsePaper.restingTravel(const Size(360, 120));
+      expect(travel.dx, closeTo(-leg120, 1e-9));
+      expect(travel.dy, closeTo(leg120, 1e-9));
+      final corner = SynapsePaper.restingCorner(const Size(360, 120));
+      expect(corner.dx, closeTo(360 - leg120, 1e-9));
+      expect(corner.dy, closeTo(leg120, 1e-9));
 
-      expect(SynapsePaper.maxFold(80, 120), closeTo(40, 1e-9));
-
-      const sheetHeight = SynapsePaper.cardHeight;
-      final cap = SynapsePaper.maxFold(360, sheetHeight);
-      expect(cap, closeTo(sheetHeight / 1.4142135623730951, 1e-9));
-      expect(cap * 1.4142135623730951, closeTo(sheetHeight, 1e-9));
-
-      final oldCap = sheetHeight / 1.4142135623730951 * 0.9;
-      expect(oldCap, closeTo(133.6432, 1e-4));
-      expect(cap, greaterThan(oldCap));
-      expect(cap - oldCap, closeTo(14.8492, 1e-4));
+      final narrowLeg = SynapsePaper.restingLeg(const Size(20, 210));
+      expect(narrowLeg, lessThanOrEqualTo(20));
+      expect(
+        SynapsePaper.restingCorner(const Size(20, 210)).dx,
+        inInclusiveRange(0, 20),
+      );
+      expect(
+        SynapsePaper.restingCorner(const Size(20, 210)).dy,
+        inInclusiveRange(0, 210),
+      );
 
       for (final height in [48.0, 120.0, 210.0, 400.0]) {
         for (final width in [60.0, 200.0, 400.0]) {
-          expect(
-            SynapsePaper.maxFold(width, height),
-            lessThanOrEqualTo(height / 1.4142135623730951),
-            reason:
-                'a fold could reach past the far edge of a $width x $height card',
-          );
-          expect(
-            SynapsePaper.maxFold(width, height),
-            lessThanOrEqualTo(width / 2),
-          );
-          expect(SynapsePaper.restingFold(height), greaterThan(0));
-
-          if (width >= SynapsePaper.restingFold(height) * 2) {
-            expect(
-              SynapsePaper.restingFold(height),
-              lessThanOrEqualTo(SynapsePaper.maxFold(width, height)),
-              reason: 'the resting corner is above the cap on $width x $height',
-            );
-          }
+          final corner = SynapsePaper.restingCorner(Size(width, height));
+          expect(corner.dx, inInclusiveRange(0, width));
+          expect(corner.dy, inInclusiveRange(0, height));
         }
       }
     });
