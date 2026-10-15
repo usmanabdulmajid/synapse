@@ -27,20 +27,21 @@ abstract final class SynapsePaper {
 
   static const double foldTravelRatio = 0.45;
 
+  static double foldTravelSpan(double width) =>
+      _root2 * width * foldTravelRatio;
+
   static double restingFold(double height) => height * restingFoldRatio;
 
-  static const double maxFoldRatio = 0.9;
-
   static double maxFold(double width, double height) {
-    final byHeight = height / _root2 * maxFoldRatio;
     final byWidth = width / 2;
+    final byHeight = height / _root2;
     return byHeight < byWidth ? byHeight : byWidth;
   }
 
   static double foldProgress(double width, Offset travel) {
-    final span = width * foldTravelRatio;
+    final span = foldTravelSpan(width);
     if (span <= 0) return 0;
-    return ((travel.dy - travel.dx) / span).clamp(0.0, 1.0);
+    return (((travel.dy - travel.dx) / _root2) / span).clamp(0.0, 1.0);
   }
 
   static const double backLift = 0.06;

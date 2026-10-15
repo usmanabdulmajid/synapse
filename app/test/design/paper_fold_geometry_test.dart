@@ -322,7 +322,12 @@ void main() {
 
       expect(
         SynapsePaper.maxFold(cardSize.width, cardSize.height),
-        lessThan(cardSize.height / 1.4142135623730951),
+        lessThanOrEqualTo(cardSize.height / 1.4142135623730951),
+      );
+      expect(
+        SynapsePaper.maxFold(cardSize.width, cardSize.height) *
+            1.4142135623730951,
+        closeTo(cardSize.height, 1e-9),
       );
       expect(resting.isResting, isTrue);
       expect(
@@ -412,10 +417,12 @@ void main() {
       expect(small.size.width / small.size.height, cardRatio);
 
       final tiny = PaperFold.forPointer(
-        size: const Size(40, 20),
+        size: const Size(40, 30),
         pointer: const Offset(-10, 30),
       );
-      expect(tiny.fold, closeTo(SynapsePaper.maxFold(40, 20), 1e-9));
+      expect(tiny.fold, closeTo(SynapsePaper.maxFold(40, 30), 1e-9));
+      expect(tiny.fold, closeTo(20, 1e-9));
+      expect(tiny.foldedCorner.dy, lessThan(30));
       expect(tiny.isAttached, isTrue);
       expect(tiny.isSimple, isTrue);
     });
@@ -425,7 +432,16 @@ void main() {
     const sheet = Size(360, SynapsePaper.cardHeight);
     final resting = SynapsePaper.restingFold(sheet.height);
     final max = SynapsePaper.maxFold(sheet.width, sheet.height);
-    final span = sheet.width * SynapsePaper.foldTravelRatio;
+
+    final span = SynapsePaper.foldTravelSpan(sheet.width);
+
+    final across = span * _root2;
+
+    Offset downLeft(double d) => Offset(-d / _root2, d / _root2);
+
+    Offset down(double d) => Offset(0, d);
+
+    Offset left(double d) => Offset(-d, 0);
 
     double foldAt(Offset travel, {double? from}) =>
         PaperFold.forTravel(size: sheet, travel: travel, folded: from).fold;
@@ -434,50 +450,183 @@ void main() {
       'a drag uses the whole resting-to-maximum range, and stops at both ends',
       () {
         expect(foldAt(Offset.zero), closeTo(resting, 1e-9));
-        expect(
-          foldAt(Offset(-span * 0.5, 0)),
-          closeTo((resting + max) / 2, 1e-9),
-        );
-        expect(foldAt(Offset(-span, 0)), closeTo(max, 1e-9));
+        expect(foldAt(left(across * 0.5)), closeTo((resting + max) / 2, 1e-9));
+        expect(foldAt(left(across)), closeTo(max, 1e-9));
 
-        expect(foldAt(Offset(0, span)), closeTo(max, 1e-9));
+        expect(foldAt(down(across)), closeTo(max, 1e-9));
 
-        expect(foldAt(Offset(-span * 3, 0)), closeTo(max, 1e-9));
-        expect(foldAt(Offset(span, 0)), closeTo(resting, 1e-9));
-        expect(foldAt(Offset(0, -span)), closeTo(resting, 1e-9));
+        expect(foldAt(left(across * 3)), closeTo(max, 1e-9));
+        expect(foldAt(Offset(across, 0)), closeTo(resting, 1e-9));
+        expect(foldAt(Offset(0, -across)), closeTo(resting, 1e-9));
 
         expect(max - resting, greaterThan(20));
         expect(SynapsePaper.cardHeight, greaterThanOrEqualTo(140));
       },
     );
 
-    test('the crease reaches the lower region of the card at its cap', () {
-      final capped = PaperFold.forTravel(
-        size: sheet,
-        travel: Offset(0, span * 4),
-      );
-      expect(capped.fold, closeTo(max, 1e-9));
-      expect(
-        capped.crease.to.dy,
-        closeTo(SynapsePaper.maxFoldRatio * sheet.height, 1e-9),
-      );
-      expect(capped.crease.to.dy, closeTo(0.9 * 210, 1e-9));
+    test(
+      'a diagonal drag and a square-on drag take comparable finger travel',
+      () {
+        expect(SynapsePaper.cardHeight, 210);
+        expect(span, closeTo(1.4142135623730951 * 0.45 * 360, 1e-9));
+        expect(span, closeTo(229.1026, 1e-4));
+        expect(across, closeTo(324, 1e-9));
 
-      expect(capped.crease.to.dy, greaterThan(sheet.height * 0.8));
-      expect(capped.crease.to.dy, lessThan(sheet.height));
-      expect(capped.foldedCorner.dy, lessThan(sheet.height));
+        expect(span, lessThan(sheet.width / 1.4142135623730951 + sheet.height));
+        for (final fraction in [0.25, 0.5, 0.75, 1.0]) {
+          final diagonal = foldAt(downLeft(span * fraction));
+          final squareOn = foldAt(down(across * fraction));
+          expect(
+            diagonal,
+            closeTo(resting + (max - resting) * fraction, 1e-6),
+            reason: 'a diagonal drag at ${fraction * 100}% did not traverse',
+          );
+          expect(
+            squareOn,
+            closeTo(resting + (max - resting) * fraction, 1e-6),
+            reason: 'a square-on drag at ${fraction * 100}% did not traverse',
+          );
+
+          expect(
+            foldAt(downLeft(span * fraction)),
+            closeTo(foldAt(down(span * fraction * _root2)), 1e-9),
+            reason: 'one pixel of drag is not one pixel of projection',
+          );
+        }
+
+        const oldSpan = 0.45 * 360;
+        expect(oldSpan, closeTo(162, 1e-9));
+        expect(oldSpan / 1.4142135623730951, closeTo(114.55, 1e-2));
+      },
+    );
+
+    test('the crease reaches the card\'s own bottom edge at its cap', () {
+      final capped = PaperFold.forTravel(size: sheet, travel: down(span * 4));
+      expect(capped.fold, closeTo(max, 1e-9));
+      expect(capped.crease.to.dy, closeTo(sheet.height, 1e-9));
+      expect(capped.crease.to.dy, closeTo(210, 1e-9));
+
+      expect(capped.crease.to.dy, greaterThan(0.9 * sheet.height));
+      expect(capped.foldedCorner.dy, lessThanOrEqualTo(sheet.height));
+      expect(capped.foldedCorner.dx, greaterThan(0));
       expect(capped.isAttached, isTrue);
       expect(capped.isSimple, isTrue);
+      expect(capped.foldedArea(sheet), closeTo(capped.foldArea, 1e-6));
 
-      const oldCap = 160 / 2 * 0.85;
-      expect(capped.fold, greaterThan(oldCap));
-      expect(sheet.height / 2 * 0.85, lessThan(max));
+      const inheritedCap = 210 / 1.4142135623730951 * 0.9;
+      expect(inheritedCap, closeTo(133.6432, 1e-4));
+      expect(capped.fold, greaterThan(inheritedCap));
+      expect(
+        max * 1.4142135623730951,
+        greaterThan(inheritedCap * 1.4142135623730951),
+      );
+      expect(
+        max * 1.4142135623730951 - inheritedCap * 1.4142135623730951,
+        closeTo(21, 1e-6),
+      );
+
+      expect(max * 1.4142135623730951, closeTo(sheet.height, 1e-9));
+    });
+
+    test('the geometry is valid at the new maximum, not merely larger', () {
+      expect(max, sheet.height / 1.4142135623730951);
+      expect(max, lessThan(sheet.width / 2));
+      expect(sheet.width / 2 - max, closeTo(31.5076, 1e-4));
+      final extreme = PaperFold(size: sheet, fold: max);
+
+      expect(extreme.isAttached, isTrue);
+      for (final point in [
+        extreme.corner,
+        extreme.foldedCorner,
+        extreme.crease.from,
+        extreme.crease.to,
+      ]) {
+        expect(point.dx, inInclusiveRange(0, sheet.width), reason: '$point');
+        expect(point.dy, inInclusiveRange(0, sheet.height), reason: '$point');
+      }
+      expect(extreme.crease.from.dy, closeTo(0, 1e-9));
+      expect(extreme.crease.to.dx, closeTo(sheet.width, 1e-9));
+
+      expect(extreme.isSimple, isTrue);
+      expect(extreme.foldedCorner.dy, lessThanOrEqualTo(sheet.height));
+      expect(extreme.foldedCorner.dy, lessThan(sheet.height));
+      expect(sheet.height - extreme.foldedCorner.dy, lessThan(1e-9));
+      expect(extreme.foldedCorner.dx, greaterThan(0));
+
+      expect(
+        extreme.foldedCorner.dx,
+        closeTo(sheet.width - sheet.height, 1e-9),
+        reason: 'the corner is not at 360 - 210 on the bottom edge',
+      );
+      expect(extreme.foldedCorner.dx, closeTo(150, 1e-9));
+      expect(extreme.foldArea, closeTo(max * max, 1e-9));
+      expect(extreme.foldArea, closeTo(22050, 1e-3));
+
+      final foldedSide = extreme.sideOfCrease(extreme.foldedCorner);
+      expect(foldedSide, greaterThan(0));
+      expect(extreme.sideOfCrease(const Offset(60, 105)), greaterThan(0));
+      expect(extreme.sideOfCrease(const Offset(355, 3)), lessThan(0));
+      expect(extreme.sideOfCrease(extreme.corner), closeTo(-foldedSide, 1e-6));
+
+      final clipped = Path.combine(
+        PathOperation.intersect,
+        Path()..addRect(Offset.zero & sheet),
+        extreme.flapPath(const Radius.circular(SynapseRadius.lg)),
+      );
+      expect(clipped.getBounds().isEmpty, isFalse);
+      expect(
+        clipped.getBounds().left,
+        greaterThanOrEqualTo(-1e-9),
+        reason: 'the drawn flap left the card',
+      );
+      expect(
+        clipped.getBounds().bottom,
+        lessThanOrEqualTo(sheet.height + 1e-9),
+      );
+      expect(extreme.foldedArea(sheet), closeTo(extreme.foldArea, 1e-6));
+      expect(
+        sheet.width * sheet.height -
+            extreme.foldArea +
+            extreme.foldedArea(sheet),
+        closeTo(sheet.width * sheet.height, 1e-6),
+      );
+
+      expect(extreme.crease.from, offsetCloseTo(const Offset(150, 0), 1e-9));
+      expect(extreme.crease.to, offsetCloseTo(const Offset(360, 210), 1e-9));
+      final along = extreme.crease.to - extreme.crease.from;
+      final intoSheet = Offset(-along.dy, along.dx) / along.distance;
+      expect(
+        extreme.sideOfCrease(extreme.crease.from + intoSheet * 2),
+        greaterThan(0),
+        reason: 'the shadow would fall on the flap rather than the sheet',
+      );
+      for (final point in [
+        extreme.crease.from + intoSheet * SynapsePaper.creaseShadowWidth,
+        extreme.crease.to + intoSheet * SynapsePaper.creaseShadowWidth,
+      ]) {
+        expect(
+          point.dx,
+          inInclusiveRange(0, sheet.width),
+          reason: 'the shadow band left the card at $point',
+        );
+
+        expect(point.dy, greaterThanOrEqualTo(0));
+        expect(
+          point.dy,
+          lessThanOrEqualTo(sheet.height + SynapsePaper.creaseShadowWidth),
+          reason: 'the shadow band is more than its own width off the card',
+        );
+      }
+      expect(
+        extreme.crease.from + intoSheet * SynapsePaper.creaseShadowWidth,
+        offsetCloseTo(const Offset(147.88, 2.12), 1e-2),
+      );
     });
 
     test('the range is traversed once, monotonically', () {
       var previous = double.negativeInfinity;
       for (var step = 0; step <= 24; step++) {
-        final fold = foldAt(Offset(-span * step / 24, 0));
+        final fold = foldAt(left(across * step / 24));
         expect(
           fold,
           greaterThanOrEqualTo(previous),
@@ -492,7 +641,10 @@ void main() {
       for (final width in [180.0, 360.0, 720.0]) {
         const height = SynapsePaper.cardHeight;
         final size = Size(width, height);
-        final travel = Offset(-width * SynapsePaper.foldTravelRatio, 0);
+        final travel = Offset(
+          -SynapsePaper.foldTravelSpan(width) * 1.4142135623730951,
+          0,
+        );
         expect(
           PaperFold.forTravel(size: size, travel: travel).fold,
           closeTo(SynapsePaper.maxFold(width, height), 1e-9),
@@ -523,8 +675,8 @@ void main() {
         }
 
         expect(
-          foldAt(Offset(-span * 0.25, 0)),
-          lessThan(foldAt(Offset(-span * 0.75, 0))),
+          foldAt(Offset(-across * 0.25, 0)),
+          lessThan(foldAt(Offset(-across * 0.75, 0))),
         );
       },
     );
@@ -532,15 +684,15 @@ void main() {
     test('an interrupted return carries on from where it had reached', () {
       final half = (resting + max) / 2;
       expect(foldAt(Offset.zero, from: half), closeTo(half, 1e-9));
-      expect(foldAt(Offset(-span, 0), from: half), closeTo(max, 1e-9));
-      expect(foldAt(Offset(span, 0), from: half), closeTo(half, 1e-9));
+      expect(foldAt(Offset(-across, 0), from: half), closeTo(max, 1e-9));
+      expect(foldAt(Offset(across, 0), from: half), closeTo(half, 1e-9));
     });
 
     test('every fold a drag can name is still an attached, simple fold', () {
       for (var step = -4; step <= 24; step++) {
         for (final travel in [
-          Offset(-span * step / 12, 0),
-          Offset(0, span * step / 12),
+          Offset(-across * step / 12, 0),
+          Offset(0, across * step / 12),
           Offset(-span * step / 24, span * step / 24),
         ]) {
           final geometry = PaperFold.forTravel(size: sheet, travel: travel);

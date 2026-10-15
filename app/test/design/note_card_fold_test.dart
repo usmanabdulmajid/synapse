@@ -133,12 +133,13 @@ void main() {
 
     final sheet = sheetRect(tester);
     final resting = painterOf(tester).geometry.fold;
-    final span = sheet.width * SynapsePaper.foldTravelRatio;
+    final span = SynapsePaper.foldTravelSpan(sheet.width);
+    final across = span * 1.4142135623730951;
     final origin = sheet.center;
 
     final quick = await tester.startGesture(origin);
     await tester.pump(const Duration(milliseconds: 120));
-    await quick.moveTo(origin + Offset(-span * 0.5, 0));
+    await quick.moveTo(origin + Offset(-across * 0.5, 0));
     await tester.pump();
     expect(
       painterOf(tester).geometry.fold,
@@ -149,7 +150,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final held = await press(tester, origin);
-    await held.moveTo(origin + Offset(-span * 0.5, 0));
+    await held.moveTo(origin + Offset(-across * 0.5, 0));
     await tester.pump();
     expect(
       painterOf(tester).geometry.fold,
@@ -180,7 +181,8 @@ void main() {
     );
     final resting = painterOfCard(tester, target).geometry.fold;
     final cap = SynapsePaper.maxFold(sheet.width, sheet.height);
-    final span = sheet.width * SynapsePaper.foldTravelRatio;
+    final span = SynapsePaper.foldTravelSpan(sheet.width);
+    final across = span * 1.4142135623730951;
     final origin = sheet.topLeft + Offset(sheet.width / 2, sheet.height * 0.3);
 
     final gesture = await press(tester, origin);
@@ -190,7 +192,7 @@ void main() {
 
     var previous = resting;
     for (final fraction in [0.25, 0.5, 0.75, 1.0]) {
-      await gesture.moveTo(origin + Offset(0, span * fraction));
+      await gesture.moveTo(origin + Offset(0, across * fraction));
       await tester.pump();
 
       final geometry = painterOfCard(tester, target).geometry;
@@ -217,17 +219,19 @@ void main() {
 
     final geometry = painterOfCard(tester, target).geometry;
     expect(geometry.fold, closeTo(cap, 1e-6));
-    expect(geometry.crease.to.dy, closeTo(0.9 * sheet.height, 1e-6));
+    expect(geometry.crease.to.dy, closeTo(sheet.height, 1e-6));
     expect(
       geometry.crease.to.dy,
-      greaterThan(sheet.height * 0.8),
-      reason: 'the downward drag did not reach the lower region of the card',
+      greaterThan(0.9 * sheet.height),
+      reason: 'the downward drag did not reach the bottom of the card',
     );
 
-    expect(geometry.crease.to.dy, greaterThan(136));
-    expect(geometry.fold, greaterThan(160 / 2 * 0.85));
-    expect(geometry.foldedCorner.dy, lessThan(sheet.height));
-    expect(geometry.crease.to.dy, lessThan(sheet.height));
+    expect(geometry.crease.to.dy, greaterThan(189));
+    expect(geometry.fold, greaterThan(210 / 1.4142135623730951 * 0.9));
+    expect(geometry.foldedCorner.dy, lessThanOrEqualTo(sheet.height));
+    expect(geometry.foldedCorner.dx, greaterThan(0));
+    expect(geometry.isAttached, isTrue);
+    expect(geometry.isSimple, isTrue);
 
     await gesture.up();
     await tester.pumpAndSettle();
@@ -254,14 +258,15 @@ void main() {
     final resting = painterOf(tester).geometry.fold;
     final cap = SynapsePaper.maxFold(sheet.width, sheet.height);
 
-    final span = sheet.width * SynapsePaper.foldTravelRatio;
+    final span = SynapsePaper.foldTravelSpan(sheet.width);
+    final across = span * 1.4142135623730951;
 
     final origin = Offset(sheet.width / 2, sheet.height / 2);
     final gesture = await press(tester, topLeft + origin);
 
     var previous = resting;
     for (final fraction in [0.2, 0.35, 0.5, 0.65, 0.8, 1.0]) {
-      await gesture.moveTo(topLeft + origin + Offset(-span * fraction, 0));
+      await gesture.moveTo(topLeft + origin + Offset(-across * fraction, 0));
       await tester.pump();
 
       final geometry = painterOf(tester).geometry;
@@ -314,13 +319,100 @@ void main() {
     expect(painterOf(tester).geometry.isResting, isTrue);
 
     final second = await press(tester, topLeft + origin);
-    await second.moveTo(topLeft + origin + Offset(-span * 0.6, 0));
+    await second.moveTo(topLeft + origin + Offset(-across * 0.6, 0));
     await tester.pump();
     expect(painterOf(tester).geometry.isResting, isFalse);
     await second.cancel();
     await tester.pump();
     await tester.pumpAndSettle();
     expect(painterOf(tester).geometry.isResting, isTrue);
+  });
+
+  testWidgets('the fold keeps changing across a long diagonal drag', (
+    tester,
+  ) async {
+    await tester.pumpWidget(hosted(card()));
+    await tester.pump();
+
+    final sheet = sheetRect(tester);
+    final topLeft = sheet.topLeft;
+    final resting = painterOf(tester).geometry.fold;
+    final cap = SynapsePaper.maxFold(sheet.width, sheet.height);
+    final span = SynapsePaper.foldTravelSpan(sheet.width);
+    expect(span, closeTo(229.1026, 1e-4));
+
+    final origin = Offset(280, 30);
+
+    Future<double> foldAfter(double d) async {
+      await tester.pumpWidget(hosted(card()));
+      await tester.pumpAndSettle();
+      final gesture = await press(tester, topLeft + origin);
+      await gesture.moveTo(
+        topLeft +
+            origin +
+            Offset(-d / 1.4142135623730951, d / 1.4142135623730951),
+      );
+      await tester.pump();
+      final fold = painterOf(tester).geometry.fold;
+      await gesture.up();
+      await tester.pumpAndSettle();
+      return fold;
+    }
+
+    final early = await foldAfter(115);
+    final middle = await foldAfter(130);
+    final far = await foldAfter(190);
+
+    expect(early, isNot(closeTo(middle, 1e-9)));
+    expect(middle, isNot(closeTo(far, 1e-9)));
+    expect(early, lessThan(middle));
+    expect(middle, lessThan(far));
+
+    expect(far, greaterThan(early + (cap - resting) * 0.2));
+    expect(far, lessThan(cap));
+
+    expect(0.45 * 360 / 1.4142135623730951, closeTo(114.55, 1e-2));
+    expect(early, lessThan(cap));
+  });
+
+  testWidgets('horizontal movement keeps influencing the fold throughout', (
+    tester,
+  ) async {
+    await tester.pumpWidget(hosted(card()));
+    await tester.pump();
+
+    final sheet = sheetRect(tester);
+    final topLeft = sheet.topLeft;
+    final resting = painterOf(tester).geometry.fold;
+
+    Future<double> foldAfter(Offset travel) async {
+      await tester.pumpWidget(hosted(card()));
+      await tester.pumpAndSettle();
+      final origin = const Offset(280, 30);
+      final gesture = await press(tester, topLeft + origin);
+      await gesture.moveTo(topLeft + origin + travel);
+      await tester.pump();
+      final fold = painterOf(tester).geometry.fold;
+      await gesture.up();
+      await tester.pumpAndSettle();
+      return fold;
+    }
+
+    for (final dy in [110.0, 150.0, 190.0]) {
+      final none = await foldAfter(Offset(0, dy));
+      final some = await foldAfter(Offset(-40, dy));
+      final more = await foldAfter(Offset(-80, dy));
+      final reason = 'at dy = $dy';
+      expect(none, greaterThan(resting), reason: reason);
+      expect(some, greaterThan(none), reason: '$reason: dx stopped folding');
+      expect(more, greaterThan(some), reason: '$reason: dx stopped folding');
+
+      expect(
+        some - none,
+        closeTo(more - some, 1e-6),
+        reason: '$reason: dx changed the fold by a different amount',
+      );
+    }
   });
 
   testWidgets('every direction reaches the fold, and none is a special case', (
@@ -333,12 +425,14 @@ void main() {
       await tester.pumpWidget(hosted(card()));
       await tester.pumpAndSettle();
       final sheet = sheetRect(tester);
-      final span = sheet.width * SynapsePaper.foldTravelRatio;
+
+      final span = SynapsePaper.foldTravelSpan(sheet.width);
+      final across = span * 1.4142135623730951;
       final origin = sheet.center;
       restings[name] = painterOf(tester).geometry.fold;
 
       final gesture = await press(tester, origin);
-      await gesture.moveTo(origin + direction * span);
+      await gesture.moveTo(origin + direction * across);
       await tester.pump();
       folds[name] = painterOf(tester).geometry.fold;
       await gesture.up();
@@ -362,16 +456,19 @@ void main() {
     await tester.pumpWidget(hosted(card()));
     await tester.pumpAndSettle();
     final sheet2 = sheetRect(tester);
-    final span2 = sheet2.width * SynapsePaper.foldTravelRatio;
+
+    final span2 = SynapsePaper.foldTravelSpan(sheet2.width);
+    final across2 = span2 * 1.4142135623730951;
     final origin2 = sheet2.center;
     final resting = painterOf(tester).geometry.fold;
     final gesture = await press(tester, origin2);
-    await gesture.moveTo(origin2 + Offset(-span2 * 0.5, 0));
+    await gesture.moveTo(origin2 + Offset(-across2 * 0.5, 0));
     await tester.pump();
     final half = painterOf(tester).geometry.fold;
     expect(half, greaterThan(resting));
+    expect(half, closeTo((resting + cap) / 2, 1e-6));
 
-    await gesture.moveTo(origin2 + Offset(0, -span2));
+    await gesture.moveTo(origin2 + Offset(0, -across2));
     await tester.pump();
     expect(
       painterOf(tester).geometry.fold,
@@ -379,10 +476,10 @@ void main() {
       reason: 'an upward drag did not unfold the card',
     );
 
-    await gesture.moveTo(origin2 + Offset(-span2, 0));
+    await gesture.moveTo(origin2 + Offset(-across2, 0));
     await tester.pump();
     expect(painterOf(tester).geometry.fold, closeTo(cap, 1e-6));
-    await gesture.moveTo(origin2 + Offset(span2, 0));
+    await gesture.moveTo(origin2 + Offset(across2, 0));
     await tester.pump();
     expect(
       painterOf(tester).geometry.fold,
@@ -402,7 +499,8 @@ void main() {
     final sheet = sheetRect(tester).size;
     final resting = SynapsePaper.restingFold(sheet.height);
     final cap = SynapsePaper.maxFold(sheet.width, sheet.height);
-    final span = sheet.width * SynapsePaper.foldTravelRatio;
+    final span = SynapsePaper.foldTravelSpan(sheet.width);
+    final across = span * 1.4142135623730951;
 
     final origins = <Offset>[
       Offset(sheet.width - 12, 12),
@@ -422,7 +520,7 @@ void main() {
 
       final gesture = await press(tester, sheetRect(tester).topLeft + origin);
       await gesture.moveTo(
-        sheetRect(tester).topLeft + origin + Offset(-span * 0.5, 0),
+        sheetRect(tester).topLeft + origin + Offset(-across * 0.5, 0),
       );
       await tester.pump();
       folds.add(painterOf(tester).geometry.fold);
@@ -540,11 +638,12 @@ void main() {
     await tester.pump();
 
     final sheet = sheetRect(tester);
-    final span = sheet.width * SynapsePaper.foldTravelRatio;
+    final span = SynapsePaper.foldTravelSpan(sheet.width);
+    final across = span * 1.4142135623730951;
     final origin = sheet.center;
 
     final folded = await press(tester, origin);
-    await folded.moveTo(origin + Offset(0, span * 0.5));
+    await folded.moveTo(origin + Offset(0, across * 0.5));
     await tester.pump();
     expect(painterOf(tester).geometry.isResting, isFalse);
     await folded.up();
@@ -554,7 +653,7 @@ void main() {
     expect(painterOf(tester).geometry.isResting, isTrue);
 
     final releasing = await press(tester, origin);
-    await releasing.moveTo(origin + Offset(-span, 0));
+    await releasing.moveTo(origin + Offset(-across, 0));
     await tester.pump();
     final layout = NoteCardActionsLayout(
       width: sheet.width,
@@ -737,11 +836,12 @@ void main() {
     await tester.pump();
 
     final sheet = sheetRect(tester);
-    final span = sheet.width * SynapsePaper.foldTravelRatio;
+    final span = SynapsePaper.foldTravelSpan(sheet.width);
+    final across = span * 1.4142135623730951;
     final origin = sheet.center;
 
     final gesture = await press(tester, origin);
-    await gesture.moveTo(origin + Offset(-span * 0.5, 0));
+    await gesture.moveTo(origin + Offset(-across * 0.5, 0));
     await tester.pump();
     final half = painterOf(tester).geometry.fold;
     expect(painterOf(tester).geometry.isResting, isFalse);
@@ -750,7 +850,7 @@ void main() {
     await tester.pump();
     expect(painterOf(tester).geometry.fold, closeTo(half, 1e-6));
 
-    await gesture.moveTo(origin + Offset(-span, 0));
+    await gesture.moveTo(origin + Offset(-across, 0));
     await tester.pump();
     expect(
       painterOf(tester).geometry.fold,
