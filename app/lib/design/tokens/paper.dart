@@ -88,55 +88,135 @@ final class PaperFold {
 
   Offset get travel => foldedCorner - corner;
 
+  Offset get midpoint => corner + travel / 2;
+
   bool get isResting =>
       (foldedCorner - SynapsePaper.restingCorner(size)).distance <= 1e-9;
 
+  List<Offset> get removedRegion => _clipToHalfPlane(_cardCorners());
+
+  List<Offset> get flapRegion => [
+    for (final point in removedRegion) reflectionOf(point),
+  ];
+
   PaperCrease get crease {
-    final t = travel;
-    final l2 = t.dx * t.dx + t.dy * t.dy;
-    return PaperCrease(
-      Offset(size.width + l2 / (2 * t.dx), 0),
-      Offset(size.width, l2 / (2 * t.dy)),
+    final ends = _hinge();
+    var from = ends.$1;
+    var to = ends.$2;
+
+    final along = to - from;
+    final normal = Offset(-along.dy, along.dx);
+    final anchorSide =
+        (corner.dx - from.dx) * normal.dx + (corner.dy - from.dy) * normal.dy;
+    if (anchorSide > 0) {
+      final swap = from;
+      from = to;
+      to = swap;
+    }
+    return PaperCrease(from, to);
+  }
+
+  double get foldArea => _area(removedRegion);
+
+  double foldedArea(Size against) => _area(_clipToRect(flapRegion, against));
+
+  double sideOfCrease(Offset point) =>
+      (point.dx - midpoint.dx) * travel.dx +
+      (point.dy - midpoint.dy) * travel.dy;
+
+  Offset reflectionOf(Offset point) {
+    final lengthSquared = travel.distanceSquared;
+    if (lengthSquared == 0) return point;
+    final onto = point - midpoint;
+    final projection =
+        (onto.dx * travel.dx + onto.dy * travel.dy) / lengthSquared;
+    return point - travel * (2 * projection);
+  }
+
+  bool get isAttached => _onCard(crease.from) && _onCard(crease.to);
+
+  bool get isSimple =>
+      travel.dx < 0 &&
+      travel.dy > 0 &&
+      foldArea > 0 &&
+      removedRegion.length >= 3;
+
+  Path bodyPath(Radius corner) {
+    final silhouette = Path()
+      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, corner));
+    return Path.combine(
+      PathOperation.difference,
+      silhouette,
+      Path()..addPolygon(removedRegion, true),
     );
   }
 
-  double get foldArea {
-    final topLeg = size.width - crease.from.dx;
-    final rightLeg = crease.to.dy;
-    return topLeg * rightLeg / 2;
-  }
+  Path flapPath(Radius corner) => Path()..addPolygon(flapRegion, true);
 
-  double foldedArea(Size against) {
-    final inside = [foldedCorner, crease.from, crease.to].every(
-      (point) =>
-          point.dx >= -1e-9 &&
-          point.dx <= against.width + 1e-9 &&
-          point.dy >= -1e-9 &&
-          point.dy <= against.height + 1e-9,
-    );
-    if (inside) return foldArea;
-    return _clippedArea(against);
-  }
+  List<Offset> _cardCorners() => [
+    Offset.zero,
+    Offset(size.width, 0),
+    Offset(size.width, size.height),
+    Offset(0, size.height),
+  ];
 
-  double _clippedArea(Size against) {
-    final clipped = Path.combine(
-      PathOperation.intersect,
-      Path()..addRect(Offset.zero & against),
-      Path()..addPolygon(_flapTriangle(), true),
-    );
-    final outline = <Offset>[];
-    for (final metric in clipped.computeMetrics()) {
-      const steps = 256;
-      for (var step = 0; step <= steps; step++) {
-        outline.add(
-          metric.getTangentForOffset(metric.length * step / steps)!.position,
-        );
+  List<Offset> _clipToHalfPlane(List<Offset> polygon) {
+    final clipped = <Offset>[];
+    for (var i = 0; i < polygon.length; i++) {
+      final a = polygon[i];
+      final b = polygon[(i + 1) % polygon.length];
+      final onA = sideOfCrease(a);
+      final onB = sideOfCrease(b);
+      if (onA <= 0) clipped.add(a);
+      if ((onA < 0 && onB > 0) || (onA > 0 && onB < 0)) {
+        clipped.add(a + (b - a) * (onA / (onA - onB)));
       }
     }
-    return _shoelace(outline);
+    return clipped;
   }
 
-  static double _shoelace(List<Offset> points) {
+  (Offset, Offset) _hinge() {
+    final corners = _cardCorners();
+    final ends = <Offset>[];
+    for (var i = 0; i < corners.length; i++) {
+      final a = corners[i];
+      final b = corners[(i + 1) % corners.length];
+      final onA = sideOfCrease(a);
+      final onB = sideOfCrease(b);
+      if (onA == 0) {
+        ends.add(a);
+        continue;
+      }
+      if (onB == 0) {
+        ends.add(b);
+        continue;
+      }
+      if (onA.sign == onB.sign) continue;
+      ends.add(a + (b - a) * (onA / (onA - onB)));
+    }
+
+    final distinct = <Offset>[];
+    for (final end in ends) {
+      if (!distinct.any((seen) => (seen - end).distance <= 1e-9)) {
+        distinct.add(end);
+      }
+    }
+    if (distinct.length >= 2) return (distinct.first, distinct[1]);
+
+    var far = corners.first;
+    for (final candidate in corners) {
+      if (sideOfCrease(candidate) > sideOfCrease(far)) far = candidate;
+    }
+    return (distinct.isEmpty ? far : distinct.first, far);
+  }
+
+  bool _onCard(Offset point) =>
+      point.dx >= -1e-9 &&
+      point.dx <= size.width + 1e-9 &&
+      point.dy >= -1e-9 &&
+      point.dy <= size.height + 1e-9;
+
+  static double _area(List<Offset> points) {
     var sum = 0.0;
     for (var i = 0; i < points.length; i++) {
       final a = points[i];
@@ -146,76 +226,61 @@ final class PaperFold {
     return sum.abs() / 2;
   }
 
-  double sideOfCrease(Offset point) {
-    final line = crease;
-    final along = line.to - line.from;
-
-    final normal = Offset(-along.dy, along.dx);
-    return (point - line.from).dx * normal.dx +
-        (point - line.from).dy * normal.dy;
+  static List<Offset> _clipToRect(List<Offset> polygon, Size against) {
+    var result = polygon;
+    for (final side in <double Function(Offset)>[
+      (point) => -point.dx,
+      (point) => point.dx - against.width,
+      (point) => -point.dy,
+      (point) => point.dy - against.height,
+    ]) {
+      if (result.isEmpty) return result;
+      final clipped = <Offset>[];
+      for (var i = 0; i < result.length; i++) {
+        final a = result[i];
+        final b = result[(i + 1) % result.length];
+        final onA = side(a);
+        final onB = side(b);
+        if (onA <= 0) clipped.add(a);
+        if ((onA < 0 && onB > 0) || (onA > 0 && onB < 0)) {
+          clipped.add(a + (b - a) * (onA / (onA - onB)));
+        }
+      }
+      result = clipped;
+    }
+    return result;
   }
-
-  Offset reflectionOf(Offset point) {
-    final line = crease;
-    final along = line.to - line.from;
-    final lengthSquared = along.dx * along.dx + along.dy * along.dy;
-    final onto = point - line.from;
-    final projection =
-        (onto.dx * along.dx + onto.dy * along.dy) / lengthSquared;
-    final foot = line.from + along * projection;
-    return foot * 2 - point;
-  }
-
-  bool get isAttached {
-    return crease.from.dx >= -1e-9 &&
-        crease.from.dx <= size.width + 1e-9 &&
-        crease.to.dy >= -1e-9 &&
-        crease.to.dy <= size.height + 1e-9;
-  }
-
-  bool get isSimple {
-    final t = travel;
-    return t.dx < 0 &&
-        t.dy > 0 &&
-        foldArea > 0 &&
-        crease.from.dx >= -1e-9 &&
-        crease.to.dy <= size.height + 1e-9;
-  }
-
-  Path bodyPath(Radius corner) {
-    final silhouette = Path()
-      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, corner));
-    return Path.combine(
-      PathOperation.difference,
-      silhouette,
-      Path()..addPolygon(_removedTriangle(), true),
-    );
-  }
-
-  Path flapPath(Radius corner) => Path()..addPolygon(_flapTriangle(), true);
-
-  List<Offset> _removedTriangle() => [crease.from, corner, crease.to];
-
-  List<Offset> _flapTriangle() => [crease.from, foldedCorner, crease.to];
 
   static Offset _clampFoldedCorner(Offset foldedCorner, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final a = SynapsePaper.restingLeg(size);
-    final tyMax = 2 * w * w * h / (w * w + h * h);
-    final ty = foldedCorner.dy.clamp(a, tyMax).toDouble();
-    final tx = foldedCorner.dx - w;
-    final txsq = w * w - ty * ty;
-    final tysq = h * h - (ty - h) * (ty - h);
-    final txLow = math.max(
-      -w - math.sqrt(txsq < 0 ? 0.0 : txsq),
-      -math.sqrt(tysq < 0 ? 0.0 : tysq),
+    final anchor = Offset(size.width, 0);
+    final leg = SynapsePaper.restingLeg(size);
+    if (leg <= 0 || size.isEmpty) return SynapsePaper.restingCorner(size);
+
+    final halfLeg = leg / 2;
+    final raw = (foldedCorner - anchor) / 2;
+    var offset = Offset(
+      raw.dx < -halfLeg ? raw.dx : -halfLeg,
+      raw.dy > halfLeg ? raw.dy : halfLeg,
     );
-    final txHigh = math.min(-a, -w + math.sqrt(txsq < 0 ? 0.0 : txsq));
-    final lower = math.min(txLow, txHigh);
-    final upper = math.max(txLow, txHigh);
-    final txc = tx.clamp(lower, upper).toDouble();
-    return Offset(w + txc, ty);
+
+    final restingOffset = SynapsePaper.restingTravel(size) / 2;
+    final drag = offset - restingOffset;
+    final reach = drag.distance;
+    if (reach == 0) return SynapsePaper.restingCorner(size);
+
+    final far = Offset(0, size.height);
+    final centre = (anchor + far) / 2;
+    final radius = (far - anchor).distance / 2;
+    final fromCentre = anchor + restingOffset - centre;
+    final a = reach * reach;
+    final b = 2 * (fromCentre.dx * drag.dx + fromCentre.dy * drag.dy);
+    final c = fromCentre.distanceSquared - radius * radius;
+    final discriminant = b * b - 4 * a * c;
+    if (discriminant > 0) {
+      final exit = (-b + math.sqrt(discriminant)) / (2 * a);
+      if (exit < 1) offset = restingOffset + drag * exit;
+    }
+    return anchor + offset * 2;
   }
 }
 

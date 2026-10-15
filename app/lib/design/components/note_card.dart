@@ -411,6 +411,7 @@ class NoteCardPaperPainter extends CustomPainter {
     canvas.restore();
 
     canvas.save();
+    canvas.clipRect(Offset.zero & size);
     canvas.clipPath(flap);
     canvas.drawPath(flap, Paint()..color = back);
     canvas.restore();
