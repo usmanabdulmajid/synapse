@@ -57,7 +57,7 @@ Future<void> dragCardOnto(
     width: sheet.width,
     actions: NoteCardAction.values,
   );
-  final band = layout.regionOf(action);
+  final circle = layout.circleOf(action);
 
   final gesture = await tester.startGesture(sheet.center);
   await tester.pump();
@@ -67,7 +67,10 @@ Future<void> dragCardOnto(
   await tester.pump();
   await gesture.moveTo(
     sheet.topLeft +
-        Offset((band.start + band.end) / 2, sheet.height + SynapseSpacing.sm),
+        Offset(
+          circle.center.dx,
+          sheet.height + SynapseSpacing.sm + circle.center.dy,
+        ),
   );
   await tester.pumpAndSettle();
   await gesture.up();

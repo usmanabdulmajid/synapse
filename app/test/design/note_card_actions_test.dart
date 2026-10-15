@@ -16,6 +16,19 @@ Widget hosted(Widget child, {List<Widget> below = const <Widget>[]}) =>
       home: Scaffold(body: ListView(children: [child, ...below])),
     );
 
+Widget hostedWidth(double width, Widget child) => MaterialApp(
+  theme: SynapseTheme.light,
+  home: Scaffold(
+    body: ListView(
+      children: [
+        Center(
+          child: SizedBox(width: width, child: child),
+        ),
+      ],
+    ),
+  ),
+);
+
 Finder probeCard() => find.byKey(const ValueKey<String>('probe'));
 
 List<Widget> fillers(int count) => [
@@ -50,19 +63,37 @@ NoteCardPaperPainter painterOf(WidgetTester tester) {
 double targetCentre(WidgetTester tester, NoteCardAction action) =>
     tester.getCenter(find.byKey(noteCardActionKey(action))).dx;
 
-Offset pointerFor(WidgetTester tester, NoteCardAction action) {
+Offset circleCentre(WidgetTester tester, NoteCardAction action) {
   final sheet = sheetRect(tester);
-  final layout = NoteCardActionsLayout(
+  return NoteCardActionsLayout(
     width: sheet.width,
     actions: NoteCardAction.values,
-  );
-  final band = layout.regionOf(action);
-  return Offset((band.start + band.end) / 2, sheet.height + SynapseSpacing.sm);
+  ).circleOf(action).center;
 }
 
-Future<TestGesture> dragOnto(
+Offset pointerFor(WidgetTester tester, NoteCardAction action) {
+  final sheet = sheetRect(tester);
+  final target = circleCentre(tester, action);
+  return Offset(target.dx, sheet.height + SynapseSpacing.sm + target.dy);
+}
+
+Rect renderedCircle(WidgetTester tester, NoteCardAction action) =>
+    tester.getRect(
+      find.descendant(
+        of: find.byKey(noteCardActionKey(action)),
+        matching: find.byType(AnimatedContainer),
+      ),
+    );
+
+Offset globalPoint(WidgetTester tester, Offset stripLocal) {
+  final sheet = sheetRect(tester);
+  return tester.getTopLeft(probeCard()) +
+      Offset(stripLocal.dx, sheet.height + SynapseSpacing.sm + stripLocal.dy);
+}
+
+Future<TestGesture> dragToStrip(
   WidgetTester tester,
-  NoteCardAction action, {
+  Offset stripLocal, {
   PointerDeviceKind kind = PointerDeviceKind.touch,
 }) async {
   final sheet = sheetRect(tester);
@@ -71,16 +102,37 @@ Future<TestGesture> dragOnto(
     kind: kind,
   );
   await tester.pump();
-
   await gesture.moveTo(
     sheet.topLeft + Offset(sheet.width * 0.2, sheet.height / 2),
   );
   await tester.pump();
-  final target = tester.getTopLeft(probeCard()) + pointerFor(tester, action);
-  await gesture.moveTo(target);
+  await gesture.moveTo(globalPoint(tester, stripLocal));
   await tester.pump();
   return gesture;
 }
+
+Future<TestGesture> dragOnto(
+  WidgetTester tester,
+  NoteCardAction action, {
+  PointerDeviceKind kind = PointerDeviceKind.touch,
+}) => dragToStrip(tester, circleCentre(tester, action), kind: kind);
+
+Set<NoteCardAction> activeActions(WidgetTester tester) => {
+  for (final action in NoteCardAction.values)
+    if (tester
+        .widget<NoteCardActionTarget>(find.byKey(noteCardActionKey(action)))
+        .active)
+      action,
+};
+
+double labelOpacity(WidgetTester tester, NoteCardAction action) => tester
+    .widget<AnimatedOpacity>(
+      find.ancestor(
+        of: find.text(action.label),
+        matching: find.byType(AnimatedOpacity),
+      ),
+    )
+    .opacity;
 
 void main() {
   group('the action layout', () {
@@ -137,67 +189,102 @@ void main() {
       },
     );
 
-    test(
-      'the hit regions tile the strip, meeting at the targets\' midpoint',
-      () {
-        final layout = NoteCardActionsLayout(
-          width: cardWidth,
-          actions: NoteCardAction.values,
-        );
-        final remove = layout.regionOf(NoteCardAction.delete);
-        final send = layout.regionOf(NoteCardAction.share);
-        final midpoint =
-            (layout.circleOf(NoteCardAction.delete).center.dx +
-                layout.circleOf(NoteCardAction.share).center.dx) /
-            2;
+    test('a target is named only by a pointer inside its own circle', () {
+      final layout = NoteCardActionsLayout(
+        width: cardWidth,
+        actions: NoteCardAction.values,
+      );
+      final remove = layout.circleOf(NoteCardAction.delete);
+      final send = layout.circleOf(NoteCardAction.share);
 
-        expect(remove.start, 0);
-        expect(send.end, cardWidth);
-        expect(remove.end, closeTo(midpoint, 1e-9));
-        expect(send.start, closeTo(midpoint, 1e-9));
-      },
-    );
+      expect(layout.targetAt(remove.center), NoteCardAction.delete);
+      expect(layout.targetAt(send.center), NoteCardAction.share);
+
+      expect(
+        layout.targetAt(
+          Offset(remove.left - SynapseSpacing.md, remove.center.dy),
+        ),
+        isNull,
+      );
+      expect(
+        layout.targetAt(Offset(send.right + SynapseSpacing.md, send.center.dy)),
+        isNull,
+      );
+
+      expect(
+        layout.targetAt(
+          Offset(remove.center.dx, remove.bottom + SynapseSpacing.md),
+        ),
+        isNull,
+      );
+
+      expect(
+        layout.targetAt(
+          Offset((remove.right + send.left) / 2, remove.center.dy),
+        ),
+        isNull,
+      );
+
+      expect(
+        layout.targetAt(Offset(remove.center.dx, -SynapseSpacing.xs)),
+        isNull,
+      );
+    });
 
     test('a pointer above the strip names no target', () {
       final layout = NoteCardActionsLayout(
         width: cardWidth,
         actions: NoteCardAction.values,
       );
+      final send = layout.circleOf(NoteCardAction.share);
 
-      expect(layout.targetAt(const Offset(300, -1)), isNull);
-      expect(layout.targetAt(const Offset(300, 0)), NoteCardAction.share);
+      expect(layout.targetAt(Offset(send.center.dx, -1)), isNull);
+      expect(layout.targetAt(send.center), NoteCardAction.share);
     });
 
-    test('small movements across a boundary do not change the target', () {
+    test('small movements across a target edge do not change the target', () {
       final layout = NoteCardActionsLayout(
         width: cardWidth,
         actions: NoteCardAction.values,
       );
-      final boundary = layout.regionOf(NoteCardAction.delete).end;
+      final remove = layout.circleOf(NoteCardAction.delete);
+      final send = layout.circleOf(NoteCardAction.share);
+      final edge = remove.right;
 
-      var current = layout.targetAt(Offset(boundary - 1, 0));
+      var current = layout.targetAt(Offset(edge - 1, remove.center.dy));
       expect(current, NoteCardAction.delete);
       final seen = <NoteCardAction?>{};
       for (var step = 0; step < 3; step++) {
-        for (final dx in [boundary + step, boundary - step]) {
-          current = layout.targetAt(Offset(dx, 0), current: current);
+        for (final dx in [edge + step, edge - step]) {
+          current = layout.targetAt(
+            Offset(dx, remove.center.dy),
+            current: current,
+          );
           seen.add(current);
         }
       }
       expect(seen, {
         NoteCardAction.delete,
-      }, reason: 'the highlight flickered across the boundary');
+      }, reason: 'the highlight flickered across the edge');
 
       expect(
         layout.targetAt(
-          Offset(boundary + NoteCardActionsLayout.hysteresis + 1, 0),
+          Offset(edge + NoteCardActionsLayout.hysteresis + 1, remove.center.dy),
           current: NoteCardAction.delete,
+        ),
+        isNull,
+      );
+
+      expect(
+        layout.targetAt(
+          Offset(send.left - 1, send.center.dy),
+          current: NoteCardAction.share,
         ),
         NoteCardAction.share,
       );
 
       expect(
-        layout.targetAt(Offset(boundary - 1, 0), current: NoteCardAction.share),
+        layout.targetAt(send.center, current: NoteCardAction.delete),
         NoteCardAction.share,
       );
     });
@@ -289,16 +376,8 @@ void main() {
       );
       final label = tester.getRect(find.text('Delete'));
 
-      double labelOpacity(String text) => tester
-          .widget<AnimatedOpacity>(
-            find.ancestor(
-              of: find.text(text),
-              matching: find.byType(AnimatedOpacity),
-            ),
-          )
-          .opacity;
-      expect(labelOpacity('Delete'), 1.0);
-      expect(labelOpacity('Share'), 0.0);
+      expect(labelOpacity(tester, NoteCardAction.delete), 1.0);
+      expect(labelOpacity(tester, NoteCardAction.share), 0.0);
 
       expect(label.center.dx, closeTo(delete.center.dx, 1e-9));
       expect(label.top, greaterThanOrEqualTo(delete.top));
@@ -312,8 +391,8 @@ void main() {
 
       expect(targetOf(NoteCardAction.delete).active, isFalse);
       expect(targetOf(NoteCardAction.share).active, isTrue);
-      expect(labelOpacity('Delete'), 0.0);
-      expect(labelOpacity('Share'), 1.0);
+      expect(labelOpacity(tester, NoteCardAction.delete), 0.0);
+      expect(labelOpacity(tester, NoteCardAction.share), 1.0);
       expect(
         tester.getRect(find.text('Share')).center.dx,
         closeTo(
@@ -327,6 +406,241 @@ void main() {
 
       await gesture.up();
       await tester.pumpAndSettle();
+    });
+  });
+
+  group('a target is lit only while the pointer is over it', () {
+    Rect circleOf(WidgetTester tester, NoteCardAction action) =>
+        NoteCardActionsLayout(
+          width: sheetRect(tester).width,
+          actions: NoteCardAction.values,
+        ).circleOf(action);
+
+    testWidgets('crossing the card lights nothing, and the fold still tracks', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        hosted(actionable(onDelete: () {}, onShare: () {})),
+      );
+      await tester.pump();
+
+      final sheet = sheetRect(tester);
+      final gesture = await tester.startGesture(sheet.center);
+      await tester.pump();
+
+      for (final fraction in [0.8, 0.5, 0.2]) {
+        await gesture.moveTo(
+          sheet.topLeft + Offset(sheet.width * fraction, sheet.height * 0.6),
+        );
+        await tester.pump(SynapseMotion.highlight);
+        expect(
+          activeActions(tester),
+          isEmpty,
+          reason: 'a target lit at $fraction of the card',
+        );
+      }
+
+      expect(painterOf(tester).geometry.isResting, isFalse);
+      expect(labelOpacity(tester, NoteCardAction.delete), 0.0);
+      expect(labelOpacity(tester, NoteCardAction.share), 0.0);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a pointer beside the circle lights nothing, and entering it '
+        'lights that target alone', (tester) async {
+      await tester.pumpWidget(
+        hosted(actionable(onDelete: () {}, onShare: () {})),
+      );
+      await tester.pump();
+
+      final remove = circleOf(tester, NoteCardAction.delete);
+
+      final gesture = await dragToStrip(
+        tester,
+        Offset(remove.left - 1, remove.center.dy),
+      );
+      await tester.pump(SynapseMotion.highlight);
+
+      expect(activeActions(tester), isEmpty);
+      expect(labelOpacity(tester, NoteCardAction.delete), 0.0);
+
+      expect(find.byKey(noteCardActionStripKey), findsOneWidget);
+
+      await gesture.moveTo(
+        tester.getTopLeft(probeCard()) +
+            pointerFor(tester, NoteCardAction.delete),
+      );
+      await tester.pump(SynapseMotion.highlight);
+      expect(activeActions(tester), {NoteCardAction.delete});
+      expect(labelOpacity(tester, NoteCardAction.delete), 1.0);
+      expect(labelOpacity(tester, NoteCardAction.share), 0.0);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets(
+      'leaving every bound clears both, and the fold keeps tracking',
+      (tester) async {
+        await tester.pumpWidget(
+          hosted(actionable(onDelete: () {}, onShare: () {})),
+        );
+        await tester.pump();
+
+        final gesture = await dragOnto(tester, NoteCardAction.delete);
+        await tester.pump(SynapseMotion.highlight);
+        expect(activeActions(tester), {NoteCardAction.delete});
+        final folded = painterOf(tester).geometry.fold;
+
+        final remove = circleOf(tester, NoteCardAction.delete);
+        await gesture.moveTo(
+          globalPoint(
+            tester,
+            Offset(remove.left - SynapseSpacing.xxl, remove.center.dy),
+          ),
+        );
+        await tester.pump(SynapseMotion.highlight);
+
+        expect(
+          activeActions(tester),
+          isEmpty,
+          reason: 'a target kept its highlight off its button',
+        );
+        expect(labelOpacity(tester, NoteCardAction.delete), 0.0);
+        expect(labelOpacity(tester, NoteCardAction.share), 0.0);
+
+        expect(painterOf(tester).geometry.fold, isNot(closeTo(folded, 1e-9)));
+        expect(painterOf(tester).geometry.isResting, isFalse);
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(painterOf(tester).geometry.isResting, isTrue);
+      },
+    );
+
+    testWidgets('a direct move between the two targets transfers without both '
+        'being lit', (tester) async {
+      await tester.pumpWidget(
+        hosted(actionable(onDelete: () {}, onShare: () {})),
+      );
+      await tester.pump();
+
+      final gesture = await dragOnto(tester, NoteCardAction.delete);
+      await tester.pump(SynapseMotion.highlight);
+      expect(activeActions(tester), {NoteCardAction.delete});
+
+      await gesture.moveTo(
+        globalPoint(tester, circleOf(tester, NoteCardAction.share).center),
+      );
+      await tester.pump(SynapseMotion.highlight);
+
+      expect(activeActions(tester), {NoteCardAction.share});
+      expect(labelOpacity(tester, NoteCardAction.delete), 0.0);
+      expect(labelOpacity(tester, NoteCardAction.share), 1.0);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a release outside every bound cancels and restores the card', (
+      tester,
+    ) async {
+      var fired = 0;
+      await tester.pumpWidget(
+        hosted(actionable(onDelete: () => fired++, onShare: () => fired++)),
+      );
+      await tester.pump();
+
+      final resting = sheetRect(tester);
+      final remove = circleOf(tester, NoteCardAction.delete);
+      final gesture = await dragToStrip(
+        tester,
+        Offset(remove.left - SynapseSpacing.md, remove.center.dy),
+      );
+      await tester.pump(SynapseMotion.highlight);
+      expect(activeActions(tester), isEmpty);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(fired, 0, reason: 'a release off every button ran an action');
+      expect(sheetRect(tester), resting);
+      expect(find.byKey(noteCardActionStripKey), findsNothing);
+      expect(painterOf(tester).geometry.isResting, isTrue);
+    });
+
+    testWidgets('the region follows the button, at two card widths', (
+      tester,
+    ) async {
+      for (final width in const [168.0, cardWidth]) {
+        var deletes = 0;
+        await tester.pumpWidget(
+          hostedWidth(
+            width,
+            actionable(onDelete: () => deletes++, onShare: () {}),
+          ),
+        );
+        await tester.pump();
+
+        final sheet = sheetRect(tester);
+        expect(
+          sheet.width,
+          width,
+          reason: 'the host did not give the card the width under test',
+        );
+
+        final gesture = await dragOnto(tester, NoteCardAction.delete);
+        await tester.pump(SynapseMotion.highlight);
+
+        final painted = renderedCircle(tester, NoteCardAction.delete);
+        final declared = circleOf(tester, NoteCardAction.delete);
+        expect(painted.width, closeTo(declared.width, 1e-9));
+        expect(painted.height, closeTo(declared.height, 1e-9));
+        expect(
+          painted.center.dx,
+          closeTo(sheet.left + declared.center.dx, 1e-9),
+        );
+        expect(
+          painted.center.dy,
+          closeTo(
+            sheet.top + sheet.height + SynapseSpacing.sm + declared.center.dy,
+            1e-9,
+          ),
+        );
+        expect(activeActions(tester), {NoteCardAction.delete});
+
+        await gesture.moveTo(
+          Offset(
+            painted.left - NoteCardActionsLayout.hysteresis - 1,
+            painted.center.dy,
+          ),
+        );
+        await tester.pump(SynapseMotion.highlight);
+        expect(
+          activeActions(tester),
+          isEmpty,
+          reason: 'a target lit at $width wide, beside its button',
+        );
+
+        await gesture.moveTo(
+          Offset(
+            painted.center.dx,
+            painted.bottom + NoteCardActionsLayout.hysteresis + 1,
+          ),
+        );
+        await tester.pump(SynapseMotion.highlight);
+        expect(
+          activeActions(tester),
+          isEmpty,
+          reason: 'a target lit at $width wide, below its button',
+        );
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(deletes, 0);
+      }
     });
   });
 

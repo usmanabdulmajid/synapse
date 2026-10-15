@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../tokens/color_tokens.dart';
@@ -64,30 +65,15 @@ final class NoteCardActionsLayout {
     );
   }
 
-  ({double start, double end}) regionOf(NoteCardAction action) {
-    final index = actions.indexOf(action);
-    final centre = circleOf(action).center.dx;
-    final left = index == 0
-        ? 0.0
-        : (centre + circleOf(actions[index - 1]).center.dx) / 2;
-    final right = index == actions.length - 1
-        ? width
-        : (centre + circleOf(actions[index + 1]).center.dx) / 2;
-    return (start: left, end: right);
-  }
-
   NoteCardAction? targetAt(Offset pointer, {NoteCardAction? current}) {
     if (actions.isEmpty || pointer.dy < 0) return null;
     if (current != null && actions.contains(current)) {
-      final held = regionOf(current);
-      if (pointer.dx >= held.start - hysteresis &&
-          pointer.dx <= held.end + hysteresis) {
+      if (circleOf(current).inflate(hysteresis).contains(pointer)) {
         return current;
       }
     }
     for (final action in actions) {
-      final band = regionOf(action);
-      if (pointer.dx >= band.start && pointer.dx <= band.end) return action;
+      if (circleOf(action).contains(pointer)) return action;
     }
     return null;
   }
@@ -157,32 +143,41 @@ class NoteCardActionTarget extends StatelessWidget {
         ? colors.resolve(action.onFill)
         : colors.onSurfaceVariant;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AnimatedContainer(
-          duration: SynapseMotion.highlight,
-          curve: Curves.easeOut,
-          width: diameter,
-          height: diameter,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: fill),
-          child: Icon(action.icon, size: SynapseSizing.glyphMd, color: ink),
-        ),
-        const SizedBox(height: SynapseSpacing.xs),
-        AnimatedOpacity(
-          opacity: active ? 1 : 0,
-          duration: SynapseMotion.highlight,
-          curve: Curves.easeOut,
-          child: ExcludeSemantics(
-            child: Text(
-              action.label,
-              maxLines: 1,
-              overflow: TextOverflow.clip,
-              style: theme.textTheme.labelSmall,
+    return SizedBox(
+      width: diameter,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedContainer(
+            duration: SynapseMotion.highlight,
+            curve: Curves.easeOut,
+            width: diameter,
+            height: diameter,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: fill),
+            child: Icon(action.icon, size: SynapseSizing.glyphMd, color: ink),
+          ),
+          const SizedBox(height: SynapseSpacing.xs),
+
+          OverflowBox(
+            maxWidth: double.infinity,
+            fit: OverflowBoxFit.deferToChild,
+            alignment: Alignment.topCenter,
+            child: AnimatedOpacity(
+              opacity: active ? 1 : 0,
+              duration: SynapseMotion.highlight,
+              curve: Curves.easeOut,
+              child: ExcludeSemantics(
+                child: Text(
+                  action.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  style: theme.textTheme.labelSmall,
+                ),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
