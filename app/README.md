@@ -128,6 +128,11 @@ its own SHA-256 is `58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f691014
 | `build/web/assets/` (14 files after) | 3,420,074 B | 1,820,696 B | −1,599,378 B (−47%) |
 | the family in the build | no font bundled; Roboto and MaterialIcons in `test/fonts/` shipped too | Manrope, four weights (380,056 B), plus Lucide tree-shaken to 11,660 B and MaterialIcons to 7,736 B | — |
 
+Those two rows are this change's own before and after, on the Flutter of the day. The tree moves, and
+the current figures are the ones the commands below print: re-measured on Flutter 3.47.2, `main.dart.js`
+is `3,521,424` bytes and `build/web/assets/` is `1,870,642` bytes across 16 files. The action animations
+below account for the difference this ticket made, measured against the same tree before them.
+
 `main.dart.js` moves by 310 bytes because the type is an asset and not code: the four faces load from
 `assets/fonts/`, the Lucide font is tree-shaken from 917,804 to 11,660 bytes — its `IconData` values
 are `const`, which is what makes that possible — and `build/web/assets/FontManifest.json` carries
@@ -137,13 +142,14 @@ fallback-font base for glyphs no bundled family covers, not a request for the ap
 
 ```bash
 flutter build web --release
-wc -c < build/web/main.dart.js                       # 3286377
+wc -c < build/web/main.dart.js                       # 3521424
 python3 -c "import os; print(sum(os.path.getsize(os.path.join(r, f)) \
-  for r, _, fs in os.walk('build/web/assets') for f in fs))"    # 1820696
+  for r, _, fs in os.walk('build/web/assets') for f in fs))"    # 1870642
 ls build/web/assets/assets/fonts/                    # Manrope-Regular/Medium/SemiBold/Bold.ttf
 python3 -c "import json; print([f['family'] for f in \
   json.load(open('build/web/assets/FontManifest.json'))])"
 grep -c Manrope-Regular.ttf build/web/assets/AssetManifest.bin   # 1, so it is in the bundle
+strings build/web/assets/AssetManifest.bin | grep animations     # both supplied files
 ```
 
 Changing either is a design-system decision rather than a per-screen one, and it reaches further
@@ -174,6 +180,72 @@ than suppressed.
 decides *which* font or set is a reference under `reference/`, with the files attached to it; the
 move into `assets/` happens as part of the work, so nothing is ever in two places.
 
+## The action animations
+
+**Delete and Share animate while they are the targeted action, and nothing animates otherwise.** The
+inactive target keeps its Lucide stroke glyph, so the resting toolbar is unchanged; the active one draws
+the composition its action names, in the same 48px circle, at the same place. The decision is
+`NoteCardActionsLayout.targetAt`'s and nothing else: the strip hands each target one `active` flag, and
+that flag is the only input to the animation — there is no second hit test, no distance to the pointer,
+and no activation rule of its own.
+
+The one dependency is `lottie: ^3.6.1`, resolved to **3.6.1** in `pubspec.lock`. It is a pure-Dart
+player — no platform channel, no native code — so the same code path renders in the browser, and it
+accepts an `Animation<double>` instead of owning playback, which is what lets the card's own controller
+decide that the pass starts at frame zero, does not restart while the pointer stays in one region, and
+stops with the gesture. The two files live in the app's first `assets:` block, and they are the owner's
+bytes, unmodified — a fact the tests check rather than the prose claiming it:
+
+| Asset | Bytes | SHA-256 |
+|---|---|---|
+| `assets/animations/trash_lottie.json` | 25,663 | `05c9619dc034c6e8fcf95a2f856b16ddd24aad055917a1066bb97791e2c3de5d` |
+| `assets/animations/share_lottie.json` | 20,060 | `a2a16f36d48f049aab10e2a7b6ade4ea1a7848c204ea316a73ab6faaa83db2db` |
+
+**The two are sized by measurement, not by one shared scale.** The compositions are 240×240 and 192×192
+for artwork that belongs in a 48px circle with the glyph drawn at 24, so both carry transparent padding —
+and not the same amount. Each asset's *visible* box was measured by rasterising the composition at its
+own canvas size, capturing the frame it settles on, and reading the alpha bounds of the result (a pixel
+counts at α ≥ 16/255; the scan is over the whole canvas). The scale inscribes that visible box in a
+24×24 square, so the artwork matches the glyph it replaces rather than the canvas it was authored on:
+
+| Asset | Canvas | Visible box (settled frame) | Scale | Drawn canvas |
+|---|---|---|---|---|
+| trash | 240×240 | x 30–209, y 10–219 (180×210) | `24 / 210` = 0.1143 | 27.4×27.4 |
+| share | 192×192 | x 42–163, y 7–178 (122×172) | `24 / 172` = 0.1395 | 26.8×26.8 |
+
+Applying either scale to both would leave the other's artwork **at least 18% off** the glyph's size,
+which is the failure the per-asset measurement exists to prevent. Both are also measurably off their
+canvas's centre (the bin 5px above it, the arrow 3px above and 7px right), so the drawn canvas is
+offset to centre the *artwork*. The numbers, the method and the digests are re-derived from the
+committed files by
+`test/design/lottie_tokens_test.dart`, which also measures the real target: the artwork in the circle is
+20×24 for Delete and 18×24 for Share, against Lucide ink of 22×23 and 20×23 at the same nominal size.
+
+**What the swap reads as, reported rather than fixed.** The size matches to within about two pixels, but
+the *family* does not. Lucide is a 2px-stroke line set taking the target's ink role; both supplied
+compositions are filled drawings with their own baked colour — a dark navy `#121331` for Delete, a
+near-black `#17171C` for Share — and no tint. Against the light-mode active fills that is **2.79:1** and
+**2.75:1**, where the `onFill` glyph they replace was white on the same fills at **6.46:1** and
+**6.49:1**; in dark mode the same artwork sits at 10.6:1 and 10.5:1, so this is a light-mode finding.
+Recolouring the drawings is not something to fix by editing the owner's files, so it is reported here:
+the active state is legible, but its ink is no longer the role the token tier assigns, and it reads as a
+different kind of drawing rather than the same glyph lit up.
+
+**What it costs in the browser.** Measured on the same machine, from the release build this change
+produced and the one before it:
+
+| | Before | After | Change |
+|---|---|---|---|
+| `build/web/main.dart.js` | 3,317,358 B | 3,521,424 B | +204,066 B (+6.2%) |
+| `build/web/assets/` (14 → 16 files) | 1,821,012 B | 1,870,642 B | +49,630 B (+2.7%) |
+
+The asset growth is the two JSON files (45,723 B) plus the manifest and the licence notice growing to
+name them and the player they are read by (3,907 B). The code growth is the player itself: the package
+is compiled in, and it is the reason the app has a decoder rather than a `Canvas` reimplementation. Both
+browser harnesses pass (`12/12` URL checks, `13/13` static-host checks), and no golden moved — no
+recorded image shows an active target, which is the same reason this change cannot alter the resting
+toolbar.
+
 ## Where things are
 
 `lib/` is one directory per layer, and one directory per feature inside the
@@ -184,8 +256,8 @@ diagram: there is no `screens/` or `widgets/` directory to search.
 |---|---|
 | `lib/presentation/<feature>/` | One directory per user-facing feature — `notebook/`, `notes/`, `editor/`, `shell/`, `ask/`, `settings/` — each owning its screens, its widgets and its state. A screen belongs to the feature it serves; a target shared by two features gets a directory of its own here rather than a home in `lib/app/` |
 | `lib/app/` | Wiring, and nothing that renders: the router, the pure destination resolver, the back handler and the URL strategy. The router names screens and builds none, so no file here defines a widget class, and the token guard asserts it |
-| `lib/design/tokens/` | The semantic token tier: colour roles, spacing, radius, type and sizing, each declared for light and dark as a mandatory pair, plus `contrast.dart`, the ratio maths the token tests assert over those pairings, and `glass.dart`, the blur, fill, border and highlight a translucent surface is made of |
-| `lib/design/components/` | The shared widgets built from those tokens: answer panel, note card, citation chip, scope control, markdown, inline notice, and the shell's `glass_nav_bar`. A screen consumes tokens and components; it never introduces a literal |
+| `lib/design/tokens/` | The semantic token tier: colour roles, spacing, radius, type and sizing, each declared for light and dark as a mandatory pair, plus `contrast.dart`, the ratio maths the token tests assert over those pairings, `glass.dart`, the blur, fill, border and highlight a translucent surface is made of, and `lottie.dart`, the measured visible box, scale and digest of each supplied action animation |
+| `lib/design/components/` | The shared widgets built from those tokens: answer panel, note card, citation chip, scope control, markdown, inline notice, the card's action targets — which draw the Delete and Share animations while they are the targeted one — and the shell's `glass_nav_bar`. A screen consumes tokens and components; it never introduces a literal |
 | `lib/domain/` | Entities, and the ports. `NoteRepository`, `EmbeddingProvider`, `LlmProvider`, `SecretStore` and `VectorSearch` live here, with the attachment, image-picker, file-store, library, passage-search, related-notes, notebook-transfer and text-extraction ports. Storage and Flutter are unknown at this layer |
 | `lib/data/` | drift schema and queries, FTS5 search, the embedding cache, the repository implementation, the provider adapters, the SSE parser and stemmer, and the conditional import that chooses the text-recognition implementation |
 | `lib/core/` | The sealed `Failure` hierarchy and `Result<T>` — the typed error contract |

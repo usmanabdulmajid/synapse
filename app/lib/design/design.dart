@@ -14,6 +14,7 @@ export 'synapse_theme.dart';
 export 'tokens/color_tokens.dart';
 export 'tokens/contrast.dart';
 export 'tokens/glass.dart';
+export 'tokens/lottie.dart';
 export 'tokens/motion.dart';
 export 'tokens/paper.dart';
 export 'tokens/scales.dart';

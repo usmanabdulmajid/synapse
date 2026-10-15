@@ -3,17 +3,37 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:lottie/lottie.dart';
 
 import '../tokens/color_tokens.dart';
+import '../tokens/lottie.dart';
 import '../tokens/motion.dart';
 import '../tokens/scales.dart';
 
 enum NoteCardAction {
-  delete('Delete', LucideIcons.trash, ColorRole.error, ColorRole.onError),
+  delete(
+    'Delete',
+    LucideIcons.trash,
+    ColorRole.error,
+    ColorRole.onError,
+    SynapseLottie.trash,
+  ),
 
-  share('Share', LucideIcons.share, ColorRole.primary, ColorRole.onPrimary);
+  share(
+    'Share',
+    LucideIcons.share,
+    ColorRole.primary,
+    ColorRole.onPrimary,
+    SynapseLottie.share,
+  );
 
-  const NoteCardAction(this.label, this.icon, this.fill, this.onFill);
+  const NoteCardAction(
+    this.label,
+    this.icon,
+    this.fill,
+    this.onFill,
+    this.artwork,
+  );
 
   final String label;
 
@@ -22,6 +42,8 @@ enum NoteCardAction {
   final ColorRole fill;
 
   final ColorRole onFill;
+
+  final LottieArtwork artwork;
 }
 
 Key noteCardActionKey(NoteCardAction action) =>
@@ -148,6 +170,7 @@ class NoteCardActionTarget extends StatelessWidget {
     final ink = active
         ? colors.resolve(action.onFill)
         : colors.onSurfaceVariant;
+    final glyph = Icon(action.icon, size: SynapseSizing.glyphMd, color: ink);
 
     return SizedBox(
       width: diameter,
@@ -160,7 +183,11 @@ class NoteCardActionTarget extends StatelessWidget {
             width: diameter,
             height: diameter,
             decoration: BoxDecoration(shape: BoxShape.circle, color: fill),
-            child: Icon(action.icon, size: SynapseSizing.glyphMd, color: ink),
+
+            clipBehavior: Clip.antiAlias,
+            child: active
+                ? NoteCardActionAnimation(action: action, fallback: glyph)
+                : glyph,
           ),
           const SizedBox(height: SynapseSpacing.xs),
 
@@ -183,6 +210,67 @@ class NoteCardActionTarget extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class NoteCardActionAnimation extends StatefulWidget {
+  const NoteCardActionAnimation({
+    required this.action,
+    required this.fallback,
+    super.key,
+  });
+
+  final NoteCardAction action;
+
+  final Widget fallback;
+
+  @override
+  State<NoteCardActionAnimation> createState() =>
+      _NoteCardActionAnimationState();
+}
+
+class _NoteCardActionAnimationState extends State<NoteCardActionAnimation>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _playback = AnimationController(vsync: this);
+
+  @override
+  void dispose() {
+    _playback.dispose();
+    super.dispose();
+  }
+
+  void _loaded(LottieComposition composition) {
+    if (!mounted) return;
+
+    _playback.duration = composition.duration;
+    _playback.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final artwork = widget.action.artwork;
+    return OverflowBox(
+      alignment: Alignment.center,
+
+      minWidth: 0,
+      minHeight: 0,
+      maxWidth: double.infinity,
+      maxHeight: double.infinity,
+      child: Transform.translate(
+        offset: -artwork.centring,
+        child: Lottie.asset(
+          artwork.asset,
+          controller: _playback,
+          animate: false,
+          repeat: false,
+          width: artwork.drawSize.width,
+          height: artwork.drawSize.height,
+          onLoaded: _loaded,
+          frameBuilder: (context, child, composition) =>
+              composition == null ? widget.fallback : child,
+        ),
       ),
     );
   }

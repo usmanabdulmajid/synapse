@@ -24,6 +24,28 @@ dependencies:
   # assumed, because a package with non-const icons would ship all 1,879.
   flutter_lucide: ^1.56.0
 
+  # The two animations the card's action targets play while they are the
+  # targeted one: `assets/animations/trash_lottie.json` for Delete and
+  # `assets/animations/share_lottie.json` for Share.
+  #
+  # Ticket 0046's one new dependency, and what makes it the right one rather
+  # than a convenience: it is a **pure Dart** implementation of a Lottie player
+  # with no platform channel and no native code, so the same code path renders
+  # on every target this app builds for — including the web demo, whose whole
+  # promise is that it is the same app in a browser. It also accepts an
+  # `Animation<double>?` instead of insisting on owning playback, which is what
+  # the ticket's playback rules need: the card's own controller decides that the
+  # animation plays once from frame zero, stops, and resets, and the player is
+  # never asked which target is active.
+  #
+  # The alternative — decoding the supplied JSON into a `Canvas` by hand — would
+  # mean reimplementing the format's shape layers, masks, mattes and precomps for
+  # two files. Nothing above the component depends on this package: it is
+  # imported only by `lib/design/components/note_card_actions.dart`, and the
+  # tests that prove the assets decode drive that component rather than the
+  # package.
+  lottie: ^3.6.1
+
   # Retrieval core: chunking, hybrid search, citations, eval. Pure Dart.
   synapse_core:
     path: ../packages/synapse_core
@@ -186,6 +208,24 @@ flutter:
   # state. 7,736 bytes is the price of the framework's own affordances keeping a
   # font to draw with; the numbers are in `README.md`.
   uses-material-design: true
+
+  # The action feedback animations, and the app's **first** `assets:` block:
+  # before ticket 0046 every non-code file this app ships was a font or a
+  # licence, and both arrived through the `fonts:` block below rather than
+  # through here.
+  #
+  # The directory is declared rather than the two files, on purpose: the ticket
+  # fixes the pair the card's two actions play — `trash_lottie.json` for Delete
+  # and `share_lottie.json` for Share — and a directory keeps a third animation
+  # from being *published* without being declared, while the component's own
+  # token file is what names the two that are *drawn*. Declaring files one at a
+  # time would make an animation reachable from `rootBundle` before anything
+  # says which action it belongs to.
+  #
+  # Both files are the owner's supplied bytes, unmodified, and `README.md`
+  # records their SHA-256 so that claiming so is a check rather than a memory.
+  assets:
+    - assets/animations/
 
   # The app's text face, bundled rather than fetched: the web demo is a portfolio
   # link and must draw its own type with no network dependency and no flash of a
