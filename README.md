@@ -140,6 +140,15 @@ search and ask about without writing notes first:
 
 ![The web demo on first run: the sample notes and a banner explaining where they came from](docs/demo-notebook.png)
 
+`docs/demo-notebook.png` is produced by `app/tool/capture_demo_shot.mjs`, which
+serves the built web app, drives it in headless Chrome at the size above with a
+**fresh profile** — so the capture is the first run this paragraph describes —
+and writes the window to that path. It asserts the page's title names the app and
+that the image is not blank, because the screenshot it replaces spent two weeks
+saying "Recall" after the rename. `node app/tool/capture_demo_shot.mjs --check`
+re-captures without writing and fails when the committed image no longer matches
+the app, so a stale screenshot is something a command reports.
+
 The samples are ordinary notes in an ordinary local database — editable,
 deletable, and clearable in one tap from Settings — and the list says where they
 came from rather than passing them off as the user's own. Seeding is **web-only**
