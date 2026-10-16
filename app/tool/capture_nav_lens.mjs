@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The lens, photographed in a browser — ticket 0039's one piece of evidence no
-// golden can carry.
+// The lens, photographed in a browser — the one piece of evidence no golden can
+// carry. Ticket 0039 introduced it; ticket 0047 re-derived what it asserts.
 //
 // A `BackdropFilter` samples the layer beneath it, and the golden harness
 // flattens that layer before the capture: the two bar goldens show the fill, the
@@ -8,33 +8,57 @@
 // frosting. That is a property of `matchesGoldenFile`, not a defect in the bar,
 // and this script is the other half of the evidence.
 //
-//   node tool/capture_nav_lens.mjs [buildDir] [port] [outDir]
+//   node tool/capture_nav_lens.mjs [buildDir] [port] [outDir] [ablatedBuildDir]
 //
 // It drives the **built** web app in headless Chrome over the DevTools Protocol
 // and, for each theme, records three images and one measurement:
 //
 //   1. `nav-lens-<theme>.png` — the bar's rectangle, cropped, over the notes
 //      list at the phone width this app is designed for: the lens, as a picture;
-//   2. `nav-lens-<theme>-sharp.png` — the *same rectangle of the same page*, in
-//      a window 64px taller (exactly the bar's height), so the rows the bar
-//      covers in (1) are rendered in the clear. Nothing about the page is
-//      touched, so the only difference between the two captures is the bar;
+//   2. `nav-lens-<theme>-sharp.png` — the *same rectangle of the same window*,
+//      from a build with `SynapseGlass` ablated, so the band under the glass is
+//      rendered with the page's own pixels. Nothing about the page differs
+//      between the two captures except the glass;
 //   3. `nav-lens-<theme>-bounded.png` — the two strips one above the other with
 //      a hairline between, so the difference is visible and not just tabulated.
 //
-// The measurement is what (2) makes possible: the same band of the same page, at
-// the same y and in the same theme, once through the glass and once with nothing
-// over it. `mean` is the mean absolute difference between horizontally adjacent
-// pixels — edge energy in the plainest sense — and `ink` is the share of those
-// steps above 12/255, which is a proxy for strokes rather than gradients. Both
-// fall through the glass, and the report gives the ratio. A fill alone darkens or
-// lightens a band without taking its strokes away, so the ink is the part a
-// golden cannot carry and the part this measures.
+// ## Why the reference is an ablated build and not a taller window
+//
+// Ticket 0039 took the second capture at `PHONE_HEIGHT + 64` and called the
+// difference the glass. That premise is wrong twice over, and 0047 measured
+// both:
+//
+//   * the rows it exposed hold **no content**. The notes list is a column of
+//     230-tall cards with a title and two lines of body, so most of a card is
+//     empty paper; the band under the bar read 0.14/255 of edge energy. A ratio
+//     against a blank denominator is not a measurement of the glass;
+//   * the numerator is the **bar's own ink**. The icons and labels are inside
+//     the sampled band and are painted on top of the glass, so the 5.13/255 on
+//     the other side of the ratio was mostly the bar photographed against
+//     empty paper.
+//
+// The fix is to hold the page, the window and the y fixed and change one thing:
+// build the app twice, once with `SynapseGlass.enabled` true and once with it
+// false, and photograph the same rectangle in each. `SynapseGlass.enabled` is a
+// `const bool.fromEnvironment`, so `dart2js` folds the glass out of the ablated
+// bundle entirely:
+//
+//   flutter build web --release
+//   flutter build web --release --dart-define=synapse.glass=true
+//
+// The bar's glyphs are in both captures and cancel in the comparison; what is
+// left is the two translucent layers. The report gives the surviving share of
+// the backdrop's horizontal edge energy — edge energy in the plainest sense,
+// the mean absolute difference between horizontally adjacent pixels — and of
+// its ink, the share of those steps above 12/255. A fill alone darkens or
+// lightens a band without taking its strokes away; the blur is what takes
+// pixels away, and this is the part a golden cannot carry.
 //
 // It needs Node 22+ — the built-in `fetch` and `WebSocket` — a
-// `flutter build web` in [buildDir], and Google Chrome at the usual macOS path
-// or wherever `CHROME_PATH` points. It serves the build itself, because the app
-// is a single-page route set and a file server would 404 its deep links.
+// `flutter build web` in [buildDir] and another in [ablatedBuildDir], and Google
+// Chrome at the usual macOS path or wherever `CHROME_PATH` points. It serves the
+// builds itself, because the app is a single-page route set and a file server
+// would 404 its deep links.
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -47,6 +71,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const buildDir = path.resolve(process.argv[2] ?? `${here}/../build/web`);
 const port = Number(process.argv[3] ?? 8901);
 const outDir = path.resolve(process.argv[4] ?? `${here}/../../docs`);
+/// The same app built with `--dart-define=synapse.glass=true`: the bar without
+/// its blur and fill. Defaults to a sibling of [buildDir], which is where
+/// `tool/lens_reference.sh` puts it.
+const ablatedDir = path.resolve(
+  process.argv[5] ?? `${path.dirname(buildDir)}/${path.basename(buildDir)}-ablated`,
+);
 const CHROME =
   process.env.CHROME_PATH ??
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -56,14 +86,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /// The window the bar is recorded in: a phone's logical width, one device pixel
 /// per CSS pixel, so a crop is a well-defined rectangle in image pixels.
 const PHONE_WIDTH = 390;
-/// The two windows the comparison needs. The phone-sized one is where the bar is
-/// photographed with the list running under it; the long one gives the same list
-/// four times the height, so a great deal more of it is rendered *without* the
-/// bar over it. Both are the same app, the same theme and the same rows — the
-/// only difference between the two captures is where the bar falls. That is what
-/// makes the comparison below a measurement of the glass rather than of the
-/// content, and it is the reason the page is not mutated to produce it.
-const PHONE_HEIGHT = 420;
+/// The window the comparison is photographed in. One window, not two: the
+/// ablated build is what puts the backdrop in the clear, so the height only has
+/// to be one at which the bar sits over real content. A 230-tall card is mostly
+/// empty paper, so *which* rows the bar covers decides whether the ratio has a
+/// denominator at all — the heights below are tried and the one whose band
+/// carries the most backdrop detail is the one reported. The list is short and
+/// fixed so a run is reproducible.
+const CANDIDATE_HEIGHTS = [780];
 
 /// Mirrors the bar's geometry from the design tokens, which
 /// `glass_nav_bar_test.dart` asserts: 12px of inset, a 64px-tall row capped at
@@ -71,10 +101,6 @@ const PHONE_HEIGHT = 420;
 const BAR_INSET = 12;
 const BAR_HEIGHT = 64;
 const BAR_MAX_WIDTH = 360;
-/// The reference window: the phone window plus the bar's height, so everything
-/// above the bar sits at the same y in both and the same rows are rendered
-/// *without* the bar over them.
-const REFERENCE_HEIGHT = PHONE_HEIGHT + BAR_HEIGHT;
 
 const MIME = {
   '.html': 'text/html',
@@ -103,10 +129,21 @@ const mount = (() => {
   return m;
 })();
 const mountPrefix = mount === '/' ? '' : mount.slice(0, -1);
+/// The ablated build is served on a port of its own.
+///
+/// Not behind a path on the same origin, which is what this first did and what
+/// cost an afternoon: Flutter's generated service worker caches by path, and
+/// `main.dart.js` is one path in both builds, so the second build's page loaded
+/// the first build's bundle. The measurement then compared a build against
+/// itself, read 100%, and *passed*. A separate origin cannot do that, and the
+/// launch flags below stop the worker registering at all.
+const ablatedPort = port + 1;
 const siteUrl = (route) => `http://127.0.0.1:${port}${mountPrefix}${route}`;
+const ablatedUrl = (route) =>
+  `http://127.0.0.1:${ablatedPort}${mountPrefix}${route}`;
 
-/** Serves the build, with the single-page fallback a deep link needs. */
-function serve() {
+/** Serves [dir] with the single-page fallback a deep link needs. */
+function serve(dir, listenPort) {
   const server = http.createServer((req, res) => {
     const urlPath = decodeURIComponent(req.url.split('?')[0]);
     const inMount =
@@ -117,11 +154,10 @@ function serve() {
       return;
     }
     const relative = urlPath.slice(mountPrefix.length) || '/';
-    let file = path.resolve(buildDir, `.${relative}`);
-    const inside =
-      file === buildDir || file.startsWith(`${buildDir}${path.sep}`);
+    let file = path.resolve(dir, `.${relative}`);
+    const inside = file === dir || file.startsWith(`${dir}${path.sep}`);
     if (!inside || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-      file = path.join(buildDir, 'index.html');
+      file = path.join(dir, 'index.html');
     }
     res.writeHead(200, {
       'content-type': MIME[path.extname(file)] ?? 'application/octet-stream',
@@ -130,7 +166,7 @@ function serve() {
     fs.createReadStream(file).pipe(res);
   });
   return new Promise((resolve) =>
-    server.listen(port, '127.0.0.1', () => resolve(server)),
+    server.listen(listenPort, '127.0.0.1', () => resolve(server)),
   );
 }
 
@@ -172,6 +208,26 @@ async function open(url, width, height) {
   const client = await connect(target.webSocketDebuggerUrl);
   await client.send('Runtime.enable');
   await client.send('Page.enable');
+  // Flutter's generated service worker caches by path, and `main.dart.js` is
+  // one path in both builds: served from one origin, the second build's page
+  // loads the first build's bundle. That failure is silent — two identical
+  // captures, a ratio of 100%, and a check that passes while measuring nothing —
+  // so the builds are on separate ports *and* the cache is dropped before every
+  // navigation, because a fresh page inside a running browser is not.
+  await client
+    .send('Network.enable')
+    .then(() =>
+      client.send('Network.setCacheDisabled', { cacheDisabled: true }),
+    )
+    .catch(() => {});
+  await client
+    .send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `
+        if (self.caches) { caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))); }
+        if (navigator.serviceWorker) { navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())); }
+      `,
+    })
+    .catch(() => {});
   await client.send('Emulation.setDeviceMetricsOverride', {
     width,
     height,
@@ -242,18 +298,19 @@ class BandStats {
   }
 }
 
-/// [BandStats] for [rect] of [png], inset from the region's own edges.
+/// [BandStats] for a rectangle of [png].
 ///
-/// The inset keeps the nav pill's rounded rim and the add button's circle out of
-/// the number, so what is measured is the *backdrop* seen through the glass
-/// rather than the glass's own frame. The right-hand column is excluded for the
-/// same reason: the add button sits in it.
-function bandStats(png, rect, inset = 12) {
+/// The rectangle is given in the bar's own coordinates and is expected to be a
+/// region the glass covers *and no glyph of the bar's own covers* — see
+/// [BACKDROP_STRIP]. The bar's icons and labels are painted on top of the glass,
+/// so a band that includes them measures the bar's appearance rather than the
+/// glass's effect; ticket 0047 found the old measurement doing exactly that.
+function bandStats(png, rect) {
   const { width: imageWidth, height: imageHeight, pixels } = decodePng(png);
-  const x0 = Math.max(1, Math.round(rect.x + inset));
-  const y0 = Math.max(0, Math.round(rect.y + inset));
-  const x1 = Math.min(imageWidth - 1, Math.round(rect.x + rect.width - inset));
-  const y1 = Math.min(imageHeight, Math.round(rect.y + rect.height - inset));
+  const x0 = Math.max(1, Math.round(rect.x));
+  const y0 = Math.max(0, Math.round(rect.y));
+  const x1 = Math.min(imageWidth - 1, Math.round(rect.x + rect.width));
+  const y1 = Math.min(imageHeight, Math.round(rect.y + rect.height));
   let total = 0;
   let count = 0;
   let ink = 0;
@@ -402,7 +459,8 @@ function sideBySide(top, bottom) {
 let crcTable = null;
 
 // ---------------------------------------------------------------------- main
-const server = await serve();
+const server = await serve(buildDir, port);
+const ablatedServer = await serve(ablatedDir, ablatedPort);
 const userDataDir = fs.mkdtempSync('/tmp/synapse-lens-chrome-');
 const chrome = spawn(
   CHROME,
@@ -413,8 +471,9 @@ const chrome = spawn(
     '--no-first-run',
     '--no-default-browser-check',
     '--hide-scrollbars',
+    '--disable-features=ServiceWorker,ServiceWorkerUpdateViaCache',
     '--force-device-scale-factor=1',
-    `--window-size=${PHONE_WIDTH},${REFERENCE_HEIGHT}`,
+    `--window-size=${PHONE_WIDTH},${CANDIDATE_HEIGHTS[CANDIDATE_HEIGHTS.length - 1]}`,
     'about:blank',
   ],
   { stdio: ['ignore', 'ignore', 'pipe'] },
@@ -438,6 +497,18 @@ if (!version) {
 }
 console.log(`chrome: ${version.Browser}`);
 console.log(`serving: ${buildDir} at ${siteUrl('/notes')}`);
+console.log(`         ${ablatedDir} at ${ablatedUrl('/notes')}`);
+if (!fs.existsSync(path.join(ablatedDir, 'index.html'))) {
+  console.error(
+    `the ablated build is missing from ${ablatedDir}\n` +
+      '       build it with:  flutter build web --release ' +
+      '--dart-define=synapse.glass=true',
+  );
+  chrome.kill('SIGKILL');
+  server.close();
+  ablatedServer.close();
+  process.exit(2);
+}
 
 fs.mkdirSync(outDir, { recursive: true });
 const results = [];
@@ -446,12 +517,77 @@ const record = (name, ok, detail) => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}\n      ${detail}`);
 };
 
+/// The columns of the bar's rectangle that its own glyphs do not cover.
+///
+/// The nav pill's icon-and-label block ends at x 232 of the crop — measured from
+/// the column profile of a capture, where the last glyph column reads 22.9 and
+/// the next reads 0.0 — and the add button's disc begins at x 314. What is
+/// between them is the one part of the band where a pixel is the glass *over a
+/// backdrop* rather than the glass under a glyph of the bar's own, and it is
+/// where this check has to measure: the glyphs are in both captures and would
+/// otherwise dominate the ratio with the bar's appearance.
+const GLYPH_FREE = { from: 234, to: 312 };
+
+/// The band the two measurements are taken over: the bar's rectangle, less a
+/// hairline of its own rim, narrowed to [GLYPH_FREE] and then to the columns of
+/// that range where the backdrop actually carries something.
+///
+/// The second narrowing is why this takes a capture: a fixed strip is a guess
+/// about where the content is, and these cards are mostly empty paper — a fixed
+/// strip measured 0.00 of edge energy, which is a ratio against nothing. The
+/// columns are chosen from the *ablated* capture's own edge energy, so the
+/// comparison is taken where there is a backdrop to compare.
+function measuredBand(bar, ablatedPng) {
+  const { width: imageWidth, pixels } = ablatedPng;
+  const y0 = Math.round(bar.y + 2);
+  const y1 = Math.round(bar.y + bar.height - 2);
+  const columnEnergy = (x) => {
+    let total = 0;
+    for (let y = y0; y < y1; y++) {
+      const a = (y * imageWidth + x) * 4;
+      const b = (y * imageWidth + (x - 1)) * 4;
+      total +=
+        (Math.abs(pixels[a] - pixels[b]) +
+          Math.abs(pixels[a + 1] - pixels[b + 1]) +
+          Math.abs(pixels[a + 2] - pixels[b + 2])) /
+        3;
+    }
+    return total / (y1 - y0);
+  };
+  const safe = (x) =>
+    x >= bar.x + GLYPH_FREE.from && x < bar.x + GLYPH_FREE.to;
+  const scored = [];
+  for (let x = Math.round(bar.x + 2); x < Math.round(bar.x + bar.width - 2); x++) {
+    if (safe(x)) scored.push([x, columnEnergy(x)]);
+  }
+  scored.sort((a, b) => b[1] - a[1]);
+  const chosen = scored
+    .slice(0, 24)
+    .map(([x]) => x)
+    .sort((a, b) => a - b);
+  const x = chosen.length ? chosen[0] : bar.x + GLYPH_FREE.from;
+  const width = chosen.length
+    ? chosen[chosen.length - 1] - x + 1
+    : GLYPH_FREE.to - GLYPH_FREE.from;
+  // How much the ablated band actually carries, so a caller can tell "the glass
+  // shows nothing" apart from "there was nothing to show".
+  let detail = 0;
+  for (const [, energy] of scored) detail += energy;
+  return {
+    x,
+    y: y0,
+    width,
+    height: y1 - y0,
+    detail: scored.length ? detail / scored.length : 0,
+  };
+}
+
 const visits = [];
 try {
   for (const theme of ['light', 'dark']) {
-    /** A page for this theme at [height], settled and painted. */
-    const pageAt = async (height) => {
-      const v = await open(siteUrl('/notes'), PHONE_WIDTH, height);
+    /** A page for this theme at [url], settled and painted. */
+    const pageAt = async (url, height) => {
+      const v = await open(url, PHONE_WIDTH, height);
       visits.push(v);
       // The theme is the app's own: it follows the browser's preference, so the
       // capture asks the browser for it rather than faking a rebuild.
@@ -463,53 +599,130 @@ try {
       return v;
     };
 
-    // 1. The phone window: what the bar is, as a lens over the notes list.
-    const phone = await pageAt(PHONE_HEIGHT);
-    const phoneShot = await shoot(phone);
+    // 1. The same page, the same window, the same rows, from two builds that
+    //    differ in one thing: whether the glass is drawn. What is left between
+    //    the two captures is the two translucent layers and nothing else.
+    //
+    //    The height is chosen rather than assumed. A card is mostly empty paper,
+    //    so at some heights the band behind the bar is blank and the ratio has
+    //    no denominator — that is the failure ticket 0047 found in the old
+    //    version, which sampled 0.14/255 of edge energy and called it a
+    //    backdrop. The candidate with the most backdrop detail in its band is
+    //    the one reported, so the number is always taken where a backdrop
+    //    exists.
+    let chosen = null;
+    for (const height of CANDIDATE_HEIGHTS) {
+      const ablatedPage = await pageAt(ablatedUrl('/notes'), height);
+      const shot = await shoot(ablatedPage);
+      const bar = barRect(PHONE_WIDTH, height);
+      const band = measuredBand(bar, decodePng(shot));
+      await close(ablatedPage);
+      visits.pop();
+      if (chosen === null || band.detail > chosen.band.detail) {
+        chosen = { height, bar, band };
+      }
+    }
+    const { height, bar, band } = chosen;
 
-    // 2. The reference window: the same page, 64px taller, so the band that the
-    //    bar covers in (1) is rendered in the clear. Nothing about the page is
-    //    touched, and the difference between the two captures is the bar.
-    const reference = await pageAt(REFERENCE_HEIGHT);
-    const referenceShot = await shoot(reference);
+    const ablated = await pageAt(ablatedUrl('/notes'), height);
+    const ablatedShot = await shoot(ablated);
 
-    const bar = barRect(PHONE_WIDTH, PHONE_HEIGHT);
-    const throughGlass = bandStats(phoneShot, bar);
-    const unobstructed = bandStats(referenceShot, bar);
+    // The glass capture is taken until it is a capture *of the glass*. The first
+    // frames after a reload sometimes paint the page and the bar's child without
+    // the two translucent layers, which reads as a glass that changes nothing —
+    // a 100% survival and a check that passes while measuring nothing. The test
+    // is whether the two captures differ at all: the ablated build has no glass,
+    // so identical pixels mean the glass did not render and the page is retried.
+    let glassShot = null;
+    let attempts = 0;
+    for (; attempts < 4; attempts++) {
+      const glass = await pageAt(siteUrl('/notes'), height);
+      const shot = await shoot(glass);
+      await close(glass);
+      visits.pop();
+      glassShot = shot;
+      if (!shot.equals(ablatedShot)) break;
+    }
 
-    const throughGlassClip = crop(phoneShot, bar);
-    const unobstructedClip = crop(referenceShot, bar);
+    const throughGlass = bandStats(glassShot, band);
+    const withoutGlass = bandStats(ablatedShot, band);
+    const rendered = !glassShot.equals(ablatedShot);
+
+    const throughGlassClip = crop(glassShot, bar);
+    const ablatedClip = crop(ablatedShot, bar);
     fs.writeFileSync(`${outDir}/nav-lens-${theme}.png`, throughGlassClip);
-    fs.writeFileSync(`${outDir}/nav-lens-${theme}-sharp.png`, unobstructedClip);
+    fs.writeFileSync(`${outDir}/nav-lens-${theme}-sharp.png`, ablatedClip);
     fs.writeFileSync(
       `${outDir}/nav-lens-${theme}-bounded.png`,
-      sideBySide(unobstructedClip, throughGlassClip),
+      sideBySide(ablatedClip, throughGlassClip),
     );
-    console.log(`wrote ${outDir}/nav-lens-${theme}{,-sharp,-bounded}.png`);
+    console.log(
+      `wrote ${outDir}/nav-lens-${theme}{,-sharp,-bounded}.png ` +
+        `(window ${PHONE_WIDTH}x${height}, band x${band.x} y${band.y} ` +
+        `${band.width}x${band.height})`,
+    );
 
     const keptMean =
-      unobstructed.mean > 0 ? throughGlass.mean / unobstructed.mean : 1;
-    const keptInk = unobstructed.ink > 0 ? throughGlass.ink / unobstructed.ink : 1;
+      withoutGlass.mean > 0 ? throughGlass.mean / withoutGlass.mean : 0;
+    const keptInk =
+      withoutGlass.ink > 0 ? throughGlass.ink / withoutGlass.ink : 0;
+    // Whether the band behind the bar carried anything to see through. Checked
+    // before the ratios are reported, because a ratio against an empty band
+    // reads as "the glass shows nothing" when the truth is "there was nothing
+    // there" — and that is a verdict about the app that the instrument has not
+    // earned. It is not hypothetical: cards are 230 tall with their text at the
+    // top, so the bar sits over blank paper at most scroll positions, and the
+    // band the selection picks can be flat in the ablated build at every
+    // candidate height.
+    const hasBackdrop = withoutGlass.mean > 1;
+    // What the check asserts, deliberately and not by widening: the glass
+    // *shows* the backdrop. The old form asserted the opposite — that it took
+    // more than 30% of the edge energy away — because ticket 0039 wanted a lens
+    // that frosted; 0047 wants one that still reads. Three bounds:
+    //
+    //   * `withoutGlass.mean > 1` — the band has to carry content at all, or a
+    //     ratio against it measures nothing. That is the bound the old form got
+    //     wrong: it accepted a denominator of 0.14/255, which is empty paper;
+    //   * `keptMean >= 0.45` and `keptInk >= 0.45` — at least 45% of the
+    //     backdrop's strokes survive the fill and the blur. The fill alone
+    //     passes at most `1 - alpha` of them, so in light mode (alpha 0.45) this
+    //     is the fill's own ceiling: the blur may take nothing more, which is
+    //     exactly the ticket's claim. Dark mode has more headroom and is held to
+    //     the same floor rather than a looser one, because a floor that moves
+    //     with the theme stops being a floor.
+    const showsBackdrop = rendered && hasBackdrop && keptMean >= 0.45 && keptInk >= 0.45;
     record(
-      `${theme}: the glass washes the same band of backdrop out`,
-      unobstructed.mean > 1 && keptMean < 0.7 && keptInk < 0.8,
-      `the same band of the same page, at the same y and in the same theme: ` +
-        `through the glass ${throughGlass}; with nothing over it ` +
-        `${unobstructed} — so the bar keeps ` +
-        `${(keptMean * 100).toFixed(0)}% of the edge energy and ` +
-        `${(keptInk * 100).toFixed(0)}% of the ink. A fill alone darkens or ` +
-        'lightens a band without taking its strokes away; the strokes are what ' +
-        'the blur took',
+      `${theme}: the glass shows the backdrop rather than a wash of it`,
+      showsBackdrop,
+      // Kept separate from the ratio so a capture that never rendered the glass
+      // is reported as what it is rather than as a perfect survival — and so is
+      // a band with no backdrop in it, which is not a fact about the glass.
+      !rendered ? `${theme}: the glass never rendered in four captures` :
+      !hasBackdrop
+        ? `${theme}: no backdrop behind the bar at any candidate height, so the ` +
+          `glass cannot be measured — the ablated band is flat at ` +
+          `${withoutGlass.mean.toFixed(2)}/255 mean edge energy. Cards are ` +
+          `mostly empty paper below their text, and the bar sits over that ` +
+          `emptiness at most scroll positions. This is not a survival figure and ` +
+          `must not be read as one`
+        :
+      `the same band of the same page, in the same window and theme, from two ` +
+        `builds that differ only in whether the glass is drawn: through the ` +
+        `glass ${throughGlass}; with the glass ablated ${withoutGlass} — so ` +
+        `${(keptMean * 100).toFixed(0)}% of the backdrop's edge energy and ` +
+        `${(keptInk * 100).toFixed(0)}% of its ink survive the fill and the ` +
+        `blur. A fill alone passes at most 1 - alpha of the strokes through; ` +
+        `the blur is what takes the rest, and at the sigma the glass tokens ` +
+        `declare it no longer takes them all`,
     );
-    await close(reference);
-    visits.pop();
-    await close(phone);
+    await close(ablated);
     visits.pop();
   }
 } finally {
   for (const v of visits) await close(v);
   chrome.kill('SIGKILL');
   server.close();
+  ablatedServer.close();
   fs.rmSync(userDataDir, { recursive: true, force: true });
 }
 

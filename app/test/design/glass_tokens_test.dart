@@ -27,8 +27,14 @@ List<Color> _backdropSurfaces(ColorScheme scheme) => [
   );
 }
 
-double _worstOnBlurredBackdrop(ColorScheme scheme, Color foreground) {
-  final fill = SynapseGlass.fill(scheme);
+double _overNoteInk(ColorScheme scheme, GlassRole role, Color foreground) =>
+    contrastRatio(
+      foreground,
+      SynapseGlass.fill(scheme, role).over(scheme.onSurfaceVariant),
+    );
+
+double _worstOnBackdrop(ColorScheme scheme, GlassRole role, Color foreground) {
+  final fill = SynapseGlass.fill(scheme, role);
   final bounds = _backdropBounds(scheme);
   final readings = <double>[
     for (final surface in _backdropSurfaces(scheme))
@@ -56,13 +62,28 @@ Color _greyOfLuminance(double luminance) {
   return Color.from(alpha: 1, red: channel, green: channel, blue: channel);
 }
 
+const _foregrounds = <(String, GlassRole, String)>[
+  ('bar/selected', GlassRole.bar, 'primary'),
+  ('bar/unselected', GlassRole.bar, 'onSurfaceVariant'),
+  ('button/glyph', GlassRole.button, 'primary'),
+];
+
+Color _foregroundOf(SynapseColors colors, String name) => switch (name) {
+  'primary' => colors.primary,
+  'onSurfaceVariant' => colors.onSurfaceVariant,
+  _ => throw ArgumentError('unknown foreground $name'),
+};
+
 void main() {
   group('the glass tokens', () {
     test('the inventory is exactly the published glass values', () {
       const expected = <String, double>{
-        'blurRadius': 40,
-        'fillOpacityLight': 0.35,
-        'fillOpacityDark': 0.4,
+        'blurRadius(bar)': 8,
+        'blurRadius(button)': 8,
+        'fillOpacityLight(bar)': 0.45,
+        'fillOpacityLight(button)': 0.34,
+        'fillOpacityDark(bar)': 0.4,
+        'fillOpacityDark(button)': 0.38,
         'tintOpacityLight': 0.12,
         'tintOpacityDark': 0.16,
         'borderOpacityLight': 0.45,
@@ -84,9 +105,16 @@ void main() {
       };
 
       final actual = <String, double>{
-        'blurRadius': SynapseGlass.blurRadius,
-        'fillOpacityLight': SynapseGlass.fillOpacityLight,
-        'fillOpacityDark': SynapseGlass.fillOpacityDark,
+        'blurRadius(bar)': SynapseGlass.blurRadius(GlassRole.bar),
+        'blurRadius(button)': SynapseGlass.blurRadius(GlassRole.button),
+        'fillOpacityLight(bar)': SynapseGlass.fillOpacityLight(GlassRole.bar),
+        'fillOpacityLight(button)': SynapseGlass.fillOpacityLight(
+          GlassRole.button,
+        ),
+        'fillOpacityDark(bar)': SynapseGlass.fillOpacityDark(GlassRole.bar),
+        'fillOpacityDark(button)': SynapseGlass.fillOpacityDark(
+          GlassRole.button,
+        ),
         'tintOpacityLight': SynapseGlass.tintOpacityLight,
         'tintOpacityDark': SynapseGlass.tintOpacityDark,
         'borderOpacityLight': SynapseGlass.borderOpacityLight,
@@ -116,10 +144,17 @@ void main() {
     });
 
     test('every glass step is a usable value', () {
-      expect(SynapseGlass.blurRadius, greaterThan(0));
+      for (final role in GlassRole.values) {
+        expect(SynapseGlass.blurRadius(role), greaterThan(0));
+        for (final opacity in [
+          SynapseGlass.fillOpacityLight(role),
+          SynapseGlass.fillOpacityDark(role),
+        ]) {
+          expect(opacity, greaterThan(0));
+          expect(opacity, lessThanOrEqualTo(1));
+        }
+      }
       for (final opacity in [
-        SynapseGlass.fillOpacityLight,
-        SynapseGlass.fillOpacityDark,
         SynapseGlass.borderOpacityLight,
         SynapseGlass.borderOpacityDark,
         SynapseGlass.highlightOpacityLight,
@@ -129,25 +164,48 @@ void main() {
         expect(opacity, lessThanOrEqualTo(1));
       }
 
+      for (final role in GlassRole.values) {
+        for (final opacity in [
+          SynapseGlass.fillOpacityLight(role),
+          SynapseGlass.fillOpacityDark(role),
+        ]) {
+          expect(
+            opacity,
+            inInclusiveRange(0.3, 0.5),
+            reason:
+                'a ${role.name} fill outside the translucent band the '
+                'reference shows',
+          );
+        }
+      }
+
       for (final opacity in [
-        SynapseGlass.fillOpacityLight,
-        SynapseGlass.fillOpacityDark,
+        (
+          SynapseGlass.fillOpacityLight(GlassRole.button),
+          SynapseGlass.fillOpacityLight(GlassRole.bar),
+        ),
+        (
+          SynapseGlass.fillOpacityDark(GlassRole.button),
+          SynapseGlass.fillOpacityDark(GlassRole.bar),
+        ),
       ]) {
         expect(
-          opacity,
-          inInclusiveRange(0.25, 0.45),
+          opacity.$1,
+          lessThanOrEqualTo(opacity.$2),
           reason:
-              'the fill is not in the translucent range the reference shows; '
-              'legibility is the blur\'s job, not the fill\'s',
+              'the button is the more opaque element; the roles are crossed',
         );
       }
 
-      expect(
-        SynapseGlass.blurRadius,
-        greaterThanOrEqualTo(32),
-        reason:
-            'the sigma is too low to destroy the detail the fill lets through',
-      );
+      for (final role in GlassRole.values) {
+        expect(
+          SynapseGlass.blurRadius(role),
+          inInclusiveRange(2, 16),
+          reason:
+              'a ${role.name} sigma outside the band the lens measurement '
+              'supports: 40 washes the backdrop out, below 2 is not glass',
+        );
+      }
 
       expect(SynapseGlass.tintOpacityLight, lessThan(0.5));
       expect(SynapseGlass.tintOpacityDark, lessThan(0.5));
@@ -168,13 +226,38 @@ void main() {
         dark.primary.withValues(alpha: SynapseGlass.tintOpacityDark),
       );
 
-      final fill = SynapseGlass.fill(SynapseTheme.lightScheme).color;
-      expect(fill.a, lessThan(1), reason: 'the fill is not translucent');
-      expect(
-        fill.a,
-        SynapseGlass.fillOpacityLight,
-        reason: 'the fill alpha is not the declared step',
-      );
+      for (final role in GlassRole.values) {
+        final fill = SynapseGlass.fill(SynapseTheme.lightScheme, role).color;
+        expect(fill.a, lessThan(1), reason: 'the ${role.name} fill is opaque');
+        expect(
+          fill.a,
+          SynapseGlass.fillOpacityLight(role),
+          reason: 'the ${role.name} fill alpha is not the declared step',
+        );
+      }
+    });
+
+    test('the two roles are actually tuned apart', () {
+      for (final scheme in [
+        SynapseTheme.lightScheme,
+        SynapseTheme.darkScheme,
+      ]) {
+        final mode = scheme.brightness.name;
+        expect(
+          SynapseGlass.fillOpacityLight(GlassRole.bar),
+          isNot(SynapseGlass.fillOpacityLight(GlassRole.button)),
+          reason: '$mode: the bar and the button share one light fill',
+        );
+        expect(
+          SynapseGlass.fillOpacityDark(GlassRole.bar),
+          isNot(SynapseGlass.fillOpacityDark(GlassRole.button)),
+          reason: '$mode: the bar and the button share one dark fill',
+        );
+        expect(
+          SynapseGlass.fill(scheme, GlassRole.bar).color,
+          isNot(SynapseGlass.fill(scheme, GlassRole.button).color),
+        );
+      }
     });
 
     test('the tint moves the fill towards the palette accent', () {
@@ -183,48 +266,61 @@ void main() {
         SynapseTheme.darkScheme,
       ]) {
         final colors = SynapseColors.of(scheme);
-        final tinted = SynapseGlass.fill(scheme).over(colors.canvas);
-        final plain = GlassFill(
-          colors.surface.withValues(alpha: SynapseGlass.fillOpacityLight),
-        ).over(colors.canvas);
-
-        expect(
-          tinted,
-          isNot(plain),
-          reason: '${scheme.brightness.name}: the fill carries no tint',
-        );
-        for (final channel in [
-          (tinted.r, plain.r, colors.primary.r, 'red'),
-          (tinted.g, plain.g, colors.primary.g, 'green'),
-          (tinted.b, plain.b, colors.primary.b, 'blue'),
-        ]) {
-          final (tintedChannel, plainChannel, accentChannel, name) = channel;
-          expect(
-            tintedChannel,
-            inInclusiveRange(
-              math.min(plainChannel, accentChannel),
-              math.max(plainChannel, accentChannel),
+        for (final role in GlassRole.values) {
+          final tinted = SynapseGlass.fill(scheme, role).over(colors.canvas);
+          final plain = GlassFill(
+            colors.surface.withValues(
+              alpha: SynapseGlass.fillOpacityLight(role),
             ),
-            reason:
-                '${scheme.brightness.name}: the tint pushed the $name channel '
-                'past the accent rather than towards it',
+          ).over(colors.canvas);
+
+          expect(
+            tinted,
+            isNot(plain),
+            reason: '${scheme.brightness.name}/${role.name}: no tint',
           );
+          for (final channel in [
+            (tinted.r, plain.r, colors.primary.r, 'red'),
+            (tinted.g, plain.g, colors.primary.g, 'green'),
+            (tinted.b, plain.b, colors.primary.b, 'blue'),
+          ]) {
+            final (tintedChannel, plainChannel, accentChannel, name) = channel;
+            expect(
+              tintedChannel,
+              inInclusiveRange(
+                math.min(plainChannel, accentChannel),
+                math.max(plainChannel, accentChannel),
+              ),
+              reason:
+                  '${scheme.brightness.name}/${role.name}: the tint pushed the '
+                  '$name channel past the accent rather than towards it',
+            );
+          }
         }
       }
     });
 
     test('the two modes are actually different glass', () {
-      final light = SynapseGlass.fill(SynapseTheme.lightScheme);
-      final dark = SynapseGlass.fill(SynapseTheme.darkScheme);
-      expect(light.color, isNot(dark.color));
-      expect(light.color.a, isNot(dark.color.a));
-      expect(light.color.a, lessThan(1));
-      expect(dark.color.a, lessThan(1));
+      for (final role in GlassRole.values) {
+        final light = SynapseGlass.fill(SynapseTheme.lightScheme, role);
+        final dark = SynapseGlass.fill(SynapseTheme.darkScheme, role);
+        expect(light.color, isNot(dark.color));
+        expect(light.color.a, isNot(dark.color.a));
+        expect(light.color.a, lessThan(1));
+        expect(dark.color.a, lessThan(1));
+      }
 
-      expect(dark.color.a, greaterThan(light.color.a));
+      expect(
+        SynapseGlass.fillOpacityLight(GlassRole.bar),
+        greaterThan(SynapseGlass.fillOpacityDark(GlassRole.bar)),
+      );
+      expect(
+        SynapseGlass.fillOpacityDark(GlassRole.button),
+        greaterThan(SynapseGlass.fillOpacityLight(GlassRole.button)),
+      );
     });
 
-    test('the label clears the body floor over the worst blurred backdrop', () {
+    test('every label clears the body floor over the surfaces behind it', () {
       for (final scheme in [
         SynapseTheme.lightScheme,
         SynapseTheme.darkScheme,
@@ -240,70 +336,69 @@ void main() {
           'lightest ${_greyOfLuminance(bounds.lightest)}',
         );
 
-        for (final (name, foreground) in [
-          ('selected', colors.primary),
-          ('unselected', colors.onSurfaceVariant),
-        ]) {
-          final worst = _worstOnBlurredBackdrop(scheme, foreground);
-          final onDarkest = _ratioAtLuminance(
-            foreground,
-            SynapseGlass.fill(scheme),
-            bounds.darkest,
-          );
-          final onLightest = _ratioAtLuminance(
-            foreground,
-            SynapseGlass.fill(scheme),
-            bounds.lightest,
-          );
+        for (final (name, role, foregroundName) in _foregrounds) {
+          final foreground = _foregroundOf(colors, foregroundName);
+          final worst = _worstOnBackdrop(scheme, role, foreground);
           final onOwnSurfaces = _backdropSurfaces(scheme)
               .map(
                 (s) => contrastRatio(
                   foreground,
-                  SynapseGlass.fill(scheme).over(s),
+                  SynapseGlass.fill(scheme, role).over(s),
                 ),
               )
               .reduce(math.min);
+          final onNoteInk = _overNoteInk(scheme, role, foreground);
           // ignore: avoid_print
           print(
-            '$mode ${name.padRight(10)} '
+            '$mode ${name.padRight(16)} '
             'worst ${worst.toStringAsFixed(2)}:1 '
             "(over the scheme's own surfaces "
             '${onOwnSurfaces.toStringAsFixed(2)}:1, '
-            'over the lightest grey ${onLightest.toStringAsFixed(2)}:1, '
-            'over the darkest grey ${onDarkest.toStringAsFixed(2)}:1)',
+            'over a line of the note ink at the label '
+            '${onNoteInk.toStringAsFixed(2)}:1)',
           );
           expect(
             worst,
             greaterThanOrEqualTo(ContrastFloor.body.minimum),
             reason:
-                '$mode: the $name bar label on the glass is '
-                '${worst.toStringAsFixed(2)}:1 over the worst blurred '
-                'backdrop, below the 4.5:1 body floor',
+                '$mode: $name on the glass is ${worst.toStringAsFixed(2)}:1 '
+                'over the worst surface, below the '
+                '${ContrastFloor.body.minimum}:1 body floor',
+          );
+
+          expect(
+            onNoteInk,
+            lessThan(ContrastFloor.body.minimum),
+            reason:
+                '$mode: $name now clears the body floor over the note ink '
+                '(${onNoteInk.toStringAsFixed(2)}:1) — the withdrawal in this '
+                "file's header is stale and can be replaced by the claim",
           );
         }
       }
     });
 
-    test(
-      'the fill is translucent enough for the backdrop to be the variable',
-      () {
-        for (final scheme in [
-          SynapseTheme.lightScheme,
-          SynapseTheme.darkScheme,
-        ]) {
-          final fill = SynapseGlass.fill(scheme);
+    test('the fill is translucent enough for the backdrop to be the '
+        'variable', () {
+      for (final scheme in [
+        SynapseTheme.lightScheme,
+        SynapseTheme.darkScheme,
+      ]) {
+        final bounds = _backdropBounds(scheme);
+        for (final role in GlassRole.values) {
+          final fill = SynapseGlass.fill(scheme, role);
           expect(fill.color.a, lessThan(1));
-          final bounds = _backdropBounds(scheme);
           expect(
             fill.over(_greyOfLuminance(bounds.lightest)),
             isNot(fill.over(_greyOfLuminance(bounds.darkest))),
             reason:
-                '${scheme.brightness.name}: the fill is opaque enough that the '
-                'backdrop makes no difference, so it is not a lens',
+                '${scheme.brightness.name}/${role.name}: the fill is opaque '
+                'enough that the backdrop makes no difference, so it is not a '
+                'lens',
           );
         }
-      },
-    );
+      }
+    });
 
     test('the border is perceivable against the fill it encloses', () {
       for (final scheme in [
@@ -311,15 +406,21 @@ void main() {
         SynapseTheme.darkScheme,
       ]) {
         final colors = SynapseColors.of(scheme);
-        final composited = SynapseGlass.fill(scheme).over(colors.canvas);
-        final border = GlassFill(SynapseGlass.border(scheme)).over(composited);
-        expect(
-          contrastRatio(border, composited),
-          greaterThanOrEqualTo(1.1),
-          reason:
-              '${scheme.brightness.name}: the glass hairline is invisible '
-              'against its own fill',
-        );
+        for (final role in GlassRole.values) {
+          final composited = SynapseGlass.fill(
+            scheme,
+            role,
+          ).over(colors.canvas);
+          final border = GlassFill(SynapseGlass.border(scheme))
+              .over(composited);
+          expect(
+            contrastRatio(border, composited),
+            greaterThanOrEqualTo(1.1),
+            reason:
+                '${scheme.brightness.name}/${role.name}: the glass hairline is '
+                'invisible against its own fill',
+          );
+        }
       }
     });
   });

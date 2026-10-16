@@ -70,6 +70,7 @@ class GlassNavBar extends StatelessWidget {
                     key: navDestinationsKey,
                     child: _GlassSurface(
                       clip: _pill,
+                      role: GlassRole.bar,
                       child: Padding(
                         padding: const EdgeInsets.all(SynapseGlass.barPadding),
                         child: Row(
@@ -95,6 +96,7 @@ class GlassNavBar extends StatelessWidget {
                   ),
                   _GlassSurface(
                     clip: _round,
+                    role: GlassRole.button,
 
                     child: Semantics(
                       container: true,
@@ -221,13 +223,21 @@ class _NavItem extends StatelessWidget {
 }
 
 class _GlassSurface extends StatelessWidget {
-  const _GlassSurface({required this.clip, required this.child});
+  const _GlassSurface({
+    required this.clip,
+    required this.role,
+    required this.child,
+  });
 
   final BorderRadius clip;
+
+  final GlassRole role;
+
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    if (!SynapseGlass.enabled) return child;
     final scheme = Theme.of(context).colorScheme;
 
     return RepaintBoundary(
@@ -238,8 +248,8 @@ class _GlassSurface extends StatelessWidget {
               borderRadius: clip,
               child: BackdropFilter(
                 filter: ImageFilter.blur(
-                  sigmaX: SynapseGlass.blurRadius,
-                  sigmaY: SynapseGlass.blurRadius,
+                  sigmaX: SynapseGlass.blurRadius(role),
+                  sigmaY: SynapseGlass.blurRadius(role),
                 ),
                 child: SizedBox.expand(),
               ),
@@ -249,7 +259,7 @@ class _GlassSurface extends StatelessWidget {
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: SynapseGlass.fill(scheme).color,
+                color: SynapseGlass.fill(scheme, role).color,
                 borderRadius: clip,
               ),
             ),
