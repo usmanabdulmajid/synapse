@@ -721,9 +721,11 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
             child: reading
                 ? _RenderedNote(body: widget.body.text)
                 : switch (editorBody) {
-                    RichTextBody(:final controller) => _RichBodyEditor(
+                    final RichTextBody body => _RichBodyEditor(
                       noteId: widget.noteId,
-                      controller: controller,
+                      controller: body.controller,
+
+                      onRemoveMarker: body.removeImageMarker,
                       focusNode: _bodyFocus,
                       scrollController: _editorScroll,
                       style: bodyStyle,
@@ -983,6 +985,7 @@ class _RichBodyEditor extends StatelessWidget {
   const _RichBodyEditor({
     required this.noteId,
     required this.controller,
+    required this.onRemoveMarker,
     required this.focusNode,
     required this.scrollController,
     this.style,
@@ -991,6 +994,8 @@ class _RichBodyEditor extends StatelessWidget {
   final String noteId;
 
   final quill.QuillController controller;
+
+  final bool Function(String attachmentId) onRemoveMarker;
 
   final FocusNode focusNode;
 
@@ -1019,7 +1024,9 @@ class _RichBodyEditor extends StatelessWidget {
 
           enableSelectionToolbar: false,
 
-          embedBuilders: [InlineImageEmbedBuilder(noteId: noteId)],
+          embedBuilders: [
+            InlineImageEmbedBuilder(noteId: noteId, onRemove: onRemoveMarker),
+          ],
           placeholder: 'Write a note…',
           padding: EdgeInsets.zero,
           customStyles: quill.DefaultStyles(

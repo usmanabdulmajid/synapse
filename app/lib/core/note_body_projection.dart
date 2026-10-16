@@ -144,6 +144,50 @@ final class RichTextBody extends EditorBody {
     }
     return out.toString();
   }
+
+  bool removeImageMarker(String attachmentId) {
+    final document = controller.document;
+    final stored = _projection.blocks.any(
+      (block) => block.kind == 'image' && _imageId(block) == attachmentId,
+    );
+    for (final line in documentLines(document)) {
+      var offset = line.documentOffset;
+      for (final child in line.children) {
+        if (child is quill.Embed && '${child.value.data}' == attachmentId) {
+          document.delete(offset, 1);
+          if (!stored) _rejoinLineEmptiedByMarker(document, offset);
+          final last = document.length - 1;
+          controller.updateSelection(
+            TextSelection.collapsed(offset: offset.clamp(0, last)),
+            quill.ChangeSource.local,
+          );
+          return true;
+        }
+        offset += child.length;
+      }
+    }
+    return false;
+  }
+}
+
+void _rejoinLineEmptiedByMarker(quill.Document document, int at) {
+  final lines = documentLines(document);
+  if (lines.length <= 1) return;
+  for (var index = 0; index < lines.length; index++) {
+    final line = lines[index];
+    if (at < line.documentOffset || at >= line.documentOffset + line.length) {
+      continue;
+    }
+
+    if (line.documentOffset + line.length >= document.length) return;
+    if (line.toPlainText().trim().isNotEmpty) return;
+
+    document.delete(line.documentOffset, 1);
+    if (index == 0) return;
+    final above = lines[index - 1];
+    document.delete(above.documentOffset + above.length - 1, 1);
+    return;
+  }
 }
 
 String _layoutOf(ProjectedBlock block) {

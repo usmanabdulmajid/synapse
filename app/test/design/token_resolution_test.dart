@@ -226,6 +226,8 @@ void main() {
           'fieldSm': 160,
 
           'imageMax': 480,
+
+          'selectionRing': 2,
         },
       };
 

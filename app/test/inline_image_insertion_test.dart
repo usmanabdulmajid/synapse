@@ -32,6 +32,8 @@ Widget scoped(Widget child, AppDatabase database) => ProviderScope(
 Finder imageKey() =>
     find.descendant(of: toolbar(), matching: find.byTooltip('Image'));
 
+void _noRemoval(String attachmentId) {}
+
 const String _paragraphs =
     'The basil on the windowsill is thriving.\n'
     '\n'
@@ -204,7 +206,12 @@ void main() {
 
       await tester.pumpWidget(
         scoped(
-          InlineAttachmentImage(noteId: 'probe', attachmentId: id),
+          InlineAttachmentImage(
+            noteId: 'probe',
+            attachmentId: id,
+
+            onRemove: (_) {},
+          ),
           database,
         ),
       );
@@ -241,7 +248,11 @@ void main() {
 
       await tester.pumpWidget(
         scoped(
-          const InlineAttachmentImage(noteId: 'probe', attachmentId: 'gone'),
+          const InlineAttachmentImage(
+            noteId: 'probe',
+            attachmentId: 'gone',
+            onRemove: _noRemoval,
+          ),
           database,
         ),
       );
