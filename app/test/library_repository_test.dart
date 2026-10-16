@@ -337,12 +337,7 @@ class _AlwaysFailingRepository implements NoteRepository {
   Future<Result<String>> attachImage({
     required String noteId,
     required ImagePickResult picked,
-    String? description,
-  }) => _real.attachImage(
-    noteId: noteId,
-    picked: picked,
-    description: description,
-  );
+  }) => _real.attachImage(noteId: noteId, picked: picked);
 
   @override
   Future<Result<void>> removeAttachment(String attachmentId) =>

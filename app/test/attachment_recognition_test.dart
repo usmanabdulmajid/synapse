@@ -287,7 +287,6 @@ void main() {
       final existing = await repositoryOf(container).attachImage(
         noteId: 'n',
         picked: PickedImage(pngWithText('A first image, already read.')),
-        description: 'First',
       );
       expect(existing.isOk, isTrue);
 
@@ -298,7 +297,11 @@ void main() {
         imagePicker: FakeImagePicker(ImagePickResult.picked(tinyPng())),
         textExtractor: slow,
       );
-      expect(find.text('First'), findsOneWidget);
+      expect(
+        find.byType(AttachmentThumbnail),
+        findsOneWidget,
+        reason: 'the image already on the note is listed',
+      );
 
       final add = find.text('Add image');
       await tester.ensureVisible(add);
@@ -321,9 +324,10 @@ void main() {
       expect(rows, hasLength(1), reason: 'the listed image went, no more');
       expect(rows.single.id, isNot(existing.valueOrNull));
       expect(
-        find.text('First'),
-        findsNothing,
-        reason: 'the removed image is off the note',
+        find.byType(AttachmentThumbnail),
+        findsOneWidget,
+        reason:
+            'the removed image is off the note, and the other is still on it',
       );
       expect(
         find.byType(RecognitionProgress),

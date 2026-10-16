@@ -45,7 +45,6 @@ abstract interface class NoteRepository {
   Future<Result<String>> attachImage({
     required String noteId,
     required ImagePickResult picked,
-    String? description,
   });
 
   Future<Result<void>> removeAttachment(String attachmentId);

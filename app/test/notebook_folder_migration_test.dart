@@ -100,7 +100,8 @@ void main() {
     final database = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       database,
-      4,
+
+      database.schemaVersion,
       options: const ValidationOptions(validateDropped: true),
     );
 
@@ -138,7 +139,7 @@ void main() {
       seedVersionThree(schema.rawDatabase);
 
       final database = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(database, 4);
+      await verifier.migrateAndValidate(database, database.schemaVersion);
 
       final tags = await database.tagsForNote('espresso');
       expect(tags.map((tag) => tag.name), ['kitchen-espresso']);
@@ -171,7 +172,8 @@ void main() {
     final database = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       database,
-      4,
+
+      database.schemaVersion,
       options: const ValidationOptions(validateDropped: true),
     );
 

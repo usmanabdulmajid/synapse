@@ -53,8 +53,6 @@ class Attachments extends Table {
 
   TextColumn get noteId => text()();
 
-  TextColumn get description => text().nullable()();
-
   TextColumn get mimeType => text()();
 
   BlobColumn get bytes => blob()();

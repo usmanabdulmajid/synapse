@@ -96,7 +96,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -126,6 +126,9 @@ class AppDatabase extends _$AppDatabase {
         await m.alterTable(TableMigration(notes));
 
         await customStatement('DROP TABLE IF EXISTS "notebooks"');
+      }
+      if (from < 5) {
+        await m.alterTable(TableMigration(attachments));
       }
     },
   );

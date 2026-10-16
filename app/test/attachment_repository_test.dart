@@ -3,7 +3,6 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/core/failure.dart';
@@ -39,15 +38,10 @@ void main() {
 
   tearDown(() => database.close());
 
-  Future<String> attach(
-    String noteId,
-    Uint8List bytes, {
-    String? description,
-  }) async {
+  Future<String> attach(String noteId, Uint8List bytes) async {
     final result = await repository.attachImage(
       noteId: noteId,
       picked: PickedImage(bytes),
-      description: description,
     );
     expect(result.isOk, isTrue, reason: 'the store must succeed: $result');
     return result.valueOrNull!;
@@ -71,7 +65,6 @@ void main() {
       final attached = await first.attachImage(
         noteId: 'kettle',
         picked: PickedImage(image),
-        description: 'A red square',
       );
       expect(attached.isOk, isTrue);
       await opened.close();
@@ -95,8 +88,6 @@ void main() {
       );
       expect(stored.byteLength, image.length);
       expect(stored.mimeType, 'image/png');
-      expect(stored.description, 'A red square');
-      expect(stored.isDescribed, isTrue);
     });
 
     test(
@@ -117,8 +108,8 @@ void main() {
   group('deleting a note removes its attachments and nothing else', () {
     test('the attachments go with the note', () async {
       await repository.saveNote(noteWith('doomed', 'A note that will go.'));
-      await attach('doomed', tinyPng(), description: 'One');
-      await attach('doomed', tinyPng(), description: 'Two');
+      await attach('doomed', tinyPng());
+      await attach('doomed', tinyPng());
 
       expect(
         (await repository.attachmentsOn('doomed')).valueOrNull!.summary.total,
@@ -154,8 +145,8 @@ void main() {
       const shared = 'The descaler is in the cupboard under the sink.';
       await repository.saveNote(noteWith('a', shared));
       await repository.saveNote(noteWith('b', shared));
-      await attach('a', tinyPng(), description: 'On A');
-      await attach('b', tinyPng(), description: 'On B');
+      await attach('a', tinyPng());
+      await attach('b', tinyPng());
       await repository.setTagsOn('b', ['kept']);
 
       final pending = (await repository.pendingChunks(limit: 100)).valueOrNull!;
@@ -202,14 +193,18 @@ void main() {
 
     test('removing one attachment leaves the note and the others', () async {
       await repository.saveNote(noteWith('two', 'Two images.'));
-      final first = await attach('two', tinyPng(), description: 'First');
-      await attach('two', tinyPng(), description: 'Second');
+      final first = await attach('two', tinyPng());
+      final second = await attach('two', tinyPng());
 
       await repository.removeAttachment(first);
 
       final remaining = (await repository.attachmentsOn('two')).valueOrNull!;
       expect(remaining.summary.total, 1);
-      expect(remaining.showable.single.description, 'Second');
+      expect(
+        remaining.showable.single.id,
+        second,
+        reason: 'the image left behind is the one that was not removed',
+      );
       expect(await database.noteById('two'), isNotNull);
     });
 
@@ -286,7 +281,6 @@ void main() {
           AttachmentsCompanion.insert(
             id: 'corrupt',
             noteId: 'n',
-            description: const Value('Backup image'),
             mimeType: 'image/png',
             bytes: notAnImage(),
             byteLength: notAnImage().length,
@@ -393,7 +387,7 @@ void main() {
               .valueOrNull!;
           expect(beforeAttaching, isNotEmpty);
 
-          await attach('espresso', tinyPng(), description: 'The machine');
+          await attach('espresso', tinyPng());
 
           final afterAttaching = (await repository.searchKeyword('descaler'))
               .valueOrNull!;
@@ -430,7 +424,7 @@ void main() {
   group('attachments are counted honestly', () {
     test('a mix of showable and unreadable is counted as both', () async {
       await repository.saveNote(noteWith('mixed', 'A note.'));
-      await attach('mixed', tinyPng(), description: 'Good one');
+      await attach('mixed', tinyPng());
       await database.insertAttachment(
         AttachmentsCompanion.insert(
           id: 'corrupt',
@@ -448,23 +442,20 @@ void main() {
       expect(attachments.summary.total, 2);
       expect(attachments.summary.showable, 1);
       expect(attachments.summary.unreadable, 1);
-      expect(attachments.showable.single.description, 'Good one');
+      expect(attachments.unreadable.single.id, 'corrupt');
+      expect(attachments.showable.single.byteLength, tinyPng().length);
     });
 
     test('the order is the order they were added', () async {
       await repository.saveNote(noteWith('ordered', 'A note.'));
-      await attach('ordered', tinyPng(), description: 'First');
-      await attach('ordered', tinyPng(), description: 'Second');
-      await attach('ordered', tinyPng(), description: 'Third');
+      final first = await attach('ordered', tinyPng());
+      final second = await attach('ordered', tinyPng());
+      final third = await attach('ordered', tinyPng());
 
       final attachments = (await repository.attachmentsOn('ordered'))
           .valueOrNull!;
 
-      expect(attachments.showable.map((a) => a.description), [
-        'First',
-        'Second',
-        'Third',
-      ]);
+      expect(attachments.showable.map((a) => a.id), [first, second, third]);
     });
   });
 }

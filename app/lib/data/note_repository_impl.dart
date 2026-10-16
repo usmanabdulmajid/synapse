@@ -255,7 +255,6 @@ class DriftNoteRepository implements NoteRepository {
               ImageAttachment(
                 id: row.id,
                 noteId: row.noteId,
-                description: row.description,
                 mimeType: row.mimeType,
                 bytes: row.bytes,
               ),
@@ -273,7 +272,6 @@ class DriftNoteRepository implements NoteRepository {
   Future<Result<String>> attachImage({
     required String noteId,
     required ImagePickResult picked,
-    String? description,
   }) => guardAsync(() async {
     final bytes = switch (picked) {
       PickedImage(:final bytes) => bytes,
@@ -300,13 +298,11 @@ class DriftNoteRepository implements NoteRepository {
     }
 
     final id = const Uuid().v4();
-    final cleaned = description?.trim();
 
     await database.insertAttachment(
       AttachmentsCompanion.insert(
         id: id,
         noteId: noteId,
-        description: Value(cleaned == null || cleaned.isEmpty ? null : cleaned),
         mimeType: format.mimeType,
         bytes: bytes,
         byteLength: bytes.length,

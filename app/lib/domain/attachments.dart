@@ -8,14 +8,11 @@ class ImageAttachment {
     required this.noteId,
     required this.bytes,
     required this.mimeType,
-    this.description,
   });
 
   final String id;
 
   final String noteId;
-
-  final String? description;
 
   final String mimeType;
 
@@ -23,20 +20,16 @@ class ImageAttachment {
 
   int get byteLength => bytes.length;
 
-  bool get isDescribed => description != null && description!.trim().isNotEmpty;
-
   @override
   bool operator ==(Object other) =>
       other is ImageAttachment &&
       other.id == id &&
       other.noteId == noteId &&
-      other.description == description &&
       other.mimeType == mimeType &&
       other.byteLength == byteLength;
 
   @override
-  int get hashCode =>
-      Object.hash(id, noteId, description, mimeType, byteLength);
+  int get hashCode => Object.hash(id, noteId, mimeType, byteLength);
 
   @override
   String toString() =>

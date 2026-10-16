@@ -97,7 +97,7 @@ void main() {
       final beforeChunks = readChunks(schema.rawDatabase);
 
       final database = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(database, 4);
+      await verifier.migrateAndValidate(database, database.schemaVersion);
 
       final notes = await database.allNotes();
       expect(notes, hasLength(1));
@@ -129,7 +129,7 @@ void main() {
 
     final database = AppDatabase(schema.newConnection());
 
-    await verifier.migrateAndValidate(database, 4);
+    await verifier.migrateAndValidate(database, database.schemaVersion);
 
     final tables = await database
         .customSelect(

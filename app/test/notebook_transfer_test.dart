@@ -95,7 +95,6 @@ void main() {
     await repository.attachImage(
       noteId: 'n-img',
       picked: ImagePickResult.picked(tinyPng()),
-      description: 'whiteboard',
     );
 
     final files = FakeNotebookFileStore();
@@ -108,7 +107,6 @@ void main() {
         readNotebookExport(files.writtenContents!) as ReadNotebookExport;
     final images = read.export.notes.single.images;
     expect(images.single.mimeType, 'image/png');
-    expect(images.single.description, 'whiteboard');
     expect(images.single.byteLength, greaterThan(0));
     expect(written, isA<ExportWritten>());
     expect((written! as ExportWritten).imagesNotIncluded, 1);

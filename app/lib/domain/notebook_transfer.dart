@@ -120,7 +120,6 @@ class NotebookTransfer {
             id: attachment.id,
             mimeType: attachment.mimeType,
             byteLength: attachment.byteLength,
-            description: attachment.description,
           ),
       ];
 

@@ -2,7 +2,6 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/core/failure.dart';
@@ -88,12 +87,7 @@ class _UnreadableAttachmentsRepository implements NoteRepository {
   Future<Result<String>> attachImage({
     required String noteId,
     required ImagePickResult picked,
-    String? description,
-  }) => _real.attachImage(
-    noteId: noteId,
-    picked: picked,
-    description: description,
-  );
+  }) => _real.attachImage(noteId: noteId, picked: picked);
 
   @override
   Future<Result<void>> removeAttachment(String attachmentId) =>
@@ -129,16 +123,7 @@ Future<void> pumpEditor(
   );
 }
 
-Future<void> attachThroughTheScreen(
-  WidgetTester tester, {
-  String description = '',
-}) async {
-  if (description.isNotEmpty) {
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Image description'),
-      description,
-    );
-  }
+Future<void> attachThroughTheScreen(WidgetTester tester) async {
   final button = find.text('Add image');
   await tester.ensureVisible(button);
   await tester.tap(button);
@@ -166,7 +151,7 @@ void main() {
     expect(theImage, findsNothing, reason: 'nothing is attached yet');
     expect(find.text('No images on this note yet.'), findsOneWidget);
 
-    await attachThroughTheScreen(tester, description: 'A red square');
+    await attachThroughTheScreen(tester);
 
     expect(picker.calls, 1, reason: 'the port is what the screen goes through');
     expect(theImage, findsOneWidget);
@@ -215,7 +200,6 @@ void main() {
         AttachmentsCompanion.insert(
           id: 'corrupt',
           noteId: 'n',
-          description: const Value('Backup image'),
           mimeType: 'image/png',
           bytes: notAnImage(),
           byteLength: notAnImage().length,
@@ -281,9 +265,7 @@ void main() {
   });
 
   group('the name an image is announced as', () {
-    testWidgets('a described image is announced by its description', (
-      tester,
-    ) async {
+    testWidgets('an image is announced with its note', (tester) async {
       final handle = tester.ensureSemantics();
       final database = createTestDatabase();
       addTearDown(database.close);
@@ -295,35 +277,6 @@ void main() {
         title: 'The kettle',
         picker: FakeImagePicker(ImagePickResult.picked(tinyPng())),
       );
-      await attachThroughTheScreen(tester, description: 'A red square');
-
-      final label = tester
-          .getSemantics(
-            find.descendant(of: theImage, matching: find.byType(Image)),
-          )
-          .getSemanticsData()
-          .label
-          .trim();
-      expect(label, 'A red square');
-
-      handle.dispose();
-    });
-
-    testWidgets('an image with no description is announced with its note', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      final database = createTestDatabase();
-      addTearDown(database.close);
-
-      await pumpEditor(
-        tester,
-        database,
-        noteId: 'n',
-        title: 'The kettle',
-        picker: FakeImagePicker(ImagePickResult.picked(tinyPng())),
-      );
-
       await attachThroughTheScreen(tester);
 
       final label = tester
@@ -337,12 +290,31 @@ void main() {
         label,
         'Image on “The kettle”',
         reason:
-            'an undescribed image is announced with its note rather than as an '
-            'unlabelled graphic',
+            'the note names the image: there is nothing else to name it with, '
+            'and an unlabelled graphic is the state this fallback rules out',
       );
       expect(label, isNotEmpty);
 
       handle.dispose();
+    });
+
+    testWidgets('the field that used to describe an image is gone', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
+      await pumpEditor(
+        tester,
+        database,
+        noteId: 'n',
+        title: 'The kettle',
+        picker: FakeImagePicker(ImagePickResult.picked(tinyPng())),
+      );
+
+      expect(find.text('Add image'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Image description'), findsNothing);
+      expect(find.text('Describe the image…'), findsNothing);
     });
 
     testWidgets('the announced name never falls back to nothing', (
@@ -388,7 +360,7 @@ void main() {
       body: 'I should buy descaler for the espresso machine.',
       picker: FakeImagePicker(ImagePickResult.picked(tinyPng())),
     );
-    await attachThroughTheScreen(tester, description: 'The machine');
+    await attachThroughTheScreen(tester);
     expect(theImage, findsOneWidget);
 
     final container = createTestContainer(database);

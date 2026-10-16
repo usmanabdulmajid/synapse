@@ -62,7 +62,7 @@ class AttachmentActions {
 
   final Ref _ref;
 
-  Future<Failure?> attach(String noteId, {String? description}) async {
+  Future<Failure?> attach(String noteId) async {
     final picked = await _ref.read(imagePickerProvider).pickImageBytes();
     final reading = picked is PickedImage;
     final jobs = _ref.read(recognitionJobsProvider.notifier);
@@ -70,11 +70,7 @@ class AttachmentActions {
     try {
       final result = await _ref
           .read(noteRepositoryProvider)
-          .attachImage(
-            noteId: noteId,
-            picked: picked,
-            description: description,
-          );
+          .attachImage(noteId: noteId, picked: picked);
       _ref.read(libraryRevisionProvider.notifier).bump();
       return switch (result.failureOrNull) {
         null => null,
@@ -113,19 +109,11 @@ class NoteAttachmentsRegion extends ConsumerStatefulWidget {
 }
 
 class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
-  final _description = TextEditingController();
-
   bool _attaching = false;
 
   bool _removing = false;
 
   Failure? _failure;
-
-  @override
-  void dispose() {
-    _description.dispose();
-    super.dispose();
-  }
 
   Future<void> _attach() async {
     if (_attaching) return;
@@ -135,13 +123,11 @@ class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
     });
     final failure = await ref
         .read(attachmentActionsProvider)
-        .attach(widget.noteId, description: _description.text);
+        .attach(widget.noteId);
     if (!mounted) return;
     setState(() {
       _attaching = false;
       _failure = failure;
-
-      if (failure == null) _description.clear();
     });
   }
 
@@ -183,11 +169,7 @@ class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
           ),
           const SizedBox(height: SynapseSpacing.sm),
           ...status,
-          _AttachControls(
-            controller: _description,
-            busy: _attaching || _removing,
-            onAttach: _attach,
-          ),
+          _AttachControls(busy: _attaching || _removing, onAttach: _attach),
         ],
       );
     }
@@ -237,24 +219,15 @@ class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
         ),
         const SizedBox(height: SynapseSpacing.xs),
         ...status,
-        _AttachControls(
-          controller: _description,
-          busy: _attaching || _removing,
-          onAttach: _attach,
-        ),
+        _AttachControls(busy: _attaching || _removing, onAttach: _attach),
       ],
     );
   }
 }
 
 class _AttachControls extends StatelessWidget {
-  const _AttachControls({
-    required this.controller,
-    required this.busy,
-    required this.onAttach,
-  });
+  const _AttachControls({required this.busy, required this.onAttach});
 
-  final TextEditingController controller;
   final bool busy;
   final VoidCallback onAttach;
 
@@ -262,19 +235,6 @@ class _AttachControls extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        SizedBox(
-          width: SynapseSizing.fieldSm,
-          child: TextField(
-            controller: controller,
-            decoration: const InputDecoration(
-              hintText: 'Describe the image…',
-              labelText: 'Image description',
-              isDense: true,
-            ),
-          ),
-        ),
-        const SizedBox(width: SynapseSpacing.sm),
-
         ConstrainedBox(
           constraints: const BoxConstraints(
             minHeight: SynapseSizing.tapTargetMin,
@@ -305,7 +265,6 @@ class AttachmentThumbnail extends StatelessWidget {
   final VoidCallback? onRemove;
 
   String get announcedName {
-    if (attachment.isDescribed) return attachment.description!.trim();
     final title = noteTitle?.trim() ?? '';
     if (title.isEmpty) return 'Image attached to this note';
     return 'Image on “$title”';

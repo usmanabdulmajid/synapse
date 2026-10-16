@@ -1961,17 +1961,6 @@ class $AttachmentsTable extends Attachments
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _descriptionMeta = const VerificationMeta(
-    'description',
-  );
-  @override
-  late final GeneratedColumn<String> description = GeneratedColumn<String>(
-    'description',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
   static const VerificationMeta _mimeTypeMeta = const VerificationMeta(
     'mimeType',
   );
@@ -2018,7 +2007,6 @@ class $AttachmentsTable extends Attachments
   List<GeneratedColumn> get $columns => [
     id,
     noteId,
-    description,
     mimeType,
     bytes,
     byteLength,
@@ -2048,15 +2036,6 @@ class $AttachmentsTable extends Attachments
       );
     } else if (isInserting) {
       context.missing(_noteIdMeta);
-    }
-    if (data.containsKey('description')) {
-      context.handle(
-        _descriptionMeta,
-        description.isAcceptableOrUnknown(
-          data['description']!,
-          _descriptionMeta,
-        ),
-      );
     }
     if (data.containsKey('mime_type')) {
       context.handle(
@@ -2107,10 +2086,6 @@ class $AttachmentsTable extends Attachments
         DriftSqlType.string,
         data['${effectivePrefix}note_id'],
       )!,
-      description: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}description'],
-      ),
       mimeType: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}mime_type'],
@@ -2143,14 +2118,6 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
   /// Owning note. Not a cascade: see the class comment above.
   final String noteId;
 
-  /// What to announce in place of the image.
-  ///
-  /// Nullable, and `null` is a real state: an image the user never described is
-  /// announced with its note's title rather than as an unlabelled graphic. Stored
-  /// as null rather than as an empty string so "no description" has one spelling,
-  /// and a later feature that fills descriptions in has a value to look for.
-  final String? description;
-
   /// The media type, detected from the bytes rather than taken from the file
   /// name, which can lie about the contents.
   final String mimeType;
@@ -2170,7 +2137,6 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
   const AttachmentRow({
     required this.id,
     required this.noteId,
-    this.description,
     required this.mimeType,
     required this.bytes,
     required this.byteLength,
@@ -2181,9 +2147,6 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['note_id'] = Variable<String>(noteId);
-    if (!nullToAbsent || description != null) {
-      map['description'] = Variable<String>(description);
-    }
     map['mime_type'] = Variable<String>(mimeType);
     map['bytes'] = Variable<Uint8List>(bytes);
     map['byte_length'] = Variable<int>(byteLength);
@@ -2195,9 +2158,6 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
     return AttachmentsCompanion(
       id: Value(id),
       noteId: Value(noteId),
-      description: description == null && nullToAbsent
-          ? const Value.absent()
-          : Value(description),
       mimeType: Value(mimeType),
       bytes: Value(bytes),
       byteLength: Value(byteLength),
@@ -2213,7 +2173,6 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
     return AttachmentRow(
       id: serializer.fromJson<String>(json['id']),
       noteId: serializer.fromJson<String>(json['noteId']),
-      description: serializer.fromJson<String?>(json['description']),
       mimeType: serializer.fromJson<String>(json['mimeType']),
       bytes: serializer.fromJson<Uint8List>(json['bytes']),
       byteLength: serializer.fromJson<int>(json['byteLength']),
@@ -2226,7 +2185,6 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'noteId': serializer.toJson<String>(noteId),
-      'description': serializer.toJson<String?>(description),
       'mimeType': serializer.toJson<String>(mimeType),
       'bytes': serializer.toJson<Uint8List>(bytes),
       'byteLength': serializer.toJson<int>(byteLength),
@@ -2237,7 +2195,6 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
   AttachmentRow copyWith({
     String? id,
     String? noteId,
-    Value<String?> description = const Value.absent(),
     String? mimeType,
     Uint8List? bytes,
     int? byteLength,
@@ -2245,7 +2202,6 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
   }) => AttachmentRow(
     id: id ?? this.id,
     noteId: noteId ?? this.noteId,
-    description: description.present ? description.value : this.description,
     mimeType: mimeType ?? this.mimeType,
     bytes: bytes ?? this.bytes,
     byteLength: byteLength ?? this.byteLength,
@@ -2255,9 +2211,6 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
     return AttachmentRow(
       id: data.id.present ? data.id.value : this.id,
       noteId: data.noteId.present ? data.noteId.value : this.noteId,
-      description: data.description.present
-          ? data.description.value
-          : this.description,
       mimeType: data.mimeType.present ? data.mimeType.value : this.mimeType,
       bytes: data.bytes.present ? data.bytes.value : this.bytes,
       byteLength: data.byteLength.present
@@ -2272,7 +2225,6 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
     return (StringBuffer('AttachmentRow(')
           ..write('id: $id, ')
           ..write('noteId: $noteId, ')
-          ..write('description: $description, ')
           ..write('mimeType: $mimeType, ')
           ..write('bytes: $bytes, ')
           ..write('byteLength: $byteLength, ')
@@ -2285,7 +2237,6 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
   int get hashCode => Object.hash(
     id,
     noteId,
-    description,
     mimeType,
     $driftBlobEquality.hash(bytes),
     byteLength,
@@ -2297,7 +2248,6 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
       (other is AttachmentRow &&
           other.id == this.id &&
           other.noteId == this.noteId &&
-          other.description == this.description &&
           other.mimeType == this.mimeType &&
           $driftBlobEquality.equals(other.bytes, this.bytes) &&
           other.byteLength == this.byteLength &&
@@ -2307,7 +2257,6 @@ class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
 class AttachmentsCompanion extends UpdateCompanion<AttachmentRow> {
   final Value<String> id;
   final Value<String> noteId;
-  final Value<String?> description;
   final Value<String> mimeType;
   final Value<Uint8List> bytes;
   final Value<int> byteLength;
@@ -2316,7 +2265,6 @@ class AttachmentsCompanion extends UpdateCompanion<AttachmentRow> {
   const AttachmentsCompanion({
     this.id = const Value.absent(),
     this.noteId = const Value.absent(),
-    this.description = const Value.absent(),
     this.mimeType = const Value.absent(),
     this.bytes = const Value.absent(),
     this.byteLength = const Value.absent(),
@@ -2326,7 +2274,6 @@ class AttachmentsCompanion extends UpdateCompanion<AttachmentRow> {
   AttachmentsCompanion.insert({
     required String id,
     required String noteId,
-    this.description = const Value.absent(),
     required String mimeType,
     required Uint8List bytes,
     required int byteLength,
@@ -2341,7 +2288,6 @@ class AttachmentsCompanion extends UpdateCompanion<AttachmentRow> {
   static Insertable<AttachmentRow> custom({
     Expression<String>? id,
     Expression<String>? noteId,
-    Expression<String>? description,
     Expression<String>? mimeType,
     Expression<Uint8List>? bytes,
     Expression<int>? byteLength,
@@ -2351,7 +2297,6 @@ class AttachmentsCompanion extends UpdateCompanion<AttachmentRow> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (noteId != null) 'note_id': noteId,
-      if (description != null) 'description': description,
       if (mimeType != null) 'mime_type': mimeType,
       if (bytes != null) 'bytes': bytes,
       if (byteLength != null) 'byte_length': byteLength,
@@ -2363,7 +2308,6 @@ class AttachmentsCompanion extends UpdateCompanion<AttachmentRow> {
   AttachmentsCompanion copyWith({
     Value<String>? id,
     Value<String>? noteId,
-    Value<String?>? description,
     Value<String>? mimeType,
     Value<Uint8List>? bytes,
     Value<int>? byteLength,
@@ -2373,7 +2317,6 @@ class AttachmentsCompanion extends UpdateCompanion<AttachmentRow> {
     return AttachmentsCompanion(
       id: id ?? this.id,
       noteId: noteId ?? this.noteId,
-      description: description ?? this.description,
       mimeType: mimeType ?? this.mimeType,
       bytes: bytes ?? this.bytes,
       byteLength: byteLength ?? this.byteLength,
@@ -2390,9 +2333,6 @@ class AttachmentsCompanion extends UpdateCompanion<AttachmentRow> {
     }
     if (noteId.present) {
       map['note_id'] = Variable<String>(noteId.value);
-    }
-    if (description.present) {
-      map['description'] = Variable<String>(description.value);
     }
     if (mimeType.present) {
       map['mime_type'] = Variable<String>(mimeType.value);
@@ -2417,7 +2357,6 @@ class AttachmentsCompanion extends UpdateCompanion<AttachmentRow> {
     return (StringBuffer('AttachmentsCompanion(')
           ..write('id: $id, ')
           ..write('noteId: $noteId, ')
-          ..write('description: $description, ')
           ..write('mimeType: $mimeType, ')
           ..write('bytes: $bytes, ')
           ..write('byteLength: $byteLength, ')
@@ -3946,7 +3885,6 @@ typedef $$AttachmentsTableCreateCompanionBuilder =
     AttachmentsCompanion Function({
       required String id,
       required String noteId,
-      Value<String?> description,
       required String mimeType,
       required Uint8List bytes,
       required int byteLength,
@@ -3957,7 +3895,6 @@ typedef $$AttachmentsTableUpdateCompanionBuilder =
     AttachmentsCompanion Function({
       Value<String> id,
       Value<String> noteId,
-      Value<String?> description,
       Value<String> mimeType,
       Value<Uint8List> bytes,
       Value<int> byteLength,
@@ -3981,11 +3918,6 @@ class $$AttachmentsTableFilterComposer
 
   ColumnFilters<String> get noteId => $composableBuilder(
     column: $table.noteId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get description => $composableBuilder(
-    column: $table.description,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4029,11 +3961,6 @@ class $$AttachmentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get description => $composableBuilder(
-    column: $table.description,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get mimeType => $composableBuilder(
     column: $table.mimeType,
     builder: (column) => ColumnOrderings(column),
@@ -4069,11 +3996,6 @@ class $$AttachmentsTableAnnotationComposer
 
   GeneratedColumn<String> get noteId =>
       $composableBuilder(column: $table.noteId, builder: (column) => column);
-
-  GeneratedColumn<String> get description => $composableBuilder(
-    column: $table.description,
-    builder: (column) => column,
-  );
 
   GeneratedColumn<String> get mimeType =>
       $composableBuilder(column: $table.mimeType, builder: (column) => column);
@@ -4123,7 +4045,6 @@ class $$AttachmentsTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> noteId = const Value.absent(),
-                Value<String?> description = const Value.absent(),
                 Value<String> mimeType = const Value.absent(),
                 Value<Uint8List> bytes = const Value.absent(),
                 Value<int> byteLength = const Value.absent(),
@@ -4132,7 +4053,6 @@ class $$AttachmentsTableTableManager
               }) => AttachmentsCompanion(
                 id: id,
                 noteId: noteId,
-                description: description,
                 mimeType: mimeType,
                 bytes: bytes,
                 byteLength: byteLength,
@@ -4143,7 +4063,6 @@ class $$AttachmentsTableTableManager
               ({
                 required String id,
                 required String noteId,
-                Value<String?> description = const Value.absent(),
                 required String mimeType,
                 required Uint8List bytes,
                 required int byteLength,
@@ -4152,7 +4071,6 @@ class $$AttachmentsTableTableManager
               }) => AttachmentsCompanion.insert(
                 id: id,
                 noteId: noteId,
-                description: description,
                 mimeType: mimeType,
                 bytes: bytes,
                 byteLength: byteLength,

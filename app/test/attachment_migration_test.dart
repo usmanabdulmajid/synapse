@@ -105,7 +105,8 @@ void main() {
       final database = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         database,
-        4,
+
+        database.schemaVersion,
         options: const ValidationOptions(validateDropped: true),
       );
 
@@ -163,7 +164,8 @@ void main() {
       final database = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         database,
-        4,
+
+        database.schemaVersion,
         options: const ValidationOptions(validateDropped: true),
       );
 
@@ -216,7 +218,8 @@ void main() {
     final database = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       database,
-      4,
+
+      database.schemaVersion,
       options: const ValidationOptions(validateDropped: true),
     );
 

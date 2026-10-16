@@ -4,7 +4,7 @@ import 'dart:convert';
 
 const String notebookExportFormat = 'synapse-notebook';
 
-const int notebookExportFormatVersion = 2;
+const int notebookExportFormatVersion = 3;
 
 const String notebookExportAttachments = 'not-included';
 
@@ -72,7 +72,6 @@ class PortableImage {
     required this.id,
     required this.mimeType,
     required this.byteLength,
-    this.description,
   });
 
   final String id;
@@ -81,18 +80,15 @@ class PortableImage {
 
   final int byteLength;
 
-  final String? description;
-
   @override
   bool operator ==(Object other) =>
       other is PortableImage &&
       other.id == id &&
       other.mimeType == mimeType &&
-      other.byteLength == byteLength &&
-      other.description == description;
+      other.byteLength == byteLength;
 
   @override
-  int get hashCode => Object.hash(id, mimeType, byteLength, description);
+  int get hashCode => Object.hash(id, mimeType, byteLength);
 
   @override
   String toString() => 'PortableImage($id, $mimeType, ${byteLength}B)';
@@ -344,13 +340,12 @@ NotebookExportRead readNotebookExport(String text) {
         if (imageId is! String || mimeType is! String || byteLength is! int) {
           continue;
         }
-        final description = image['description'];
+
         images.add(
           PortableImage(
             id: imageId,
             mimeType: mimeType,
             byteLength: byteLength,
-            description: description is String ? description : null,
           ),
         );
       }
@@ -444,7 +439,6 @@ String _manifestJson(NotebookExport export) {
                 'id': image.id,
                 'mimeType': image.mimeType,
                 'byteLength': image.byteLength,
-                'description': image.description,
               },
           ],
           'unreadableImages': note.unreadableImages,

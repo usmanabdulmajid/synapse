@@ -16,12 +16,7 @@ NotebookExport sampleExport() => NotebookExport(
       updatedAt: DateTime.utc(2026, 1, 3, 10),
       tags: const ['tea', 'oolong'],
       images: const [
-        PortableImage(
-          id: 'a-1',
-          mimeType: 'image/png',
-          byteLength: 18234,
-          description: 'whiteboard',
-        ),
+        PortableImage(id: 'a-1', mimeType: 'image/png', byteLength: 18234),
       ],
       unreadableImages: 1,
     ),
@@ -100,6 +95,45 @@ The espresso machine needs a descaler every second month.
 ```
 """;
 
+const String exportFromBeforeTheDescriptionWasRemoved = r"""
+<!-- synapse-notebook-export -->
+<!-- format: synapse-notebook -->
+<!-- format-version: 2 -->
+<!-- attachments: not-included -->
+<!-- exported-at: 2026-03-02T09:00:00.000Z -->
+
+```json
+{
+  "format": "synapse-notebook",
+  "formatVersion": 2,
+  "attachments": "not-included",
+  "exportedAt": "2026-03-02T09:00:00.000Z",
+  "notes": [
+    {
+      "id": "described-1",
+      "title": "The whiteboard",
+      "createdAt": "2026-03-01T08:00:00.000Z",
+      "updatedAt": "2026-03-01T10:30:00.000Z",
+      "tags": ["studio"],
+      "images": [
+        {
+          "id": "img-whiteboard",
+          "mimeType": "image/png",
+          "byteLength": 18234,
+          "description": "The sprint board, before the retro"
+        }
+      ],
+      "unreadableImages": 0
+    }
+  ]
+}
+```
+
+```markdown
+The whiteboard photograph is the only record of that retro.
+```
+""";
+
 void main() {
   group('what a reader sees', () {
     test('the file names its own format before any of its content', () {
@@ -108,7 +142,7 @@ void main() {
 
       expect(lines.first, '<!-- synapse-notebook-export -->');
       expect(text, contains('<!-- format: synapse-notebook -->'));
-      expect(text, contains('<!-- format-version: 2 -->'));
+      expect(text, contains('<!-- format-version: 3 -->'));
 
       expect(text, contains('<!-- attachments: not-included -->'));
     });
@@ -139,19 +173,18 @@ void main() {
         expect(notes.first['createdAt'], '2026-01-02T09:00:00.000Z');
         expect(notes.first['updatedAt'], '2026-01-03T10:00:00.000Z');
         expect(notes.first['images'], [
-          {
-            'id': 'a-1',
-            'mimeType': 'image/png',
-            'byteLength': 18234,
-            'description': 'whiteboard',
-          },
+          {'id': 'a-1', 'mimeType': 'image/png', 'byteLength': 18234},
         ]);
+
+        final image = ((notes.first['images']! as List).single as Map)
+            .cast<String, Object?>();
+        expect(image.containsKey('description'), isFalse);
         expect(notes.first['unreadableImages'], 1);
 
         expect(notes.first.containsKey('notebookId'), isFalse);
         expect(manifest.containsKey('notebooks'), isFalse);
         expect(manifest['format'], 'synapse-notebook');
-        expect(manifest['formatVersion'], 2);
+        expect(manifest['formatVersion'], 3);
         expect(manifest['attachments'], 'not-included');
       },
     );
@@ -309,6 +342,66 @@ void main() {
       );
     });
 
+    test(
+      'a version-2 export still imports, with its images landing undescribed',
+      () {
+        final read = readNotebookExport(
+          exportFromBeforeTheDescriptionWasRemoved,
+        );
+
+        expect(
+          read,
+          isA<ReadNotebookExport>(),
+          reason:
+              'a file written before the description was removed must still '
+              'import',
+        );
+        final readable = read as ReadNotebookExport;
+
+        final note = readable.export.notes.single;
+        expect(note.id, 'described-1');
+        expect(note.title, 'The whiteboard');
+        expect(
+          note.body,
+          'The whiteboard photograph is the only record of that retro.',
+        );
+        expect(note.tags, ['studio']);
+        expect(note.images, hasLength(1));
+        final image = note.images.single;
+        expect(image.id, 'img-whiteboard');
+        expect(image.mimeType, 'image/png');
+        expect(image.byteLength, 18234);
+        expect(
+          readable.missing,
+          isEmpty,
+          reason: 'every field this version expects is present in the old file',
+        );
+      },
+    );
+
+    test('and it is not refused for the description it carries', () {
+      final withDescriptions =
+          readNotebookExport(exportFromBeforeTheDescriptionWasRemoved)
+              as ReadNotebookExport;
+      final without =
+          readNotebookExport(
+                exportFromBeforeTheDescriptionWasRemoved.replaceFirst(
+                  ',\n          "description": '
+                      '"The sprint board, before the retro"',
+                  '',
+                ),
+              )
+              as ReadNotebookExport;
+
+      expect(withDescriptions.export.notes, without.export.notes);
+      expect(withDescriptions.missing, without.missing);
+      expect(
+        withDescriptions.export.toString(),
+        without.export.toString(),
+        reason: 'the description changes nothing about what is imported',
+      );
+    });
+
     test('a file that is not an export is refused with a reason', () {
       final read = readNotebookExport('# Just a note\n\nNothing to see.\n');
       expect(read, isA<UnreadableNotebookExport>());
@@ -332,15 +425,19 @@ void main() {
     });
 
     test('a newer format version is refused rather than half-read', () {
-      final text = writeNotebookExport(
-        sampleExport(),
-      ).replaceFirst('"formatVersion": 2', '"formatVersion": 3');
+      final newer = notebookExportFormatVersion + 1;
+      final text = writeNotebookExport(sampleExport()).replaceFirst(
+        '"formatVersion": $notebookExportFormatVersion',
+        '"formatVersion": $newer',
+      );
 
       final read = readNotebookExport(text);
       expect(read, isA<UnreadableNotebookExport>());
+      final reason = (read as UnreadableNotebookExport).reason;
+      expect(reason, contains('format version $newer'));
       expect(
-        (read as UnreadableNotebookExport).reason,
-        contains('format version 3'),
+        reason,
+        contains('understands version $notebookExportFormatVersion'),
       );
     });
 
