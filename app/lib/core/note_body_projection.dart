@@ -56,13 +56,15 @@ final class RichTextBody extends EditorBody {
 
   final quill.QuillController controller;
 
-  String _documentAsParagraphs() {
+  String documentAsMarkdown() {
     final texts = [
       for (final line in documentLines(controller.document))
-        _strip(markdownInline(line)),
+        _documentLineAsMarkdown(line),
     ];
 
-    final terminator = _projection.rebuild().endsWith('\n') ? '\n' : '';
+    final terminator = texts.isNotEmpty && !texts.last.endsWith('\n')
+        ? '\n'
+        : '';
     return '${texts.join('\n')}$terminator';
   }
 
@@ -120,34 +122,70 @@ final class RichTextBody extends EditorBody {
   String markdown() {
     final blocks = _projection.blocks;
 
-    if (blocks.isEmpty) return _documentAsParagraphs();
-    final current = decode(controller.document, blocks);
-    if (current.length != _blocks.length) {
-      return _documentAsParagraphs();
+    if (blocks.isEmpty) return documentAsMarkdown();
+    final decoded = decode(controller.document, blocks);
+    final current = decoded.tokens;
+
+    final lines = documentLines(controller.document);
+    if (current.length != _blocks.length ||
+        decoded.linesUsed != _contentLineCount(lines)) {
+      return documentAsMarkdown();
     }
     final out = StringBuffer();
     for (var index = 0; index < blocks.length; index++) {
       final block = blocks[index];
 
-      if (current[index].sameAs(_blocks[index], block.headingLevel)) {
+      final token = current[index];
+      if (token.sameAs(_blocks[index], block.headingLevel)) {
         out.write(block.source);
         continue;
       }
-      out.write(_emit(block, current[index]));
+      out.write(_emit(block, token));
     }
     return out.toString();
   }
 }
 
-final class BlockToken {
-  const BlockToken(this.content, {this.headingLevel});
+String _layoutOf(ProjectedBlock block) {
+  final content = _content(block);
+  return content.length >= block.source.length
+      ? ''
+      : block.source.substring(content.length);
+}
 
-  final String content;
+final class BlockLine {
+  const BlockLine.text(this.text) : marker = null, shared = false;
+
+  const BlockLine.marker(this.marker, {this.shared = false}) : text = '';
+
+  final bool shared;
+
+  final String text;
+
+  final String? marker;
+
+  bool get isMarker => marker != null;
+
+  @override
+  String toString() => marker ?? text;
+}
+
+final class BlockToken {
+  const BlockToken(this.lines, {this.headingLevel});
+
+  String get content => [
+    for (final line in lines)
+      if (!line.isMarker) line.text,
+  ].join('\n');
+
+  final List<BlockLine> lines;
 
   final int? headingLevel;
 
   bool sameAs(String content, int? level) =>
-      this.content == content && headingLevel == level;
+      this.content == content &&
+      headingLevel == level &&
+      !lines.any((line) => line.isMarker);
 
   @override
   String toString() =>
@@ -155,12 +193,12 @@ final class BlockToken {
 }
 
 String _emit(ProjectedBlock block, BlockToken token) {
+  if (token.lines.any((line) => line.isMarker)) {
+    return _emitLines(block, token);
+  }
   final text = token.content;
   final terminator = _content(block).endsWith('\n') ? '\n' : '';
-
-  final layout = block.layout > 0 && block.layout <= block.source.length
-      ? block.source.substring(block.layout)
-      : '';
+  final layout = _layoutOf(block);
   switch (block.kind) {
     case 'heading':
       return '${'#' * (block.headingLevel ?? 1)} $text$terminator$layout';
@@ -176,6 +214,52 @@ String _emit(ProjectedBlock block, BlockToken token) {
         return '${'#' * level} $text$terminator$layout';
       }
       return '$text$terminator$layout';
+  }
+}
+
+String _withoutExtraBlanks(String markdown) =>
+    markdown.replaceAll(RegExp(r'\n{3,}'), '\n\n');
+
+String _emitLines(ProjectedBlock block, BlockToken token) {
+  final terminator = _content(block).endsWith('\n') ? '\n' : '';
+  final buffer = StringBuffer();
+  for (var index = 0; index < token.lines.length; index++) {
+    final line = token.lines[index];
+    if (!line.isMarker) {
+      buffer.write(_linePrefix(block, line.text));
+
+      final precededByMarker = index > 0 && token.lines[index - 1].isMarker;
+      if (!(line.text.isEmpty && precededByMarker)) buffer.write(terminator);
+      continue;
+    }
+
+    final next = index + 1 < token.lines.length ? token.lines[index + 1] : null;
+    if (line.shared) {
+      buffer.write('${line.marker!}\n');
+
+      if (index == 0 && next != null) buffer.write('\n');
+      continue;
+    }
+    if (index > 0) buffer.write('\n');
+    buffer.write('${line.marker!}\n');
+
+    if (next != null) buffer.write('\n');
+  }
+
+  buffer.write(_layoutOf(block));
+  return _withoutExtraBlanks(buffer.toString());
+}
+
+String _linePrefix(ProjectedBlock block, String text) {
+  switch (block.kind) {
+    case 'heading':
+      return '${'#' * (block.headingLevel ?? 1)} $text';
+    case 'bullet':
+      return '- $text';
+    case 'ordered':
+      return '${block.orderedNumber ?? 1}. $text';
+    default:
+      return text;
   }
 }
 
@@ -195,53 +279,218 @@ String _imageId(ProjectedBlock block) {
 String _imageKey(ProjectedBlock block) =>
     '![image](synapse-attachment:${_imageId(block)})';
 
-List<BlockToken> decode(quill.Document document, List<ProjectedBlock> blocks) {
+({List<BlockToken> tokens, int linesUsed}) decode(
+  quill.Document document,
+  List<ProjectedBlock> blocks,
+) {
   final lines = documentLines(document);
   final out = <BlockToken>[];
+  final pending = <String>[];
   var cursor = 0;
+  var used = 0;
   for (final block in blocks) {
-    switch (block.kind) {
-      case 'blank':
-        out.add(const BlockToken(''));
-      case 'paragraph':
-        final count = block.text.isEmpty ? 1 : block.text.split('\n').length;
-        final parts = <String>[];
-        int? level;
-        for (var index = 0; index < count && cursor < lines.length; index++) {
-          final line = lines[cursor++];
-
-          level ??= _headerOf(line);
-          parts.add(_strip(markdownInline(line)));
-        }
-        out.add(BlockToken(parts.join('\n'), headingLevel: level));
-      case 'heading':
-      case 'bullet':
-      case 'ordered':
-        if (cursor >= lines.length) {
-          out.add(const BlockToken(''));
-          break;
-        }
-        final line = lines[cursor++];
-        out.add(
-          BlockToken(
-            _strip(markdownInline(line)),
-            headingLevel: _headerOf(line),
-          ),
-        );
-      case 'image':
-        out.add(
-          BlockToken(
-            cursor < lines.length
-                ? '![image](synapse-attachment:${_embedId(lines[cursor++])})'
-                : '',
-          ),
-        );
-      default:
-        out.add(BlockToken(block.source.trim()));
-    }
+    final decoded = _decodeBlock(block, lines, cursor, pending);
+    pending
+      ..clear()
+      ..addAll(decoded.pending);
+    cursor = decoded.cursor;
+    used += decoded.used;
+    out.add(decoded.token);
   }
-  return out;
+
+  if (pending.isNotEmpty) {
+    final last = out.removeLast();
+    out.add(
+      BlockToken([
+        ...last.lines,
+        for (final marker in pending) BlockLine.marker(marker),
+      ], headingLevel: last.headingLevel),
+    );
+  }
+  return (tokens: out, linesUsed: used);
 }
+
+final class _DecodedBlock {
+  const _DecodedBlock(this.token, this.cursor, this.used, this.pending);
+
+  final BlockToken token;
+
+  final int cursor;
+
+  final int used;
+
+  final List<String> pending;
+}
+
+_DecodedBlock _decodeBlock(
+  ProjectedBlock block,
+  List<quill.Line> lines,
+  int cursor,
+  List<String> pending,
+) {
+  switch (block.kind) {
+    case 'blank':
+      return _DecodedBlock(BlockToken(const []), cursor, 0, pending);
+    case 'paragraph':
+      final count = block.text.isEmpty ? 1 : block.text.split('\n').length;
+      final tokens = <BlockLine>[];
+      final leftovers = <String>[];
+      var used = 0;
+      int? level;
+      for (var index = 0; index < count; index++) {
+        if (cursor >= lines.length) {
+          tokens.add(const BlockLine.text(''));
+          continue;
+        }
+        final line = lines[cursor];
+        level ??= _headerOf(line);
+
+        final head = pending.isEmpty ? _headMarkersOf(line) : const <String>[];
+        final words = _strip(markdownInline(line));
+        if (head.isNotEmpty) {
+          if (head.isNotEmpty) {
+            for (final marker in head) {
+              tokens.add(BlockLine.marker(marker, shared: true));
+            }
+            tokens.add(BlockLine.text(words));
+          } else {
+            cursor++;
+            used += _claimed(lines, cursor - 1);
+            break;
+          }
+        } else {
+          tokens.add(BlockLine.text(words));
+          for (final marker in _tailMarkersOf(line)) {
+            tokens.add(BlockLine.marker(marker, shared: true));
+          }
+        }
+        cursor++;
+        used += _claimed(lines, cursor - 1);
+      }
+
+      while (cursor < lines.length && _isMarkerLine(lines[cursor])) {
+        final line = lines[cursor];
+        for (final marker in _headMarkersOf(line)) {
+          tokens.add(BlockLine.marker(marker));
+        }
+        for (final marker in _tailMarkersOf(line)) {
+          tokens.add(BlockLine.marker(marker));
+        }
+        cursor++;
+        used += _claimed(lines, cursor - 1);
+      }
+      return _DecodedBlock(
+        BlockToken(tokens, headingLevel: level),
+        cursor,
+        used,
+        leftovers,
+      );
+    case 'heading':
+    case 'bullet':
+    case 'ordered':
+      if (cursor >= lines.length) {
+        return _DecodedBlock(BlockToken(const []), cursor, 0, pending);
+      }
+      final line = lines[cursor];
+      final tokens = <BlockLine>[
+        for (final marker in pending) BlockLine.marker(marker),
+        for (final marker in _headMarkersOf(line)) BlockLine.marker(marker),
+        BlockLine.text(_strip(markdownInline(line))),
+        for (final marker in _tailMarkersOf(line)) BlockLine.marker(marker),
+      ];
+      cursor++;
+      return _DecodedBlock(
+        BlockToken(tokens, headingLevel: _headerOf(line)),
+        cursor,
+        _claimed(lines, cursor - 1),
+        const [],
+      );
+    case 'image':
+      if (cursor >= lines.length) {
+        return _DecodedBlock(BlockToken(const []), cursor, 0, pending);
+      }
+      final line = lines[cursor];
+      final id = _embedIdOf(line) ?? '';
+      cursor++;
+      return _DecodedBlock(
+        BlockToken([
+          for (final marker in pending) BlockLine.marker(marker),
+          BlockLine.marker('![image](synapse-attachment:$id)'),
+        ]),
+        cursor,
+        _claimed(lines, cursor - 1),
+        const [],
+      );
+    default:
+      return _DecodedBlock(
+        BlockToken([BlockLine.text(block.source.trim())]),
+        cursor,
+        0,
+        pending,
+      );
+  }
+}
+
+bool _isMarkerLine(quill.Line line) =>
+    line.children.isNotEmpty &&
+    line.children.every((c) => c is quill.Embed) &&
+    _strip(markdownInline(line)).isEmpty;
+
+List<String> _headMarkersOf(quill.Line line) {
+  final found = <String>[];
+  for (final child in line.children) {
+    if (child is! quill.Embed) break;
+    found.add('![image](synapse-attachment:${child.value.data})');
+  }
+  return found;
+}
+
+List<String> _tailMarkersOf(quill.Line line) {
+  final found = <String>[];
+  final head = _headMarkersOf(line);
+  for (final child in line.children.toList().reversed) {
+    if (child is! quill.Embed) break;
+    found.insert(0, '![image](synapse-attachment:${child.value.data})');
+  }
+
+  return found.length == head.length ? const <String>[] : found;
+}
+
+String _documentLineAsMarkdown(quill.Line line) {
+  final head = _headMarkersOf(line);
+  final tail = _tailMarkersOf(line);
+  final words = _strip(markdownInline(line));
+  if (head.isNotEmpty && words.isEmpty && tail.isEmpty) {
+    return head.first;
+  }
+  final buffer = StringBuffer();
+  for (final marker in head) {
+    buffer.write('$marker\n');
+  }
+  buffer.write(words);
+  for (final marker in tail) {
+    buffer.write('\n$marker');
+  }
+  return buffer.toString();
+}
+
+int _contentLineCount(List<quill.Line> lines) => lines.isEmpty
+    ? 0
+    : (_isTerminator(lines, lines.length - 1)
+          ? lines.length - 1
+          : lines.length);
+
+int _claimed(List<quill.Line> lines, int cursor) =>
+    _isTerminator(lines, cursor) ? 0 : 1;
+
+bool _isTerminator(List<quill.Line> lines, int cursor) =>
+    cursor == lines.length - 1 && _isBlankLine(lines[cursor]);
+
+bool _isBlankLine(quill.Line line) =>
+    line.children.isEmpty ||
+    line.children.every(
+      (child) => child is! quill.Embed && child.toPlainText().trim().isEmpty,
+    );
 
 int? _headerOf(quill.Line line) {
   final value = line.style.toJson()?['header'];
@@ -285,6 +534,33 @@ bool _isOn(Map<String, dynamic>? attributes, String key) {
   return value == true || (value is String && value.isNotEmpty);
 }
 
+TextSelection insertImageMarker(
+  quill.QuillController controller,
+  int offset,
+  String attachmentId,
+) {
+  final document = controller.document;
+  final plain = document.toPlainText();
+
+  var at = offset.clamp(0, plain.length);
+  if (plain.isEmpty) at = 0;
+
+  if (at > 0 && at == plain.length && plain[at - 1] == '\n') at--;
+
+  final insideLine =
+      at > 0 && at < plain.length && plain[at - 1] != '\n' && plain[at] != '\n';
+  if (insideLine) {
+    document.insert(at, '\n');
+    at++;
+  }
+  document.insert(at, quill.BlockEmbed.image(attachmentId));
+  if (insideLine) document.insert(at + 1, '\n');
+
+  final selection = TextSelection.collapsed(offset: at + 1);
+  controller.updateSelection(selection, quill.ChangeSource.local);
+  return selection;
+}
+
 void _insertInline(
   Delta delta,
   String text,
@@ -321,11 +597,11 @@ List<quill.Line> documentLines(quill.Document document) {
   return lines;
 }
 
-String _embedId(quill.Line line) {
+String? _embedIdOf(quill.Line line) {
   for (final child in line.children) {
     if (child is quill.Embed) return '${child.value.data}';
   }
-  return '';
+  return null;
 }
 
 String _strip(String text) =>
