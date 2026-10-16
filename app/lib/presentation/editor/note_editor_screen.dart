@@ -24,6 +24,7 @@ import '../notebook/notes_providers.dart';
 import '../notebook/related_notes_region.dart';
 import '../notes/note_delete.dart';
 import 'note_editing_toolbar.dart';
+import 'note_inline_image.dart';
 
 const Key noteBodyField = Key('note-body');
 
@@ -64,6 +65,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Note? _note;
   _LoadState _state = _LoadState.loading;
   String _failureMessage = '';
+
+  String _inlineImageFailure = '';
 
   bool _reading = false;
 
@@ -277,6 +280,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     }
   }
 
+  Future<void> _attachImage() async {
+    final outcome = await ref
+        .read(attachmentActionsProvider)
+        .attach(widget.noteId);
+    if (!mounted) return;
+
+    setState(() => _inlineImageFailure = outcome.failure?.userMessage ?? '');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -331,6 +343,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           highlightStart: widget.highlightStart,
           reading: _reading,
           showsEscapingHint: _showsEscapingHint,
+          inlineImageFailure: _inlineImageFailure,
           onDismissEscapingHint: () =>
               setState(() => _showsEscapingHint = false),
 
@@ -390,6 +403,7 @@ class _EditorBody extends ConsumerStatefulWidget {
     this.highlightStart,
     this.reading = false,
     this.showsEscapingHint = false,
+    this.inlineImageFailure = '',
     this.onDismissEscapingHint,
   });
 
@@ -407,6 +421,8 @@ class _EditorBody extends ConsumerStatefulWidget {
   final bool reading;
 
   final bool showsEscapingHint;
+
+  final String inlineImageFailure;
 
   final VoidCallback? onDismissEscapingHint;
 
@@ -696,6 +712,7 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
                 ? _RenderedNote(body: widget.body.text)
                 : switch (editorBody) {
                     RichTextBody(:final controller) => _RichBodyEditor(
+                      noteId: widget.noteId,
                       controller: controller,
                       focusNode: _bodyFocus,
                       scrollController: _editorScroll,
@@ -717,6 +734,15 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
                     ),
                   },
           ),
+
+          if (!reading && widget.inlineImageFailure.isNotEmpty) ...[
+            const SizedBox(height: SynapseSpacing.sm),
+            InlineNotice(
+              key: inlineImageFailureNotice,
+              tone: NoticeTone.error,
+              message: widget.inlineImageFailure,
+            ),
+          ],
           const SizedBox(height: SynapseSpacing.md),
 
           _NoteMetadataRow(noteId: widget.noteId),
@@ -763,14 +789,16 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     controller.updateSelection(change.selection, quill.ChangeSource.local);
   }
 
-  Future<void> _attachImage() async {
-    await ref.read(attachmentActionsProvider).attach(widget.noteId);
-  }
-
   Rect? formattingMenuAnchor() {
     final box = _toolbarKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return null;
     return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  void _attachImage() {
+    final screen = context.findAncestorStateOfType<_NoteEditorScreenState>();
+    assert(screen != null, 'the editor body is always built by its screen');
+    screen?._attachImage();
   }
 
   TextSelection? captureSelection() {
@@ -943,11 +971,14 @@ const String _bodyLabel = 'Note body';
 
 class _RichBodyEditor extends StatelessWidget {
   const _RichBodyEditor({
+    required this.noteId,
     required this.controller,
     required this.focusNode,
     required this.scrollController,
     this.style,
   });
+
+  final String noteId;
 
   final quill.QuillController controller;
 
@@ -977,6 +1008,8 @@ class _RichBodyEditor extends StatelessWidget {
           expands: false,
 
           enableSelectionToolbar: false,
+
+          embedBuilders: [InlineImageEmbedBuilder(noteId: noteId)],
           placeholder: 'Write a note…',
           padding: EdgeInsets.zero,
           customStyles: quill.DefaultStyles(

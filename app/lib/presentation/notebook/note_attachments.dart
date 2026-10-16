@@ -58,12 +58,22 @@ final attachmentsOnNoteProvider =
       return result.getOrElse((failure) => throw failure.userMessage);
     });
 
+class AttachOutcome {
+  const AttachOutcome({this.attachmentId, this.failure});
+
+  final String? attachmentId;
+
+  final Failure? failure;
+
+  bool get stored => attachmentId != null;
+}
+
 class AttachmentActions {
   AttachmentActions(this._ref);
 
   final Ref _ref;
 
-  Future<Failure?> attach(String noteId) async {
+  Future<AttachOutcome> attach(String noteId) async {
     final picked = await _ref.read(imagePickerProvider).pickImageBytes();
     final reading = picked is PickedImage;
     final jobs = _ref.read(recognitionJobsProvider.notifier);
@@ -81,9 +91,9 @@ class AttachmentActions {
         );
       }
       return switch (result.failureOrNull) {
-        null => null,
-        final ImagePickCancelled _ => null,
-        final failure => failure,
+        null => AttachOutcome(attachmentId: result.valueOrNull),
+        final ImagePickCancelled _ => const AttachOutcome(),
+        final failure => AttachOutcome(failure: failure),
       };
     } finally {
       if (reading) jobs.finished(noteId);
@@ -129,13 +139,13 @@ class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
       _attaching = true;
       _failure = null;
     });
-    final failure = await ref
+    final outcome = await ref
         .read(attachmentActionsProvider)
         .attach(widget.noteId);
     if (!mounted) return;
     setState(() {
       _attaching = false;
-      _failure = failure;
+      _failure = outcome.failure;
     });
   }
 

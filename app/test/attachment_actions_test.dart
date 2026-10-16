@@ -107,8 +107,17 @@ void main() {
   }
 
   Future<void> attachAnImage() async {
-    final failure = await container.read(attachmentActionsProvider).attach('n');
-    expect(failure, isNull, reason: 'the attach must succeed: $failure');
+    final outcome = await container.read(attachmentActionsProvider).attach('n');
+    expect(
+      outcome.failure,
+      isNull,
+      reason: 'the attach must succeed: ${outcome.failure}',
+    );
+    expect(
+      outcome.attachmentId,
+      isNotNull,
+      reason: 'a successful attach must name the row it stored',
+    );
     expect(
       await database.attachmentCount(),
       1,

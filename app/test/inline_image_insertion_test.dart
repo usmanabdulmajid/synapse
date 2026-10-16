@@ -1,0 +1,270 @@
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:synapse_app/data/app_database.dart';
+import 'package:synapse_app/data/secret_store.dart';
+import 'package:synapse_app/domain/attachment_picker.dart';
+import 'package:synapse_app/domain/attachments.dart';
+import 'package:synapse_app/injection.dart';
+import 'package:synapse_app/presentation/editor/note_inline_image.dart';
+import 'package:synapse_app/presentation/notebook/note_attachments.dart';
+
+import 'note_editor_keyboard_inset_test.dart' show usePhoneScreen;
+import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbar;
+import 'notes_flow_test.dart' show seedNote;
+import 'support/fake_image_picker.dart';
+import 'support/image_bytes.dart';
+import 'support/note_body.dart';
+import 'support/test_harness.dart';
+
+Widget scoped(Widget child, AppDatabase database) => ProviderScope(
+  overrides: [
+    appDatabaseProvider.overrideWithValue(database),
+    secretStoreProvider.overrideWithValue(InMemorySecretStore()),
+    isPublicDemoProvider.overrideWithValue(false),
+  ],
+  child: MaterialApp(home: Scaffold(body: child)),
+);
+
+Finder imageKey() =>
+    find.descendant(of: toolbar(), matching: find.byTooltip('Image'));
+
+void main() {
+  group('the attach action answers with the id it stored', () {
+    test('a picked image comes back with the id of the stored row', () async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(database, id: 'probe', title: 'Probe', body: 'A note.\n');
+      final container = createTestContainer(
+        database,
+        imagePicker: FakeImagePicker(ImagePickResult.picked(tinyPng())),
+      );
+
+      final outcome = await container
+          .read(attachmentActionsProvider)
+          .attach('probe');
+
+      expect(outcome.failure, isNull);
+      expect(
+        outcome.attachmentId,
+        isNotNull,
+        reason:
+            'the toolbar has to know which attachment it just stored, or the '
+            'marker it writes references nothing',
+      );
+      final stored = await repositoryOf(container).attachmentsOn('probe');
+      expect(
+        stored.valueOrNull!.outcomes
+            .whereType<ShowableAttachment>()
+            .single
+            .attachment
+            .id,
+        outcome.attachmentId,
+        reason: 'the id must be the row that was actually written',
+      );
+    });
+
+    test('a cancelled pick returns no id and no failure', () async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(database, id: 'probe', title: 'Probe', body: 'A note.\n');
+      final container = createTestContainer(
+        database,
+        imagePicker: FakeImagePicker(const ImagePickResult.cancelled()),
+      );
+
+      final outcome = await container
+          .read(attachmentActionsProvider)
+          .attach('probe');
+
+      expect(outcome.stored, isFalse);
+      expect(
+        outcome.failure,
+        isNull,
+        reason: 'cancelling is not an error, and must not be reported as one',
+      );
+      expect(await database.attachmentCount(), 0);
+    });
+
+    testWidgets('a refusal from the toolbar is stated on the note', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(database, id: 'probe', title: 'Probe', body: 'A note.\n');
+      await pumpApp(
+        tester,
+        database,
+        initialLocation: '/notes/probe',
+        imagePicker: FakeImagePicker(ImagePickResult.picked(notAnImage())),
+      );
+
+      await focusAndRaiseKeyboard(tester);
+      await tester.tap(imageKey());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.byKey(inlineImageFailureNotice),
+        findsOneWidget,
+        reason:
+            'a refusal has to be said, or the reader is left with an image '
+            'that did not appear and no reason why',
+      );
+      expect(await database.attachmentCount(), 0);
+    });
+
+    testWidgets('a cancelled pick says nothing at all', (tester) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(database, id: 'probe', title: 'Probe', body: 'A note.\n');
+      await pumpApp(
+        tester,
+        database,
+        initialLocation: '/notes/probe',
+        imagePicker: FakeImagePicker(const ImagePickResult.cancelled()),
+      );
+
+      await focusAndRaiseKeyboard(tester);
+      await tester.tap(imageKey());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.byKey(inlineImageFailureNotice),
+        findsNothing,
+        reason: 'cancelling is not an error, and nothing may say it is',
+      );
+      final stored = await database.noteById('probe');
+      expect(stored?.body, 'A note.\n');
+    });
+
+    test('a refusal returns the failure and stores nothing', () async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(database, id: 'probe', title: 'Probe', body: 'A note.\n');
+      final container = createTestContainer(
+        database,
+        imagePicker: FakeImagePicker(ImagePickResult.picked(notAnImage())),
+      );
+
+      final outcome = await container
+          .read(attachmentActionsProvider)
+          .attach('probe');
+
+      expect(outcome.stored, isFalse);
+      expect(outcome.failure, isNotNull);
+      expect(await database.attachmentCount(), 0);
+    });
+  });
+
+  group('the embed builder', () {
+    testWidgets('resolves the marker id to the bytes the repository holds', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final container = createTestContainer(
+        database,
+        imagePicker: FakeImagePicker(ImagePickResult.picked(tinyPng())),
+      );
+      await seedNote(database, id: 'probe', title: 'Probe', body: 'A note.\n');
+      final attached = await container
+          .read(attachmentActionsProvider)
+          .attach('probe');
+      final id = attached.attachmentId!;
+
+      await tester.pumpWidget(
+        scoped(
+          InlineAttachmentImage(noteId: 'probe', attachmentId: id),
+          database,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.byType(Image),
+        findsOneWidget,
+        reason: 'the resolved attachment is drawn as a picture',
+      );
+      final image = tester.widget<Image>(find.byType(Image));
+      expect(
+        image.width,
+        double.infinity,
+        reason:
+            'the content width is the note\'s, so the picture never overflows '
+            'the column it is written in',
+      );
+      expect(
+        image.fit,
+        BoxFit.contain,
+        reason:
+            'no height is set, so the aspect ratio is what decides the box — '
+            'which is what "preserved" means for a picture in a column',
+      );
+    });
+
+    testWidgets('a marker whose attachment is gone states the absence', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(database, id: 'probe', title: 'Probe', body: 'A note.\n');
+
+      await tester.pumpWidget(
+        scoped(
+          const InlineAttachmentImage(noteId: 'probe', attachmentId: 'gone'),
+          database,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.text(inlineImageMissingMessage),
+        findsOneWidget,
+        reason:
+            'a marker with no attachment names the absence — not nothing, '
+            'because a hole is indistinguishable from a note that never had an '
+            'image, and not a broken image either',
+      );
+      expect(find.byType(Image), findsNothing);
+    });
+
+    testWidgets('the editor installs the builder for image embeds', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(database, id: 'probe', title: 'Probe', body: 'A note.\n');
+      await pumpApp(tester, database, initialLocation: '/notes/probe');
+
+      final editor = richBodyEditor(tester);
+      expect(
+        editor,
+        isNotNull,
+        reason: 'the note has to open richly or the seam is not the one tested',
+      );
+      final builders = editor!.config.embedBuilders?.toList() ?? [];
+      expect(
+        builders.map((builder) => builder.key),
+        contains('image'),
+        reason:
+            'the editor must install a builder for the embed type the bridge '
+            'writes, or a marker in the note is an invisible hole',
+      );
+      expect(builders.whereType<InlineImageEmbedBuilder>(), isNotEmpty);
+      final installed = builders.whereType<InlineImageEmbedBuilder>().single;
+      expect(
+        installed.noteId,
+        'probe',
+        reason:
+            'the builder resolves the id under the note it is drawn in, so a '
+            'note opened later cannot resolve another note\'s attachments',
+      );
+    });
+  });
+}

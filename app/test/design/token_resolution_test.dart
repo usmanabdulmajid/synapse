@@ -224,6 +224,8 @@ void main() {
           'toolbarKey': 48,
 
           'fieldSm': 160,
+
+          'imageMax': 480,
         },
       };
 
