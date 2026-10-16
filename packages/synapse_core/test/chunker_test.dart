@@ -126,6 +126,64 @@ void main() {
       );
     });
   });
+
+  group('attachment markers', () {
+    const chunker = TextChunker();
+
+    const body =
+        'Before the picture. It has two sentences.\n\n'
+        '![Route map](synapse-attachment:3f2a-9c7e)\n\n'
+        'After the picture. It has two sentences.\n';
+
+    test('the id is never indexed, and the prose around it still is', () {
+      final chunk = chunker.chunk(body).single;
+
+      expect(
+        chunk.text,
+        'Before the picture. It has two sentences.'
+        '\n\n\n\n'
+        'After the picture. It has two sentences.',
+        reason:
+            'the marker is removed and the whitespace that surrounded it '
+            'is not re-flowed',
+      );
+      expect(chunk.text, isNot(contains('3f2a-9c7e')));
+      expect(chunk.text, isNot(contains('synapse-attachment')));
+      expect(chunk.text, isNot(contains('![')));
+    });
+
+    test('the span still addresses the stored body, marker and all', () {
+      final chunk = chunker.chunk(body).single;
+
+      expect(chunk.start, 0);
+      expect(chunk.end, body.length - 1);
+      expect(
+        body.substring(chunk.start, chunk.end),
+        contains('![Route map](synapse-attachment:3f2a-9c7e)'),
+      );
+
+      expect(body.substring(chunk.start, chunk.end), isNot(chunk.text));
+    });
+
+    test('a body that is only a marker indexes nothing', () {
+      expect(chunker.chunk('![x](synapse-attachment:abc)\n'), isEmpty);
+    });
+
+    test('a marker inside a sentence is removed too', () {
+      final chunk = chunker
+          .chunk('See ![x](synapse-attachment:abc) here. It is a sentence.')
+          .single;
+
+      expect(chunk.text, 'See  here. It is a sentence.');
+      expect(chunk.text, isNot(contains('abc')));
+    });
+
+    test('an ordinary note is untouched by the rule', () {
+      const text = 'A short note. It has two sentences.';
+
+      expect(chunker.chunk(text).single.text, text);
+    });
+  });
 }
 
 String _longNote() => List<String>.generate(

@@ -4,7 +4,7 @@ import 'dart:convert';
 
 const String notebookExportFormat = 'synapse-notebook';
 
-const int notebookExportFormatVersion = 3;
+const int notebookExportFormatVersion = 4;
 
 const String notebookExportAttachments = 'not-included';
 
@@ -20,6 +20,7 @@ class PortableNote {
     this.tags = const <String>[],
     this.images = const <PortableImage>[],
     this.unreadableImages = 0,
+    this.positionedImages = 0,
   });
 
   final String id;
@@ -38,6 +39,8 @@ class PortableNote {
 
   final int unreadableImages;
 
+  final int positionedImages;
+
   @override
   bool operator ==(Object other) =>
       other is PortableNote &&
@@ -48,7 +51,8 @@ class PortableNote {
       other.updatedAt == updatedAt &&
       _listsEqual(other.tags, tags) &&
       _listsEqual(other.images, images) &&
-      other.unreadableImages == unreadableImages;
+      other.unreadableImages == unreadableImages &&
+      other.positionedImages == positionedImages;
 
   @override
   int get hashCode => Object.hash(
@@ -60,6 +64,7 @@ class PortableNote {
     Object.hashAll(tags),
     Object.hashAll(images),
     unreadableImages,
+    positionedImages,
   );
 
   @override
@@ -363,6 +368,10 @@ NotebookExportRead readNotebookExport(String text) {
         unreadableImages: note['unreadableImages'] is int
             ? note['unreadableImages']! as int
             : 0,
+
+        positionedImages: note['positionedImages'] is int
+            ? note['positionedImages']! as int
+            : 0,
       ),
     );
   }
@@ -389,6 +398,7 @@ const List<String> _noteFields = [
   'tags',
   'images',
   'unreadableImages',
+  'positionedImages',
 ];
 
 final DateTime _epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
@@ -398,7 +408,10 @@ This file is a whole notebook in plain text. The manifest below lists every note
 with its title, its tags and its timestamps; the notes themselves follow it in the
 same order, one markdown document each. Images are named in the manifest with
 their media type and size but are not included: their bytes stay in the app that
-wrote them.''';
+wrote them. A note whose text holds a positioned image keeps its
+![alt](synapse-attachment:<id>) marker in the body, and the manifest counts those
+markers, so a reader can tell that a picture belongs there even though the bytes
+did not travel.''';
 
 final RegExp _headerLine = RegExp(r'^<!--\s*([A-Za-z-]+):\s*(.*?)\s*-->$');
 final RegExp _fenceLine = RegExp(r'^(`{3,})(.*)$');
@@ -442,6 +455,7 @@ String _manifestJson(NotebookExport export) {
               },
           ],
           'unreadableImages': note.unreadableImages,
+          'positionedImages': note.positionedImages,
         },
     ],
   };

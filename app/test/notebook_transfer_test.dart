@@ -112,6 +112,41 @@ void main() {
     expect((written! as ExportWritten).imagesNotIncluded, 1);
   });
 
+  test('an export counts the images positioned in a body', () async {
+    final container = createTestContainer(database);
+    final repository = repositoryOf(container);
+    await repository.saveNote(
+      Note(
+        id: 'n-pos',
+        title: 'Route',
+        body: 'Before.\n\n![Route map](synapse-attachment:a-9)\n\nAfter.\n',
+        updatedAt: DateTime.utc(2026, 1, 6),
+      ),
+    );
+
+    final files = FakeNotebookFileStore();
+    final written = await transferOver(repository, files).export();
+
+    expect(written.isOk, isTrue);
+    final read =
+        readNotebookExport(files.writtenContents!) as ReadNotebookExport;
+    final note = read.export.notes.single;
+
+    expect(
+      note.positionedImages,
+      1,
+      reason:
+          'the format version 4 count is filled from the body the export '
+          'writes, so a reader can tell an image belongs in the text',
+    );
+    expect(
+      note.body,
+      contains('![Route map](synapse-attachment:a-9)'),
+      reason:
+          'the position is the note\'s text and the export does not drop it',
+    );
+  });
+
   test('a cancelled save writes nothing and is not an error', () async {
     final container = createTestContainer(database);
     final files = FakeNotebookFileStore()..write = const FileWriteCancelled();
@@ -697,11 +732,10 @@ The espresso machine needs a descaler every second month.
       final plan = (chosen! as ImportChosen).plan;
       expect(plan.added, 1);
       expect(plan.conflicts, 0);
-      expect(
-        plan.missing,
-        isEmpty,
-        reason: 'the old file carries every field the format still has',
-      );
+
+      expect(plan.missing, [
+        const MissingExportField(field: 'positionedImages', noteId: 'filed-1'),
+      ]);
 
       final applied = await transfer.applyImport(plan, const {});
       expect(applied.isOk, isTrue);

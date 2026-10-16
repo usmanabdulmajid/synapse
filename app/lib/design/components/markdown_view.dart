@@ -5,16 +5,24 @@ import 'package:synapse_core/synapse_core.dart';
 
 import '../tokens/color_tokens.dart';
 import '../tokens/scales.dart';
+import 'inline_notice.dart';
 
-Widget? renderedBody(String source) {
+typedef MarkdownImageBuilder = Widget? Function(
+  BuildContext context,
+  MarkdownImage image,
+);
+
+Widget? renderedBody(String source, {MarkdownImageBuilder? imageBuilder}) {
   if (!containsMarkup(source)) return null;
-  return MarkdownView(source);
+  return MarkdownView(source, imageBuilder: imageBuilder);
 }
 
 class MarkdownView extends StatelessWidget {
-  const MarkdownView(this.source, {super.key});
+  const MarkdownView(this.source, {super.key, this.imageBuilder});
 
   final String source;
+
+  final MarkdownImageBuilder? imageBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +40,7 @@ class MarkdownView extends StatelessWidget {
       children: [
         for (var index = 0; index < blocks.length; index++) ...[
           if (index > 0) const SizedBox(height: SynapseSpacing.md),
-          _MarkdownBlockView(blocks[index]),
+          _MarkdownBlockView(blocks[index], imageBuilder: imageBuilder),
         ],
       ],
     );
@@ -40,9 +48,11 @@ class MarkdownView extends StatelessWidget {
 }
 
 class _MarkdownBlockView extends StatelessWidget {
-  const _MarkdownBlockView(this.block);
+  const _MarkdownBlockView(this.block, {this.imageBuilder});
 
   final MarkdownBlock block;
+
+  final MarkdownImageBuilder? imageBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +98,27 @@ class _MarkdownBlockView extends StatelessWidget {
               ?.copyWith(fontFamily: 'monospace'),
         ),
       ),
+      MarkdownImage image => _PositionedImageView(image, builder: imageBuilder),
     };
+  }
+}
+
+class _PositionedImageView extends StatelessWidget {
+  const _PositionedImageView(this.image, {this.builder});
+
+  final MarkdownImage image;
+
+  final MarkdownImageBuilder? builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final resolved = builder?.call(context, image);
+    if (resolved != null) return resolved;
+    return InlineNotice(
+      message: image.alt.isEmpty
+          ? 'Image not available'
+          : 'Image not available: ${image.alt}',
+    );
   }
 }
 

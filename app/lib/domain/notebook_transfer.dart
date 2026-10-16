@@ -133,6 +133,8 @@ class NotebookTransfer {
           tags: [for (final tag in tags.valueOrNull!) tag.name],
           images: images,
           unreadableImages: attachments.valueOrNull!.summary.unreadable,
+
+          positionedImages: attachmentMarkerSpans(note.body).length,
         ),
       );
     }

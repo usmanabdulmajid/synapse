@@ -134,6 +134,38 @@ The whiteboard photograph is the only record of that retro.
 ```
 """;
 
+const String exportFromBeforePositionsWereNamed = r"""
+<!-- synapse-notebook-export -->
+<!-- format: synapse-notebook -->
+<!-- format-version: 3 -->
+<!-- attachments: not-included -->
+<!-- exported-at: 2026-04-01T09:00:00.000Z -->
+
+```json
+{
+  "format": "synapse-notebook",
+  "formatVersion": 3,
+  "attachments": "not-included",
+  "exportedAt": "2026-04-01T09:00:00.000Z",
+  "notes": [
+    {
+      "id": "pre-marker-1",
+      "title": "The espresso machine",
+      "createdAt": "2026-03-30T08:00:00.000Z",
+      "updatedAt": "2026-04-01T08:30:00.000Z",
+      "tags": ["kitchen"],
+      "images": [],
+      "unreadableImages": 0
+    }
+  ]
+}
+```
+
+```markdown
+The espresso machine needs a descaler every second month.
+```
+""";
+
 void main() {
   group('what a reader sees', () {
     test('the file names its own format before any of its content', () {
@@ -142,7 +174,7 @@ void main() {
 
       expect(lines.first, '<!-- synapse-notebook-export -->');
       expect(text, contains('<!-- format: synapse-notebook -->'));
-      expect(text, contains('<!-- format-version: 3 -->'));
+      expect(text, contains('<!-- format-version: 4 -->'));
 
       expect(text, contains('<!-- attachments: not-included -->'));
     });
@@ -184,7 +216,7 @@ void main() {
         expect(notes.first.containsKey('notebookId'), isFalse);
         expect(manifest.containsKey('notebooks'), isFalse);
         expect(manifest['format'], 'synapse-notebook');
-        expect(manifest['formatVersion'], 3);
+        expect(manifest['formatVersion'], 4);
         expect(manifest['attachments'], 'not-included');
       },
     );
@@ -276,6 +308,7 @@ void main() {
         'tags',
         'images',
         'unreadableImages',
+        'positionedImages',
         'exportedAt',
       }, reason: 'a missing field is reported, not silently defaulted');
       for (final field in readable.missing) {
@@ -310,11 +343,13 @@ void main() {
         expect(note.tags, ['budget']);
         expect(note.createdAt, DateTime.utc(2025, 12, 20, 8));
         expect(note.updatedAt, DateTime.utc(2025, 12, 21, 10, 30));
-        expect(
-          readable.missing,
-          isEmpty,
-          reason: 'every field this version expects is present in the old file',
-        );
+
+        expect(readable.missing, [
+          const MissingExportField(
+            field: 'positionedImages',
+            noteId: 'filed-1',
+          ),
+        ]);
       },
     );
 
@@ -371,11 +406,13 @@ void main() {
         expect(image.id, 'img-whiteboard');
         expect(image.mimeType, 'image/png');
         expect(image.byteLength, 18234);
-        expect(
-          readable.missing,
-          isEmpty,
-          reason: 'every field this version expects is present in the old file',
-        );
+
+        expect(readable.missing, [
+          const MissingExportField(
+            field: 'positionedImages',
+            noteId: 'described-1',
+          ),
+        ]);
       },
     );
 
@@ -463,6 +500,99 @@ void main() {
       expect(read, isA<UnreadableNotebookExport>());
       expect((read as UnreadableNotebookExport).reason, contains('id'));
     });
+  });
+
+  group('a positioned image, in the portable format', () {
+    test('the manifest names how many markers a body holds', () {
+      final export = NotebookExport(
+        notes: [
+          PortableNote(
+            id: 'n-image',
+            title: 'The route',
+            body: 'Before.\n\n![Route map](synapse-attachment:a-9)\n\nAfter.\n',
+            updatedAt: DateTime.utc(2026, 4, 1),
+            positionedImages: 1,
+          ),
+        ],
+      );
+
+      final text = writeNotebookExport(export);
+      final manifest = jsonDecode(_manifestJson(text)) as Map<String, Object?>;
+      final note = ((manifest['notes']! as List).single as Map)
+          .cast<String, Object?>();
+
+      expect(
+        note['positionedImages'],
+        1,
+        reason:
+            'the count is what tells a reader the body names an image that '
+            'is not in the file',
+      );
+
+      expect(text, contains('![Route map](synapse-attachment:a-9)'));
+    });
+
+    test('the count survives the trip out and back', () {
+      final export = NotebookExport(
+        notes: [
+          PortableNote(
+            id: 'n-image',
+            body:
+                'Before.\n\n![a](synapse-attachment:a-1)\n\n'
+                '![b](synapse-attachment:a-2)\n\nAfter.\n',
+            updatedAt: DateTime.utc(2026, 4, 1),
+            positionedImages: 2,
+          ),
+        ],
+      );
+
+      final read = readNotebookExport(writeNotebookExport(export));
+      final note = (read as ReadNotebookExport).export.notes.single;
+
+      expect(note.positionedImages, 2);
+      expect(note.body, export.notes.single.body);
+    });
+
+    test(
+      'a version-3 file still imports, and names the field it did not carry',
+      () {
+        final read = readNotebookExport(exportFromBeforePositionsWereNamed);
+
+        expect(
+          read,
+          isA<ReadNotebookExport>(),
+          reason:
+              'a v4 reader that refused a v3 file would strand every export '
+              'taken before this change',
+        );
+        final readable = read as ReadNotebookExport;
+        final note = readable.export.notes.single;
+
+        expect(
+          note.body,
+          'The espresso machine needs a descaler every second month.',
+        );
+        expect(
+          note.positionedImages,
+          0,
+          reason:
+              'defaulted rather than invented: a version-3 body cannot hold a '
+              'marker',
+        );
+        expect(
+          readable.missing,
+          contains(
+            const MissingExportField(
+              field: 'positionedImages',
+              noteId: 'pre-marker-1',
+            ),
+          ),
+          reason:
+              'positionedImages is the field version 4 added, and the file '
+              'that predates it is told so',
+        );
+      },
+    );
   });
 }
 

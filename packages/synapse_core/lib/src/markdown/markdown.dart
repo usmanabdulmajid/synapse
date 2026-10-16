@@ -120,6 +120,93 @@ final class MarkdownCodeBlock extends MarkdownBlock {
   String toString() => 'MarkdownCodeBlock(${_quoted(code)})';
 }
 
+final class MarkdownImage extends MarkdownBlock {
+  const MarkdownImage(this.alt, this.attachmentId);
+
+  final String alt;
+
+  final String attachmentId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MarkdownImage &&
+      other.alt == alt &&
+      other.attachmentId == attachmentId;
+
+  @override
+  int get hashCode => Object.hash(alt, attachmentId);
+
+  @override
+  String toString() => 'MarkdownImage(${_quoted(alt)}, $attachmentId)';
+}
+
+final class AttachmentMarkerSpan {
+  const AttachmentMarkerSpan({
+    required this.image,
+    required this.start,
+    required this.end,
+  });
+
+  final MarkdownImage image;
+
+  final int start;
+
+  final int end;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AttachmentMarkerSpan &&
+      other.image == image &&
+      other.start == start &&
+      other.end == end;
+
+  @override
+  int get hashCode => Object.hash(image, start, end);
+
+  @override
+  String toString() =>
+      'AttachmentMarkerSpan($start..$end, ${image.attachmentId})';
+}
+
+MarkdownImage? attachmentMarkerIn(String line) {
+  final match = _attachmentMarkerPattern.firstMatch(line.trim());
+  if (match == null) return null;
+
+  if (match.start != 0 || match.end != line.trim().length) return null;
+  return MarkdownImage(match.group(1)!, match.group(2)!);
+}
+
+List<AttachmentMarkerSpan> attachmentMarkerSpans(String source) {
+  final spans = <AttachmentMarkerSpan>[];
+  for (final match in _attachmentMarkerPattern.allMatches(source)) {
+    spans.add(
+      AttachmentMarkerSpan(
+        image: MarkdownImage(match.group(1)!, match.group(2)!),
+        start: match.start,
+        end: match.end,
+      ),
+    );
+  }
+  return spans;
+}
+
+String withoutAttachmentMarkers(String source) {
+  final spans = attachmentMarkerSpans(source);
+  if (spans.isEmpty) return source;
+  final buffer = StringBuffer();
+  var cursor = 0;
+  for (final span in spans) {
+    buffer.write(source.substring(cursor, span.start));
+    cursor = span.end;
+  }
+  buffer.write(source.substring(cursor));
+  return buffer.toString();
+}
+
+final RegExp _attachmentMarkerPattern = RegExp(
+  r'!\[([^\]]*)\]\(synapse-attachment:([^)\s]+)\)',
+);
+
 bool _sameSpans(List<InlineMarkdownSpan> a, List<InlineMarkdownSpan> b) {
   if (a.length != b.length) return false;
   for (var index = 0; index < a.length; index++) {
@@ -182,13 +269,21 @@ final class MarkdownParser {
         continue;
       }
 
+      final image = attachmentMarkerIn(line);
+      if (image != null) {
+        blocks.add(image);
+        index++;
+        continue;
+      }
+
       final run = <String>[];
       while (index < lines.length) {
         final candidate = lines[index];
         if (candidate.trim().isEmpty ||
             _isFence(candidate) ||
             _heading(candidate) != null ||
-            _listItem(candidate) != null) {
+            _listItem(candidate) != null ||
+            attachmentMarkerIn(candidate) != null) {
           break;
         }
         run.add(candidate.trim());
@@ -311,6 +406,7 @@ bool containsInlineMarkup(String source) {
 bool _hasBlock(String source) {
   for (final line in source.split('\n')) {
     if (line.trimLeft().startsWith('```')) return true;
+    if (attachmentMarkerIn(line) != null) return true;
     if (_headingPattern.hasMatch(line)) return true;
     if (_bulletPattern.hasMatch(line) || _numberedPattern.hasMatch(line)) {
       return true;

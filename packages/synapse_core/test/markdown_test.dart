@@ -15,6 +15,7 @@ List<String> plain(List<MarkdownBlock> blocks) => [
       MarkdownParagraph(:final spans) => spans.map((span) => span.text).join(),
       MarkdownListItem(:final spans) => spans.map((span) => span.text).join(),
       MarkdownCodeBlock(:final code) => code,
+      MarkdownImage(:final alt) => alt,
     },
 ];
 
@@ -260,6 +261,59 @@ void main() {
       expect(containsMarkup(source), isFalse);
 
       expect(parse(source).single, MarkdownParagraph([const Span(source)]));
+    });
+  });
+
+  group('a positioned image', () {
+    test('is a block carrying the attachment id and the alt text', () {
+      final blocks = parse('![Route map](synapse-attachment:a1b2c3)');
+
+      expect(blocks, hasLength(1));
+      expect(blocks.single, isA<MarkdownImage>());
+      final image = blocks.single as MarkdownImage;
+      expect(image.attachmentId, 'a1b2c3');
+      expect(image.alt, 'Route map');
+    });
+
+    test('an empty alt is still a marker', () {
+      final image =
+          parse('![](synapse-attachment:a1b2c3)').single as MarkdownImage;
+
+      expect(image.attachmentId, 'a1b2c3');
+      expect(image.alt, '');
+    });
+
+    test('is its own block between two paragraphs', () {
+      final blocks = parse(
+        'Before the picture.\n\n'
+        '![Route map](synapse-attachment:a1b2c3)\n\n'
+        'After the picture.',
+      );
+
+      expect(blocks, hasLength(3));
+      expect(blocks.first, isA<MarkdownParagraph>());
+      expect(blocks[1], isA<MarkdownImage>());
+      expect(blocks.last, isA<MarkdownParagraph>());
+    });
+
+    test('an image that is not an attachment is not a marker', () {
+      final blocks = parse('![x](https://example.com/a.png)');
+
+      expect(blocks.single, isA<MarkdownParagraph>());
+    });
+
+    test('a marker in the middle of a sentence is not a block', () {
+      final blocks = parse('See ![x](synapse-attachment:a1) here.');
+
+      expect(blocks.single, isA<MarkdownParagraph>());
+    });
+
+    test('containsMarkup answers true, so the read view renders it', () {
+      expect(
+        containsMarkup('![x](synapse-attachment:a1b2c3)'),
+        isTrue,
+        reason: 'a marker that is not rendered is a marker nobody can see',
+      );
     });
   });
 }

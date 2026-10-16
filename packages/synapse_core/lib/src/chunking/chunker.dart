@@ -2,6 +2,8 @@ library;
 
 import 'dart:math' as math;
 
+import '../markdown/markdown.dart';
+
 class TextChunk {
   const TextChunk({
     required this.index,
@@ -75,14 +77,18 @@ class TextChunker {
         if (end - start >= config.targetChars) break;
       }
 
-      chunks.add(
-        TextChunk(
-          index: chunks.length,
-          text: text.substring(start, end),
-          start: start,
-          end: end,
-        ),
-      );
+      final indexed = withoutAttachmentMarkers(text.substring(start, end));
+
+      if (indexed.trim().isNotEmpty) {
+        chunks.add(
+          TextChunk(
+            index: chunks.length,
+            text: indexed,
+            start: start,
+            end: end,
+          ),
+        );
+      }
 
       if (next >= units.length) break;
       cursor = _rewindForOverlap(units, from: cursor, to: next, chunkEnd: end);

@@ -75,6 +75,7 @@ void main() {
             MarkdownParagraph(:final spans) => spans,
             MarkdownListItem(:final spans) => spans,
             MarkdownCodeBlock(:final code) => [InlineMarkdownSpan(code)],
+            MarkdownImage(:final alt) => [InlineMarkdownSpan(alt)],
           },
         )
         .expand((spans) => spans)
