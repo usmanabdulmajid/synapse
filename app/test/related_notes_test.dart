@@ -53,6 +53,11 @@ class DeclaredVectorSearch implements VectorSearch {
 
     return calls.isEven ? hits.reversed.toList() : hits;
   }
+
+  int invalidations = 0;
+
+  @override
+  void invalidate() => invalidations++;
 }
 
 Chunk passage({

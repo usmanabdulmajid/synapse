@@ -49,7 +49,7 @@ class NotesNotifier extends AsyncNotifier<List<Note>> {
 
     requestReindex(
       indexer: ref.read(backgroundIndexerProvider),
-      refreshPendingCount: () => ref.invalidate(pendingIndexCountProvider),
+      refreshPendingCount: () => refreshPendingCount(ref),
     );
     await reload();
     return note;
@@ -59,7 +59,7 @@ class NotesNotifier extends AsyncNotifier<List<Note>> {
     await ref.read(noteRepositoryProvider).saveNote(note);
     requestReindex(
       indexer: ref.read(backgroundIndexerProvider),
-      refreshPendingCount: () => ref.invalidate(pendingIndexCountProvider),
+      refreshPendingCount: () => refreshPendingCount(ref),
     );
     await reload();
   }
@@ -135,10 +135,17 @@ final searchProvider = AsyncNotifierProvider<SearchNotifier, SearchResults>(
   SearchNotifier.new,
 );
 
+void refreshPendingCount(Ref ref) {
+  if (!ref.mounted) return;
+  ref.invalidate(pendingIndexCountProvider);
+}
+
 final pendingIndexCountProvider = FutureProvider<int>((ref) async {
   final repository = ref.watch(noteRepositoryProvider);
 
   ref.watch(activeEmbeddingProviderProvider);
+
+  ref.watch(libraryRevisionProvider);
   final result = await repository.pendingChunks(limit: 1000);
   return result
       .map((chunks) => chunks.length)

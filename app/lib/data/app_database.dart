@@ -204,13 +204,15 @@ class AppDatabase extends _$AppDatabase {
   static String attachmentChunkPrefix(String noteId, String attachmentId) =>
       '${chunkPrefix(noteId)}$attachmentId#';
 
-  Future<List<ChunkRow>> storeAttachmentChunks(
+  Future<bool> storeAttachmentChunksIfLive(
     String noteId,
     String attachmentId,
     List<ChunksCompanion> passages,
   ) async {
     final prefix = attachmentChunkPrefix(noteId, attachmentId);
     return transaction(() async {
+      if (await attachmentById(attachmentId) == null) return false;
+
       final previous = await _chunkRowIdsWhere('id LIKE ?', ['$prefix%']);
       if (previous.isNotEmpty) {
         final placeholders = List.filled(previous.length, '?').join(', ');
@@ -233,10 +235,7 @@ class AppDatabase extends _$AppDatabase {
         );
       }
 
-      return (select(chunks)
-            ..where((t) => t.id.like('$prefix%'))
-            ..orderBy([(t) => OrderingTerm.asc(t.chunkIndex)]))
-          .get();
+      return true;
     });
   }
 

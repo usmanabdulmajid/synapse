@@ -10,6 +10,7 @@ import '../../domain/attachment_picker.dart';
 import '../../domain/attachments.dart';
 import '../../injection.dart';
 import 'attachment_recognition.dart';
+import 'indexing_providers.dart';
 import 'notes_providers.dart';
 
 const Key attachmentFailureNotice = Key('attachment-failure');
@@ -72,6 +73,13 @@ class AttachmentActions {
           .read(noteRepositoryProvider)
           .attachImage(noteId: noteId, picked: picked);
       _ref.read(libraryRevisionProvider.notifier).bump();
+
+      if (result.isOk) {
+        requestReindex(
+          indexer: _ref.read(backgroundIndexerProvider),
+          refreshPendingCount: () => refreshPendingCount(_ref),
+        );
+      }
       return switch (result.failureOrNull) {
         null => null,
         final ImagePickCancelled _ => null,

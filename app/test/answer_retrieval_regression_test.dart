@@ -154,10 +154,8 @@ void main() {
           vectorSearch: vectorSearch,
         ),
       );
-      background.request();
-      while (background.isRunning) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
+
+      await background.request();
 
       expect(await database.pendingEmbeddingCount(embedder.providerId), 0);
     });
@@ -171,10 +169,7 @@ void main() {
 
       background.request();
       background.request();
-      background.request();
-      while (background.isRunning) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
+      await background.request();
 
       expect(embedder2.texts, 1);
     });
@@ -186,16 +181,10 @@ void main() {
         NoteIndexer(repository: repository, embedder: embedder2),
       );
 
-      background.request();
-      while (background.isRunning) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
+      await background.request();
       final afterFirst = embedder2.batches;
 
-      background.request();
-      while (background.isRunning) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
+      await background.request();
 
       expect(embedder2.batches, afterFirst);
     });

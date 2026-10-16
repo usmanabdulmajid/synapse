@@ -22,6 +22,7 @@ ProviderContainer createTestContainer(
   AppDatabase database, {
   EmbeddingProvider? embedder,
   TextExtractor? textExtractor,
+  ImagePicker? imagePicker,
 }) {
   final container = ProviderContainer(
     overrides: [
@@ -34,6 +35,8 @@ ProviderContainer createTestContainer(
         activeEmbeddingProviderProvider.overrideWithValue(embedder),
       if (textExtractor != null)
         textExtractorProvider.overrideWithValue(textExtractor),
+      if (imagePicker != null)
+        imagePickerProvider.overrideWithValue(imagePicker),
     ],
   );
   addTearDown(container.dispose);

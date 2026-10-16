@@ -87,4 +87,6 @@ abstract interface class VectorSearch {
     int limit,
     double minScore,
   });
+
+  void invalidate();
 }

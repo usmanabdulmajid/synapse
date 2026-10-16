@@ -37,6 +37,7 @@ class VectorSearchService implements VectorSearch {
     _chunksById = byId;
   }
 
+  @override
   void invalidate() {
     _index = null;
     _chunksById = const {};

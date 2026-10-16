@@ -15,24 +15,41 @@ class BackgroundIndexer {
   bool _running = false;
   bool _queued = false;
 
+  List<Completer<void>> _roundWaiters = <Completer<void>>[];
+
   bool get isRunning => _running;
 
-  void request() {
+  Future<void> request() {
     if (_running) {
       _queued = true;
-      return;
+    } else {
+      unawaited(_run());
     }
-    unawaited(_run());
+    final waiter = Completer<void>();
+    _roundWaiters.add(waiter);
+    return waiter.future;
   }
 
   Future<void> _run() async {
     _running = true;
     try {
       do {
+        final waiters = _roundWaiters;
+        _roundWaiters = <Completer<void>>[];
         _queued = false;
+
         await _indexer.indexPending();
+
+        for (final waiter in waiters) {
+          if (!waiter.isCompleted) waiter.complete();
+        }
       } while (_queued);
     } finally {
+      final leftover = _roundWaiters;
+      _roundWaiters = <Completer<void>>[];
+      for (final waiter in leftover) {
+        if (!waiter.isCompleted) waiter.complete();
+      }
       _running = false;
     }
   }
@@ -46,11 +63,5 @@ void requestReindex({
   required BackgroundIndexer indexer,
   required void Function() refreshPendingCount,
 }) {
-  indexer.request();
-  unawaited(() async {
-    while (indexer.isRunning) {
-      await Future<void>.delayed(const Duration(milliseconds: 60));
-    }
-    refreshPendingCount();
-  }());
+  unawaited(indexer.request().then((_) => refreshPendingCount()));
 }

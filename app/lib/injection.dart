@@ -80,6 +80,7 @@ final noteRepositoryProvider = Provider<NoteRepository>((ref) {
     database: ref.watch(appDatabaseProvider),
     embeddingProviderId: ref.watch(activeEmbeddingProviderProvider).providerId,
     textExtractor: ref.watch(textExtractorProvider),
+    vectorSearch: ref.watch(vectorSearchProvider),
   );
 });
 

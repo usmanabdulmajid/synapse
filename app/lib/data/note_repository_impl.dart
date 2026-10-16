@@ -26,6 +26,7 @@ class DriftNoteRepository implements NoteRepository {
     required this.embeddingProviderId,
     this.chunker = const TextChunker(),
     this.textExtractor = const SubstituteTextExtractor(),
+    this.vectorSearch,
   });
 
   final AppDatabase database;
@@ -35,6 +36,8 @@ class DriftNoteRepository implements NoteRepository {
   final TextChunker chunker;
 
   final TextExtractor textExtractor;
+
+  final VectorSearch? vectorSearch;
 
   @override
   Future<Result<List<Note>>> listNotes() => guardAsync(() async {
@@ -365,7 +368,12 @@ class DriftNoteRepository implements NoteRepository {
     }
 
     if (companions.isEmpty) return;
-    await database.storeAttachmentChunks(noteId, attachmentId, companions);
+
+    await database.storeAttachmentChunksIfLive(
+      noteId,
+      attachmentId,
+      companions,
+    );
   }
 
   @override
@@ -377,6 +385,8 @@ class DriftNoteRepository implements NoteRepository {
         }
 
         await database.pruneOrphanEmbeddings();
+
+        vectorSearch?.invalidate();
       });
 
   @override

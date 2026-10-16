@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/core/result.dart';
 import 'package:synapse_app/data/app_database.dart';
+import 'package:synapse_app/data/content_hash.dart';
 import 'package:synapse_app/data/note_repository_impl.dart';
 import 'package:synapse_app/data/providers.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
@@ -172,6 +173,90 @@ void main() {
         reason:
             'the slow recogniser\'s answer does reach the index when the '
             'attachment is still there',
+      );
+    });
+  });
+
+  group('a passage is written only while its attachment exists', () {
+    late DriftNoteRepository quick;
+
+    setUp(() {
+      quick = DriftNoteRepository(
+        database: database,
+        embeddingProviderId: LocalHashEmbeddingProvider().providerId,
+      );
+    });
+
+    ChunksCompanion passageFor(String attachmentId, String text) =>
+        ChunksCompanion.insert(
+          id: AppDatabase.attachmentChunkId('n', attachmentId, 0),
+          noteId: 'n',
+          chunkIndex: 0,
+          content: text,
+          startOffset: 0,
+          endOffset: text.length,
+          contentHash: contentHash(text),
+        );
+
+    test('a write against a deleted attachment leaves no row', () async {
+      await quick.saveNote(theNote());
+      final attached = await quick.attachImage(
+        noteId: 'n',
+        picked: PickedImage(pngWithText(recognisedParagraph)),
+      );
+      final attachmentId = attached.valueOrNull!;
+      await quick.removeAttachment(attachmentId);
+
+      final written = await database.storeAttachmentChunksIfLive(
+        'n',
+        attachmentId,
+        [passageFor(attachmentId, recognisedParagraph)],
+      );
+
+      expect(
+        written,
+        isFalse,
+        reason: 'the row is the authority: a gone attachment gets no passages',
+      );
+      expect(
+        await database.attachmentChunkCount(attachmentId),
+        0,
+        reason:
+            'rows addressed to a deleted attachment are unreachable by the '
+            'cascade that would have removed them, so none may exist',
+      );
+      expect(
+        await finds(quick, onlyInTheImage),
+        isFalse,
+        reason: 'and nothing from it reaches the search index',
+      );
+    });
+
+    test('a write against a live attachment is stored as usual', () async {
+      await quick.saveNote(theNote());
+      final attached = await quick.attachImage(
+        noteId: 'n',
+        picked: PickedImage(tinyPng()),
+      );
+      final attachmentId = attached.valueOrNull!;
+      expect(
+        await database.attachmentChunkCount(attachmentId),
+        0,
+        reason: 'a blank image contributes no passages of its own',
+      );
+
+      final written = await database.storeAttachmentChunksIfLive(
+        'n',
+        attachmentId,
+        [passageFor(attachmentId, recognisedParagraph)],
+      );
+
+      expect(written, isTrue);
+      expect(await database.attachmentChunkCount(attachmentId), 1);
+      expect(
+        await finds(quick, onlyInTheImage),
+        isTrue,
+        reason: 'the same write does land when the attachment is still there',
       );
     });
   });
