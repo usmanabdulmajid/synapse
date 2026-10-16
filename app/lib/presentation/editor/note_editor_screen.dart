@@ -281,10 +281,20 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   Future<void> _attachImage() async {
+    final body = _bodyStateKey.currentState;
+    final editorBody = _editorBody;
+    if (body == null || editorBody is! RichTextBody) return;
+    final captured = body.captureSelection();
     final outcome = await ref
         .read(attachmentActionsProvider)
         .attach(widget.noteId);
     if (!mounted) return;
+    if (outcome.attachmentId case final id?) {
+      final current = _bodyStateKey.currentState;
+      if (!identical(current, body)) return;
+
+      insertImageMarker(editorBody.controller, captured?.extentOffset ?? 0, id);
+    }
 
     setState(() => _inlineImageFailure = outcome.failure?.userMessage ?? '');
   }

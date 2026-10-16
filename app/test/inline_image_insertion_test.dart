@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:synapse_app/data/app_database.dart';
@@ -30,6 +31,29 @@ Widget scoped(Widget child, AppDatabase database) => ProviderScope(
 
 Finder imageKey() =>
     find.descendant(of: toolbar(), matching: find.byTooltip('Image'));
+
+const String _paragraphs =
+    'The basil on the windowsill is thriving.\n'
+    '\n'
+    'I moved it to the terracotta flowerpot.\n'
+    '\n'
+    'The thermostat reads nineteen.';
+
+const String _oneParagraph = 'The basil is thriving.';
+
+int _at(String plain, String line) {
+  final at = plain.indexOf(line);
+  if (at < 0) throw StateError('no line starting "$line"');
+  return at;
+}
+
+Future<void> _afterDebounce(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 700));
+  await tester.pumpAndSettle();
+}
+
+Future<String?> _storedBody(AppDatabase database, String id) async =>
+    (await database.noteById(id))?.body;
 
 void main() {
   group('the attach action answers with the id it stored', () {
@@ -264,6 +288,258 @@ void main() {
         reason:
             'the builder resolves the id under the note it is drawn in, so a '
             'note opened later cannot resolve another note\'s attachments',
+      );
+    });
+  });
+
+  group('the Image key puts the image at the caret', () {
+    testWidgets('mid-note, with the text around it byte-identical', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final picker = FakeImagePicker(ImagePickResult.picked(tinyPng()));
+      await seedNote(database, id: 'probe', title: 'Probe', body: _paragraphs);
+      await pumpApp(
+        tester,
+        database,
+        initialLocation: '/notes/probe',
+        imagePicker: picker,
+      );
+      final controller = richBodyController(tester)!;
+
+      final caret = _at(controller.document.toPlainText(), 'The thermostat');
+      controller.updateSelection(
+        TextSelection.collapsed(offset: caret),
+        quill.ChangeSource.local,
+      );
+      await focusAndRaiseKeyboard(tester);
+
+      await tester.tap(imageKey());
+      await tester.pump();
+      await _afterDebounce(tester);
+
+      expect(
+        picker.calls,
+        1,
+        reason:
+            'the key has to reach the attach path, or nothing else here is '
+            'about the toolbar',
+      );
+      final stored = await _storedBody(database, 'probe');
+      final id = RegExp(r'!\[image\]\(synapse-attachment:([^)]+)\)')
+          .firstMatch(stored ?? '')
+          ?.group(1);
+      expect(
+        id,
+        isNotNull,
+        reason:
+            'the image was picked and nothing references it: the stored row is '
+            '"$stored"',
+      );
+      expect(
+        stored,
+        'The basil on the windowsill is thriving.\n'
+        '\n'
+        'I moved it to the terracotta flowerpot.\n'
+        '\n'
+        '![image](synapse-attachment:$id)\n'
+        '\n'
+        'The thermostat reads nineteen.',
+        reason:
+            'the marker did not land on its own line at the caret, or the text '
+            'around it was rewritten',
+      );
+    });
+
+    testWidgets(
+      'a second image lands at the second caret, the first untouched',
+      (tester) async {
+        usePhoneScreen(tester);
+        final database = createTestDatabase();
+        addTearDown(database.close);
+        final picker = FakeImagePicker(ImagePickResult.picked(tinyPng()));
+        await seedNote(
+          database,
+          id: 'probe',
+          title: 'Probe',
+          body: _paragraphs,
+        );
+        await pumpApp(
+          tester,
+          database,
+          initialLocation: '/notes/probe',
+          imagePicker: picker,
+        );
+        final controller = richBodyController(tester)!;
+
+        controller.updateSelection(
+          TextSelection.collapsed(
+            offset: _at(controller.document.toPlainText(), 'The basil'),
+          ),
+          quill.ChangeSource.local,
+        );
+        await focusAndRaiseKeyboard(tester);
+        await tester.tap(imageKey());
+        await tester.pump();
+        await _afterDebounce(tester);
+        final afterFirst = await _storedBody(database, 'probe');
+        final firstId = RegExp(r'!\[image\]\(synapse-attachment:([^)]+)\)')
+            .firstMatch(afterFirst ?? '')
+            ?.group(1);
+        expect(firstId, isNotNull, reason: 'the first image must be placed');
+
+        final plain = controller.document.toPlainText();
+        controller.updateSelection(
+          TextSelection.collapsed(offset: _at(plain, 'The thermostat')),
+          quill.ChangeSource.local,
+        );
+        await tester.tap(imageKey());
+        await tester.pump();
+        await _afterDebounce(tester);
+
+        final stored = await _storedBody(database, 'probe');
+        final ids = RegExp(r'!\[image\]\(synapse-attachment:([^)]+)\)')
+            .allMatches(stored ?? '')
+            .map((match) => match.group(1))
+            .toList();
+        expect(
+          ids,
+          hasLength(2),
+          reason:
+              'the second image was not placed: the stored row is "$stored"',
+        );
+        expect(
+          ids.first,
+          firstId,
+          reason:
+              'the first marker is not the one the first insert wrote, so the '
+              'second insert rewrote it rather than adding beside it',
+        );
+        expect(
+          ids[0],
+          isNot(ids[1]),
+          reason:
+              'two rows were stored, so the two '
+              'markers must reference two different attachments',
+        );
+        expect(
+          stored,
+          '![image](synapse-attachment:${ids[0]})\n'
+          '\n'
+          'The basil on the windowsill is thriving.\n'
+          '\n'
+          'I moved it to the terracotta flowerpot.\n'
+          '\n'
+          '![image](synapse-attachment:${ids[1]})\n'
+          '\n'
+          'The thermostat reads nineteen.',
+          reason:
+              'the two markers are not at the two positions the carets named — '
+              'this is the assertion that proves position rather than order',
+        );
+        expect(
+          find.text('2 images'),
+          findsOneWidget,
+          reason: 'the metadata row counts the new image',
+        );
+      },
+    );
+
+    testWidgets('cancelling leaves the stored note byte-identical', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final picker = FakeImagePicker(const ImagePickResult.cancelled());
+      await seedNote(
+        database,
+        id: 'probe',
+        title: 'Probe',
+        body: _oneParagraph,
+      );
+      await pumpApp(
+        tester,
+        database,
+        initialLocation: '/notes/probe',
+        imagePicker: picker,
+      );
+      final controller = richBodyController(tester)!;
+      controller.updateSelection(
+        TextSelection.collapsed(
+          offset: _at(controller.document.toPlainText(), 'thriving'),
+        ),
+        quill.ChangeSource.local,
+      );
+      await focusAndRaiseKeyboard(tester);
+
+      await tester.tap(imageKey());
+      await tester.pump();
+      await _afterDebounce(tester);
+
+      expect(picker.calls, 1, reason: 'the picker has to have been asked');
+      expect(
+        await _storedBody(database, 'probe'),
+        _oneParagraph,
+        reason:
+            'a cancelled pick wrote to the note: there is no path that stores a '
+            'marker for a pick that stored no bytes',
+      );
+      expect(
+        find.byKey(inlineImageFailureNotice),
+        findsNothing,
+        reason: 'cancelling is not an error, and nothing may say it is',
+      );
+      expect(await database.attachmentCount(), 0);
+    });
+
+    testWidgets('a refused file stores nothing and is reported on the note', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'probe',
+        title: 'Probe',
+        body: _oneParagraph,
+      );
+      await pumpApp(
+        tester,
+        database,
+        initialLocation: '/notes/probe',
+        imagePicker: FakeImagePicker(ImagePickResult.picked(notAnImage())),
+      );
+      final controller = richBodyController(tester)!;
+      controller.updateSelection(
+        TextSelection.collapsed(
+          offset: _at(controller.document.toPlainText(), 'thriving'),
+        ),
+        quill.ChangeSource.local,
+      );
+      await focusAndRaiseKeyboard(tester);
+
+      await tester.tap(imageKey());
+      await tester.pump();
+      await _afterDebounce(tester);
+
+      expect(
+        find.byKey(inlineImageFailureNotice),
+        findsOneWidget,
+        reason:
+            'a refusal has to be said where the insertion happens, or the '
+            'reader is left with an image that did not appear and no reason why',
+      );
+      expect(await database.attachmentCount(), 0);
+      expect(
+        await _storedBody(database, 'probe'),
+        _oneParagraph,
+        reason:
+            'a refused file wrote a marker that references a row that does not '
+            'exist',
       );
     });
   });
