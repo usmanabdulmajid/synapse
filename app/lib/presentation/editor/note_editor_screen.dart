@@ -22,6 +22,7 @@ import '../notebook/note_library.dart';
 import '../notebook/notes_providers.dart';
 import '../notebook/related_notes_region.dart';
 import '../notes/note_delete.dart';
+import 'note_editing_toolbar.dart';
 
 const Key noteBodyField = Key('note-body');
 
@@ -327,17 +328,26 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           showsEscapingHint: _showsEscapingHint,
           onDismissEscapingHint: () =>
               setState(() => _showsEscapingHint = false),
+
+          onTags: _openTagPicker,
+          onMore: _openFormattingMenu,
         ),
       },
     );
   }
+
+  void _openTagPicker() {}
+
+  void _openFormattingMenu() {}
 }
 
-class _EditorBody extends StatefulWidget {
+class _EditorBody extends ConsumerStatefulWidget {
   const _EditorBody({
     required this.noteId,
     required this.title,
     required this.body,
+    required this.onTags,
+    required this.onMore,
     this.editorBody,
     this.highlightStart,
     this.reading = false,
@@ -350,6 +360,10 @@ class _EditorBody extends StatefulWidget {
   final TextEditingController title;
   final TextEditingController body;
 
+  final VoidCallback onTags;
+
+  final VoidCallback onMore;
+
   final EditorBody? editorBody;
 
   final bool reading;
@@ -361,13 +375,18 @@ class _EditorBody extends StatefulWidget {
   final int? highlightStart;
 
   @override
-  State<_EditorBody> createState() => _EditorBodyState();
+  ConsumerState<_EditorBody> createState() => _EditorBodyState();
 }
 
-class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
+class _EditorBodyState extends ConsumerState<_EditorBody>
+    with WidgetsBindingObserver {
   final GlobalKey _noteKey = GlobalKey();
 
   final FocusNode _bodyFocus = FocusNode();
+
+  final GlobalKey _toolbarKey = GlobalKey();
+
+  bool _keyboardUp = false;
 
   final ScrollController _editorScroll = ScrollController();
 
@@ -379,15 +398,25 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+
+    _bodyFocus.addListener(_onBodyFocusChanged);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _bodyFocus.removeListener(_onBodyFocusChanged);
     _bodyFocus.dispose();
     _editorScroll.dispose();
     super.dispose();
   }
+
+  void _onBodyFocusChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  bool get _showsToolbar => !reading && _keyboardUp && _bodyFocus.hasFocus;
 
   @override
   void didChangeMetrics() {
@@ -396,6 +425,13 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
     final rising = inset > _lastInset;
     _lastInset = inset;
     final wasFocused = _bodyFocus.hasFocus;
+
+    if ((inset > 0) != _keyboardUp) {
+      _keyboardUp = inset > 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
 
     if (rising && wasFocused) {
       final note = _noteKey.currentContext;
@@ -449,7 +485,11 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
     if (noteBox == null || !noteBox.hasSize) return;
 
     final media = MediaQueryData.fromView(View.of(context));
-    final visibleBottom = media.size.height - media.viewInsets.bottom;
+
+    final toolbarBox = _toolbarKey.currentContext?.findRenderObject();
+    final visibleBottom = toolbarBox is RenderBox && toolbarBox.hasSize
+        ? toolbarBox.localToGlobal(Offset.zero).dy
+        : media.size.height - media.viewInsets.bottom;
 
     final measured =
         _caretBottom() ??
@@ -542,20 +582,40 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final reading = this.reading;
     final theme = Theme.of(context);
     final colors = context.synapseColors;
 
     final bodyStyle = theme.textTheme.bodyLarge?.copyWith(
       color: colors.onSurfaceVariant,
     );
+
+    return Column(
+      children: [
+        Expanded(child: _page(context, bodyStyle)),
+        if (_showsToolbar)
+          NoteEditingToolbar(
+            key: _toolbarKey,
+            onChecklist: () => _shapeSelection(BlockMarker.checklist),
+            onBulletedList: () => _shapeSelection(BlockMarker.bulleted),
+            onImage: _attachImage,
+
+            onTags: widget.onTags,
+            onMore: widget.onMore,
+          ),
+      ],
+    );
+  }
+
+  Widget _page(BuildContext context, TextStyle? bodyStyle) {
+    final reading = this.reading;
+    final theme = Theme.of(context);
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (reading && showsEscapingHint)
-            _EscapingHint(onDismiss: onDismissEscapingHint),
+          if (reading && widget.showsEscapingHint)
+            _EscapingHint(onDismiss: widget.onDismissEscapingHint),
 
           ConstrainedBox(
             constraints: const BoxConstraints(
@@ -565,11 +625,11 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
                 ? Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Text.rich(
-                      renderedInline(title.text, _titleStyle(theme)),
+                      renderedInline(widget.title.text, _titleStyle(theme)),
                     ),
                   )
                 : TextField(
-                    controller: title,
+                    controller: widget.title,
 
                     decoration: const InputDecoration(
                       hintText: 'Title',
@@ -595,7 +655,7 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
               minHeight: SynapseSizing.tapTargetMin,
             ),
             child: reading
-                ? _RenderedNote(body: body.text)
+                ? _RenderedNote(body: widget.body.text)
                 : switch (editorBody) {
                     RichTextBody(:final controller) => _RichBodyEditor(
                       controller: controller,
@@ -606,7 +666,7 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
 
                     _ => TextField(
                       key: noteBodyField,
-                      controller: body,
+                      controller: widget.body,
                       focusNode: _bodyFocus,
                       maxLines: null,
                       keyboardType: TextInputType.multiline,
@@ -621,16 +681,18 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
           ),
           const SizedBox(height: SynapseSpacing.md),
 
-          _NoteMetadataRow(noteId: noteId),
+          _NoteMetadataRow(noteId: widget.noteId),
           const SizedBox(height: SynapseSpacing.md),
 
           NoteAttachmentsRegion(
-            noteId: noteId,
-            noteTitle: title.text.trim().isEmpty ? null : title.text,
+            noteId: widget.noteId,
+            noteTitle: widget.title.text.trim().isEmpty
+                ? null
+                : widget.title.text,
           ),
           const SizedBox(height: SynapseSpacing.md),
 
-          _RelatedNotesExpander(noteId: noteId),
+          _RelatedNotesExpander(noteId: widget.noteId),
         ],
       ),
     );
@@ -638,6 +700,92 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
 
   TextStyle? _titleStyle(ThemeData theme) =>
       theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700);
+
+  void _shapeSelection(BlockMarker marker) {
+    final editorBody = this.editorBody;
+    if (editorBody is! RichTextBody) return;
+    final controller = editorBody.controller;
+    final selection = controller.selection;
+    if (!selection.isValid) return;
+    final change = outlineSelection(
+      text: controller.document.toPlainText(),
+      selection: selection,
+      marker: marker,
+    );
+    if (change.replacement.isNotEmpty) {
+      controller.replaceText(
+        change.start,
+        change.end,
+        change.replacement,
+        change.selection,
+      );
+    }
+
+    controller.updateSelection(change.selection, quill.ChangeSource.local);
+  }
+
+  Future<void> _attachImage() async {
+    await ref.read(attachmentActionsProvider).attach(widget.noteId);
+  }
+}
+
+enum BlockMarker {
+  checklist('- [ ] '),
+
+  bulleted('- ');
+
+  const BlockMarker(this.prefix);
+
+  final String prefix;
+}
+
+class OutlineChange {
+  const OutlineChange({
+    required this.start,
+    required this.end,
+    required this.replacement,
+    required this.selection,
+  });
+
+  final int start;
+
+  final int end;
+
+  final String replacement;
+
+  final TextSelection selection;
+}
+
+OutlineChange outlineSelection({
+  required String text,
+  required TextSelection selection,
+  required BlockMarker marker,
+}) {
+  final clampedBase = selection.baseOffset.clamp(0, text.length);
+  final clampedExtent = selection.extentOffset.clamp(0, text.length);
+  final first = clampedBase < clampedExtent ? clampedBase : clampedExtent;
+  final last = clampedBase < clampedExtent ? clampedExtent : clampedBase;
+  final lineStart = text.lastIndexOf('\n', first > 0 ? first - 1 : 0);
+  final start = lineStart == -1 ? 0 : lineStart + 1;
+  final lineEnd = text.indexOf('\n', start);
+  final end = lineEnd == -1 ? text.length : lineEnd;
+  if (text.substring(start, end).startsWith(marker.prefix)) {
+    return OutlineChange(
+      start: start,
+      end: start,
+      replacement: '',
+      selection: TextSelection(baseOffset: first, extentOffset: last),
+    );
+  }
+  return OutlineChange(
+    start: start,
+    end: start,
+    replacement: marker.prefix,
+    selection: TextSelection(
+      baseOffset: first + marker.prefix.length,
+      extentOffset: last + marker.prefix.length,
+    ),
+  );
 }
 
 const String _bodyLabel = 'Note body';
@@ -676,6 +824,8 @@ class _RichBodyEditor extends StatelessWidget {
         config: quill.QuillEditorConfig(
           scrollable: false,
           expands: false,
+
+          enableSelectionToolbar: false,
           placeholder: 'Write a note…',
           padding: EdgeInsets.zero,
           customStyles: quill.DefaultStyles(

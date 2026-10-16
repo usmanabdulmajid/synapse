@@ -135,6 +135,10 @@ abstract final class SynapseSizing {
 
   static const double tapTargetMin = 48;
 
+  static const double toolbarHeight = controlLg + 2 * SynapseSpacing.xs;
+
+  static const double toolbarKey = tapTargetMin;
+
   static const double fieldSm = 160;
 
   static const List<ScaleStep> steps = [
@@ -147,6 +151,8 @@ abstract final class SynapseSizing {
     ScaleStep('barSm', barSm),
     ScaleStep('barLg', barLg),
     ScaleStep('tapTargetMin', tapTargetMin),
+    ScaleStep('toolbarHeight', toolbarHeight),
+    ScaleStep('toolbarKey', toolbarKey),
     ScaleStep('fieldSm', fieldSm),
   ];
 }

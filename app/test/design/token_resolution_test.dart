@@ -220,6 +220,9 @@ void main() {
           'barLg': 64,
           'tapTargetMin': 48,
 
+          'toolbarHeight': 56,
+          'toolbarKey': 48,
+
           'fieldSm': 160,
         },
       };
