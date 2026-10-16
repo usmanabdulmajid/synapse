@@ -55,6 +55,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   late final TextEditingController _title;
   final TextEditingController _body = TextEditingController();
 
+  final GlobalKey<_EditorBodyState> _bodyStateKey =
+      GlobalKey<_EditorBodyState>();
+
   EditorBody? _editorBody;
 
   Timer? _debounce;
@@ -320,6 +323,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           message: _failureMessage,
         ),
         _LoadState.ready => _EditorBody(
+          key: _bodyStateKey,
           noteId: widget.noteId,
           title: _title,
           body: _body,
@@ -339,11 +343,44 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   void _openTagPicker() => showNoteTagPicker(context, widget.noteId);
 
-  void _openFormattingMenu() {}
+  Future<void> _openFormattingMenu() async {
+    final body = _bodyStateKey.currentState;
+    if (body == null) return;
+    final restored = body.captureSelection();
+    if (restored == null) return;
+    final anchor = body.formattingMenuAnchor();
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (overlay == null) return;
+    final chosen = await showMenu<FormatCommand>(
+      context: context,
+      position: RelativeRect.fromRect(
+        anchor ?? (Offset.zero & overlay.size),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        for (final command in FormatCommand.values)
+          PopupMenuItem<FormatCommand>(
+            value: command,
+            child: ListTile(
+              leading: Icon(command.icon, size: SynapseSizing.glyphMd),
+              title: Text(command.label),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+            ),
+          ),
+      ],
+    );
+    if (chosen == null || !mounted) return;
+
+    if (!identical(_bodyStateKey.currentState, body)) return;
+    body.applyFormat(chosen, restored);
+  }
 }
 
 class _EditorBody extends ConsumerStatefulWidget {
   const _EditorBody({
+    super.key,
     required this.noteId,
     required this.title,
     required this.body,
@@ -702,11 +739,12 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
   TextStyle? _titleStyle(ThemeData theme) =>
       theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700);
 
-  void _shapeSelection(BlockMarker marker) {
+  void _shapeSelection(BlockMarker marker, [TextSelection? at]) {
     final editorBody = this.editorBody;
     if (editorBody is! RichTextBody) return;
     final controller = editorBody.controller;
-    final selection = controller.selection;
+
+    final selection = at ?? controller.selection;
     if (!selection.isValid) return;
     final change = outlineSelection(
       text: controller.document.toPlainText(),
@@ -728,16 +766,128 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
   Future<void> _attachImage() async {
     await ref.read(attachmentActionsProvider).attach(widget.noteId);
   }
+
+  Rect? formattingMenuAnchor() {
+    final box = _toolbarKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  TextSelection? captureSelection() {
+    final editorBody = this.editorBody;
+    if (editorBody is! RichTextBody) return null;
+    final selection = editorBody.controller.selection;
+    return selection.isValid ? selection : null;
+  }
+
+  void applyFormat(FormatCommand command, TextSelection restored) {
+    final editorBody = this.editorBody;
+    if (editorBody is! RichTextBody) return;
+    final controller = editorBody.controller;
+    controller.updateSelection(restored, quill.ChangeSource.local);
+    switch (command) {
+      case FormatCommand.bold:
+        _formatInline(controller, restored, quill.Attribute.bold);
+      case FormatCommand.italic:
+        _formatInline(controller, restored, quill.Attribute.italic);
+      case FormatCommand.code:
+        _formatInline(controller, restored, quill.Attribute.inlineCode);
+      case FormatCommand.heading:
+        _toggleHeading(controller, restored);
+      case FormatCommand.bulletedList:
+        _shapeSelection(BlockMarker.bulleted, restored);
+      case FormatCommand.numberedList:
+        _shapeSelection(BlockMarker.numbered, restored);
+    }
+  }
+
+  void _formatInline(
+    quill.QuillController controller,
+    TextSelection selection,
+    quill.Attribute<Object?> attribute,
+  ) {
+    final length = controller.document.length - 1;
+    var start = selection.start;
+    var end = selection.end;
+    if (start == end) {
+      if (end >= length) {
+        start = end > 0 ? end - 1 : 0;
+      } else {
+        end = start + 1;
+      }
+    }
+    if (end <= start) return;
+
+    controller.formatText(start, end - start, attribute);
+
+    controller.updateSelection(selection, quill.ChangeSource.local);
+  }
+
+  void _toggleHeading(
+    quill.QuillController controller,
+    TextSelection selection,
+  ) {
+    final lines = documentLines(controller.document);
+    if (lines.isEmpty) return;
+    final first = selection.start.clamp(0, controller.document.length - 1);
+    var line = lines.first;
+    for (final candidate in lines) {
+      if (candidate.documentOffset <= first) line = candidate;
+    }
+
+    final terminator = line.documentOffset + line.length - 1;
+    final on = _lineHeader(controller, line.documentOffset) == 2;
+    controller.formatText(
+      terminator,
+      1,
+      on ? quill.Attribute.clone(quill.Attribute.h2, null) : quill.Attribute.h2,
+    );
+
+    controller.updateSelection(selection, quill.ChangeSource.local);
+  }
+
+  int? _lineHeader(quill.QuillController controller, int offset) {
+    for (final line in documentLines(controller.document)) {
+      if (offset >= line.documentOffset &&
+          offset <= line.documentOffset + line.length) {
+        final value = line.style.toJson()?['header'];
+        return value is int ? value : null;
+      }
+    }
+    return null;
+  }
 }
 
 enum BlockMarker {
   checklist('- [ ] '),
 
-  bulleted('- ');
+  bulleted('- '),
+
+  numbered('1. ');
 
   const BlockMarker(this.prefix);
 
   final String prefix;
+}
+
+enum FormatCommand {
+  bold('Bold', LucideIcons.bold),
+
+  italic('Italic', LucideIcons.italic),
+
+  code('Code', LucideIcons.code),
+
+  heading('Heading', LucideIcons.heading_2),
+
+  bulletedList('Bulleted list', LucideIcons.list),
+
+  numberedList('Numbered list', LucideIcons.list_ordered);
+
+  const FormatCommand(this.label, this.icon);
+
+  final String label;
+
+  final IconData icon;
 }
 
 class OutlineChange {

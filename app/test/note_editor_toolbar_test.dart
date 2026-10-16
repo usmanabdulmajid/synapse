@@ -318,6 +318,11 @@ void main() {
           await tester.tap(find.byTooltip('Close the tag picker'));
           await tester.pumpAndSettle();
         }
+
+        if (find.text('Bold').evaluate().isNotEmpty) {
+          await tester.tapAt(const Offset(5, 5));
+          await tester.pumpAndSettle();
+        }
         expect(toolbar(), findsOneWidget);
       }
     });
@@ -385,8 +390,13 @@ void main() {
 
       await tester.tap(toolbarKey('More formatting'));
       await tester.pumpAndSettle();
+      expect(find.text('Bold'), findsOneWidget);
       expect(selection(tester).baseOffset, 4);
       expect(selection(tester).extentOffset, 8);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(toolbar(), findsOneWidget);
 
       await tester.tap(find.byTooltip('More note actions'));
       await tester.pumpAndSettle();
