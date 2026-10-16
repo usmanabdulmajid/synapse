@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/entities.dart';
+import 'package:synapse_app/presentation/notebook/note_tag_picker.dart';
 
 import 'support/test_harness.dart';
 
@@ -22,9 +23,12 @@ Future<void> revealTags(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Finder tagField() => find.byWidgetPredicate(
+Finder rowAdd() => find.widgetWithText(TextButton, 'Add');
+
+Finder tagSearchField() => find.byWidgetPredicate(
   (widget) =>
-      widget is TextField && widget.decoration?.labelText == 'Add a tag',
+      widget is TextField &&
+      widget.decoration?.labelText == 'Search or create a tag',
 );
 
 Finder scopeOption(String label) => find.widgetWithText(OutlinedButton, label);
@@ -130,14 +134,24 @@ void main() {
       await pumpApp(tester, database, initialLocation: '/notes/espresso');
       await revealTags(tester);
 
-      await tester.enterText(tagField(), 'kitchen');
-      await tester.pump();
+      expect(find.widgetWithText(TextButton, 'Tag'), findsNothing);
+      await tester.tap(rowAdd());
+      await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(TextButton, 'Tag'));
-      await tester.pump();
+      await tester.enterText(tagSearchField(), 'kitchen');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create #kitchen'));
+      await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
 
-      expect(await tagFieldText(tester), isEmpty);
+      expect(find.byType(NoteTagPickerSheet), findsOneWidget);
+      expect(
+        tester.widget<TextField>(tagSearchField()).controller?.text,
+        isEmpty,
+      );
+      await tester.tap(find.byTooltip('Close the tag picker'));
+      await tester.pumpAndSettle();
 
       final chip = find.widgetWithText(FilterChip, '#kitchen');
       expect(chip, findsOneWidget);
@@ -234,6 +248,3 @@ void main() {
     });
   });
 }
-
-Future<String> tagFieldText(WidgetTester tester) async =>
-    tester.widget<TextField>(tagField()).controller?.text ?? '';

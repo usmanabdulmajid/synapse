@@ -19,6 +19,7 @@ import '../notebook/indexing_providers.dart';
 import '../notebook/library_providers.dart';
 import '../notebook/note_attachments.dart';
 import '../notebook/note_library.dart';
+import '../notebook/note_tag_picker.dart';
 import '../notebook/notes_providers.dart';
 import '../notebook/related_notes_region.dart';
 import '../notes/note_delete.dart';
@@ -336,7 +337,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     );
   }
 
-  void _openTagPicker() {}
+  void _openTagPicker() => showNoteTagPicker(context, widget.noteId);
 
   void _openFormattingMenu() {}
 }

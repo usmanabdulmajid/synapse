@@ -2,6 +2,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/result.dart';
 import '../../domain/library.dart';
 import '../../injection.dart';
 import 'notes_providers.dart';
@@ -51,9 +52,12 @@ class LibraryActions {
 
   final Ref _ref;
 
-  Future<void> setTags(String noteId, Iterable<String> names) async {
-    await _ref.read(noteRepositoryProvider).setTagsOn(noteId, names);
+  Future<Result<void>> setTags(String noteId, Iterable<String> names) async {
+    final result = await _ref
+        .read(noteRepositoryProvider)
+        .setTagsOn(noteId, names);
     await _afterMetadataChange();
+    return result;
   }
 
   Future<void> _afterMetadataChange() async {

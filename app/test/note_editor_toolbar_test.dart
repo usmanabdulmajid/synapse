@@ -7,6 +7,7 @@ import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/presentation/editor/note_editing_toolbar.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
+import 'package:synapse_app/presentation/notebook/note_tag_picker.dart';
 
 import 'notes_flow_test.dart' show editorBodyField, seedNote;
 import 'note_editor_keyboard_inset_test.dart' show setKeyboard, usePhoneScreen;
@@ -307,12 +308,17 @@ void main() {
         final before = richBodyController(tester)!.document.toPlainText();
         await tester.tap(toolbarKey(name));
         await tester.pumpAndSettle();
-        expect(toolbar(), findsOneWidget);
         expect(
           richBodyController(tester)!.document.toPlainText(),
           before,
           reason: 'the "$name" seam must not edit the note it opens over',
         );
+
+        if (find.byType(NoteTagPickerSheet).evaluate().isNotEmpty) {
+          await tester.tap(find.byTooltip('Close the tag picker'));
+          await tester.pumpAndSettle();
+        }
+        expect(toolbar(), findsOneWidget);
       }
     });
   });
