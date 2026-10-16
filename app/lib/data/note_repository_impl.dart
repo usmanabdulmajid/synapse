@@ -90,8 +90,6 @@ class DriftNoteRepository implements NoteRepository {
       body: note.body,
       updatedAt: note.updatedAt,
       createdAt: note.createdAt,
-
-      notebookId: (await database.noteById(note.id))?.notebookId,
     );
   });
 
@@ -205,24 +203,6 @@ class DriftNoteRepository implements NoteRepository {
   });
 
   @override
-  Future<Result<List<Notebook>>> listNotebooks() => guardAsync(() async {
-    final rows = await database.allNotebooks();
-    final counts = await database.noteCountByNotebook();
-    return [
-      for (final row in rows)
-        Notebook(id: row.id, name: row.name, noteCount: counts[row.id] ?? 0),
-    ];
-  });
-
-  @override
-  Future<Result<String>> saveNotebook({String? id, required String name}) =>
-      guardAsync(() => database.upsertNotebook(id: id, name: name));
-
-  @override
-  Future<Result<int>> deleteNotebook(String id) =>
-      guardAsync(() => database.deleteNotebook(id));
-
-  @override
   Future<Result<List<Tag>>> tagsOn(String noteId) => guardAsync(() async {
     final rows = await database.tagsForNote(noteId);
     return [for (final row in rows) Tag(id: row.id, name: row.name)];
@@ -239,17 +219,10 @@ class DriftNoteRepository implements NoteRepository {
       guardAsync(() => database.setNoteTags(noteId, names));
 
   @override
-  Future<Result<void>> setNotebookOn(String noteId, String? notebookId) =>
-      guardAsync(() => database.setNoteNotebook(noteId, notebookId));
-
-  @override
   Future<Result<Set<String>>> noteIdsForScope(SearchScope scope) =>
       guardAsync(() async {
         return switch (scope) {
           NotesScope() => {for (final row in await database.allNotes()) row.id},
-          final NotebookScope narrow => (await database.noteIdsInNotebook(
-            narrow.notebookId,
-          )).toSet(),
           final TagScope narrow => (await database.noteIdsWithTag(
             narrow.tagName,
           )).toSet(),
@@ -433,7 +406,6 @@ class DriftNoteRepository implements NoteRepository {
     body: row.body,
     updatedAt: DateTime.fromMillisecondsSinceEpoch(row.updatedAt),
     createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt),
-    notebookId: row.notebookId,
   );
 
   Chunk _toChunk(ChunkRow row, {Float32List? embedding}) => Chunk(

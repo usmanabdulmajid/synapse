@@ -6,7 +6,7 @@ import '../core/failure.dart';
 import '../core/result.dart';
 import '../domain/entities.dart';
 import '../domain/repositories.dart';
-import 'sample_notebook.dart';
+import 'sample_notes.dart';
 import 'vector_search_service.dart';
 
 class IndexSummary {
@@ -112,14 +112,14 @@ class NoteIndexer {
   }
 }
 
-class DemoNotebook {
-  DemoNotebook({required this.repository, required this.indexer});
+class DemoNotes {
+  DemoNotes({required this.repository, required this.indexer});
 
   final NoteRepository repository;
 
   final NoteIndexer indexer;
 
-  int get noteCount => sampleNotebook.length;
+  int get noteCount => sampleNotes.length;
 
   Future<Result<IndexSummary>> load({bool replaceExisting = false}) async {
     try {
@@ -127,8 +127,8 @@ class DemoNotebook {
       final existing = existingResult.valueOrNull ?? const <Note>[];
       if (existing.isNotEmpty && !replaceExisting) {
         return const Err(
-          DemoNotebookConflict(
-            'This notebook already has notes, so the sample notes were not '
+          DemoNotesConflict(
+            'This library already has notes, so the sample notes were not '
             'added — they would have been mixed in with your own.',
           ),
         );
@@ -141,7 +141,7 @@ class DemoNotebook {
       }
 
       final now = DateTime.now();
-      for (final sample in sampleNotebook) {
+      for (final sample in sampleNotes) {
         await repository.saveNote(
           Note(
             id: sample.id,
@@ -155,7 +155,7 @@ class DemoNotebook {
 
       return await indexer.indexPending();
     } on Object catch (error) {
-      return Err(StorageFailure('could not load the demo notebook: $error'));
+      return Err(StorageFailure('could not load the sample notes: $error'));
     }
   }
 
@@ -169,7 +169,7 @@ class DemoNotebook {
       }
       return Ok(existing.length);
     } on Object catch (error) {
-      return Err(StorageFailure('could not clear the notebook: $error'));
+      return Err(StorageFailure('could not clear the notes: $error'));
     }
   }
 }
@@ -177,7 +177,7 @@ class DemoNotebook {
 class DemoStartup {
   const DemoStartup({required this.demo, required this.seedOnStartup});
 
-  final DemoNotebook demo;
+  final DemoNotes demo;
 
   final bool seedOnStartup;
 

@@ -5,7 +5,7 @@ import 'package:synapse_app/core/result.dart';
 import 'package:synapse_app/data/indexer.dart';
 import 'package:synapse_app/data/note_repository_impl.dart';
 import 'package:synapse_app/data/providers.dart';
-import 'package:synapse_app/data/sample_notebook.dart';
+import 'package:synapse_app/data/sample_notes.dart';
 import 'package:synapse_app/data/vector_search_service.dart';
 import 'package:synapse_app/domain/ask_question.dart';
 import 'package:synapse_app/domain/entities.dart';
@@ -74,7 +74,7 @@ void main() {
   tearDown(() => database.close());
 
   Future<IndexSummary> loadSamples() async {
-    final demo = DemoNotebook(
+    final demo = DemoNotes(
       repository: repository,
       indexer: NoteIndexer(
         repository: repository,
@@ -113,7 +113,7 @@ void main() {
       expect(summary.remaining, 0);
       expect(
         (await repository.listNotes()).valueOrNull,
-        hasLength(sampleNotebook.length),
+        hasLength(sampleNotes.length),
       );
 
       expect(await database.pendingEmbeddingCount(embedder.providerId), 0);

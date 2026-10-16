@@ -33,11 +33,9 @@ void main() {
     now: () => DateTime.utc(2026, 2, 1, 12),
   );
 
-  test('an export writes the notes, their tags and their notebook', () async {
+  test('an export writes the notes and their tags', () async {
     final container = createTestContainer(database);
     final repository = repositoryOf(container);
-    final notebookId = (await repository.saveNotebook(name: 'Personal'))
-        .valueOrNull!;
 
     await repository.saveNote(
       Note(
@@ -49,7 +47,6 @@ void main() {
       ),
     );
     await repository.setTagsOn('n-1', ['tea', 'oolong']);
-    await repository.setNotebookOn('n-1', notebookId);
     await repository.saveNote(
       Note(
         id: 'n-2',
@@ -76,10 +73,8 @@ void main() {
     expect(first.title, 'Tasting notes');
     expect(first.body, 'The 2019 brick is still closed.');
     expect(first.tags, ['oolong', 'tea']);
-    expect(first.notebookId, notebookId);
     expect(first.createdAt, DateTime.utc(2026, 1, 2, 9));
     expect(first.updatedAt, DateTime.utc(2026, 1, 3, 10));
-    expect(export.notebooks.map((notebook) => notebook.name), ['Personal']);
     expect(
       export.notes.map((note) => note.id),
       containsAll(<String>['n-1', 'n-2']),
@@ -250,9 +245,6 @@ void main() {
         contents: writeNotebookExport(
           NotebookExport(
             exportedAt: DateTime.utc(2026, 2, 1),
-            notebooks: const [
-              PortableNotebook(id: 'nb-imported', name: 'Imported'),
-            ],
             notes: [
               PortableNote(
                 id: 'n-1',
@@ -267,7 +259,6 @@ void main() {
                 body: 'Brand new.',
                 updatedAt: DateTime.utc(2026, 1, 2),
                 tags: const ['shared'],
-                notebookId: 'nb-imported',
               ),
             ],
           ),
@@ -296,22 +287,9 @@ void main() {
     final theirs = (await repository.getNote('n-2')).valueOrNull!;
     expect(theirs.title, 'New');
     expect(theirs.body, 'Brand new.');
-    expect(theirs.notebookId, 'nb-imported');
     expect(
       (await repository.tagsOn('n-2')).valueOrNull!.map((tag) => tag.name),
       ['shared'],
-    );
-
-    final notebooks = (await repository.listNotebooks()).valueOrNull!;
-    expect(
-      notebooks.firstWhere((notebook) => notebook.id == 'nb-imported').name,
-      'Imported',
-    );
-    expect(
-      notebooks
-          .firstWhere((notebook) => notebook.id == 'nb-imported')
-          .noteCount,
-      1,
     );
   });
 
@@ -367,7 +345,6 @@ void main() {
   test('a whole notebook survives export into a fresh database', () async {
     final source = createTestContainer(database);
     final from = repositoryOf(source);
-    final notebookId = (await from.saveNotebook(name: 'Work')).valueOrNull!;
     await from.saveNote(
       Note(
         id: 'n-1',
@@ -378,12 +355,11 @@ void main() {
       ),
     );
     await from.setTagsOn('n-1', ['work', 'notes']);
-    await from.setNotebookOn('n-1', notebookId);
     await from.saveNote(
       Note(
         id: 'n-2',
         title: '',
-        body: 'A note with no title and no notebook.',
+        body: 'A note with no title.',
         updatedAt: DateTime.utc(2026, 1, 4, 8),
       ),
     );
@@ -416,17 +392,9 @@ void main() {
       'notes',
       'work',
     ]);
-    expect(standup.notebookId, notebookId);
-    expect(
-      (await into.listNotebooks()).valueOrNull!
-          .firstWhere((notebook) => notebook.id == notebookId)
-          .name,
-      'Work',
-    );
     final untitled = notes.firstWhere((note) => note.id == 'n-2');
     expect(untitled.title, '');
-    expect(untitled.body, 'A note with no title and no notebook.');
-    expect(untitled.notebookId, isNull);
+    expect(untitled.body, 'A note with no title.');
 
     final again = (await restore.chooseImport()).valueOrNull! as ImportChosen;
     expect(again.plan.added, 0);
@@ -471,14 +439,14 @@ Written before this app had tags or notebooks.
     expect(chosen.plan.added, 1);
     expect(
       chosen.plan.missing.map((field) => field.field),
-      containsAll(<String>['tags', 'notebookId', 'createdAt']),
+      containsAll(<String>['tags', 'createdAt']),
     );
 
     final applied = await transfer.applyImport(chosen.plan, const {});
     final outcome = applied.valueOrNull!;
     expect(
       outcome.missing.map((field) => field.field),
-      containsAll(<String>['tags', 'notebookId']),
+      containsAll(<String>['tags']),
       reason: 'what the file did not carry is reported after the import too',
     );
     final note = (await repositoryOf(container).getNote('old-1')).valueOrNull!;
@@ -676,5 +644,106 @@ What I wrote.
         );
       },
     );
+  });
+  group('a file written before the folder was removed', () {
+    const oldShape = r"""
+<!-- synapse-notebook-export -->
+<!-- format: synapse-notebook -->
+<!-- format-version: 1 -->
+<!-- attachments: not-included -->
+<!-- exported-at: 2025-12-24T09:00:00.000Z -->
+
+```json
+{
+  "format": "synapse-notebook",
+  "formatVersion": 1,
+  "attachments": "not-included",
+  "exportedAt": "2025-12-24T09:00:00.000Z",
+  "notebooks": [
+    {"id": "nb-work", "name": "Work"}
+  ],
+  "notes": [
+    {
+      "id": "filed-1",
+      "title": "Filed in Work",
+      "createdAt": "2025-12-20T08:00:00.000Z",
+      "updatedAt": "2025-12-21T10:30:00.000Z",
+      "tags": ["budget"],
+      "notebookId": "nb-work",
+      "images": [],
+      "unreadableImages": 0
+    }
+  ]
+}
+```
+
+```markdown
+The espresso machine needs a descaler every second month.
+```
+""";
+
+    test('imports, and its notes land unfiled', () async {
+      final container = createTestContainer(database);
+      final repository = repositoryOf(container);
+      final files = FakeNotebookFileStore(
+        read: const FileChosen(
+          name: 'from-before.synapse.md',
+          contents: oldShape,
+        ),
+      );
+
+      final transfer = transferOver(repositoryOf(container), files);
+      final chosen = (await transfer.chooseImport()).valueOrNull;
+
+      expect(chosen, isA<ImportChosen>());
+      final plan = (chosen! as ImportChosen).plan;
+      expect(plan.added, 1);
+      expect(plan.conflicts, 0);
+      expect(
+        plan.missing,
+        isEmpty,
+        reason: 'the old file carries every field the format still has',
+      );
+
+      final applied = await transfer.applyImport(plan, const {});
+      expect(applied.isOk, isTrue);
+
+      final note = (await repository.getNote('filed-1')).valueOrNull!;
+      expect(note.title, 'Filed in Work');
+      expect(
+        note.body,
+        'The espresso machine needs a descaler every second month.',
+      );
+
+      expect(note.createdAt!.toUtc(), DateTime.utc(2025, 12, 20, 8));
+      expect(note.updatedAt.toUtc(), DateTime.utc(2025, 12, 21, 10, 30));
+      expect(
+        (await repository.tagsOn('filed-1')).valueOrNull!
+            .map((tag) => tag.name),
+        ['budget'],
+      );
+    });
+
+    test('and the notes it brings are still searchable afterwards', () async {
+      final container = createTestContainer(database);
+      final repository = repositoryOf(container);
+      final files = FakeNotebookFileStore(
+        read: const FileChosen(
+          name: 'from-before.synapse.md',
+          contents: oldShape,
+        ),
+      );
+
+      final transfer = transferOver(repositoryOf(container), files);
+      final chosen =
+          (await transfer.chooseImport()).valueOrNull! as ImportChosen;
+      await transfer.applyImport(chosen.plan, const {});
+
+      final hits = (await repository.searchKeyword(
+        'descaler',
+        limit: 20,
+      )).valueOrNull!;
+      expect(hits.map((hit) => hit.noteId), contains('filed-1'));
+    });
   });
 }

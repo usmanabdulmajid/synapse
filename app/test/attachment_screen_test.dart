@@ -71,16 +71,6 @@ class _UnreadableAttachmentsRepository implements NoteRepository {
   Future<Result<Chunk>> getChunk(String chunkId) => _real.getChunk(chunkId);
 
   @override
-  Future<Result<List<Notebook>>> listNotebooks() => _real.listNotebooks();
-
-  @override
-  Future<Result<String>> saveNotebook({String? id, required String name}) =>
-      _real.saveNotebook(id: id, name: name);
-
-  @override
-  Future<Result<int>> deleteNotebook(String id) => _real.deleteNotebook(id);
-
-  @override
   Future<Result<List<Tag>>> tagsOn(String noteId) => _real.tagsOn(noteId);
 
   @override
@@ -89,10 +79,6 @@ class _UnreadableAttachmentsRepository implements NoteRepository {
   @override
   Future<Result<void>> setTagsOn(String noteId, Iterable<String> names) =>
       _real.setTagsOn(noteId, names);
-
-  @override
-  Future<Result<void>> setNotebookOn(String noteId, String? notebookId) =>
-      _real.setNotebookOn(noteId, notebookId);
 
   @override
   Future<Result<Set<String>>> noteIdsForScope(SearchScope scope) =>

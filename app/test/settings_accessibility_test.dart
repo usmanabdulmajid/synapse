@@ -92,8 +92,8 @@ void main() {
 
     for (final label in [
       'Index now',
-      'Load sample notebook',
-      'Replace with sample',
+      'Load sample notes',
+      'Replace with sample notes',
       'Clear all notes',
     ]) {
       final control = find.widgetWithText(OutlinedButton, label);

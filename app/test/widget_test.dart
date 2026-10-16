@@ -75,7 +75,7 @@ void main() {
     await pumpApp(tester, database);
     await tapTab(tester, 'Settings');
 
-    expect(find.text('Load sample notebook'), findsOneWidget);
+    expect(find.text('Load sample notes'), findsOneWidget);
     expect(find.text('Index now'), findsOneWidget);
   });
 }

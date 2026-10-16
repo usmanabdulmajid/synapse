@@ -11,7 +11,6 @@ class Note {
     required this.body,
     required this.updatedAt,
     this.createdAt,
-    this.notebookId,
   });
 
   final String id;
@@ -23,8 +22,6 @@ class Note {
   final DateTime updatedAt;
 
   final DateTime? createdAt;
-
-  final String? notebookId;
 
   String get displayTitle {
     if (title.trim().isNotEmpty) return title.trim();
@@ -55,12 +52,10 @@ class Note {
       other.title == title &&
       other.body == body &&
       other.updatedAt == updatedAt &&
-      other.createdAt == createdAt &&
-      other.notebookId == notebookId;
+      other.createdAt == createdAt;
 
   @override
-  int get hashCode =>
-      Object.hash(id, title, body, updatedAt, createdAt, notebookId);
+  int get hashCode => Object.hash(id, title, body, updatedAt, createdAt);
 
   @override
   String toString() => 'Note($id, "$displayTitle")';

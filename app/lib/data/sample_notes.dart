@@ -17,7 +17,7 @@ class SampleNote {
   final int daysAgo;
 }
 
-const List<SampleNote> sampleNotebook = [
+const List<SampleNote> sampleNotes = [
   SampleNote(
     id: 'demo-coffee',
     title: 'Coffee at home',
@@ -97,5 +97,5 @@ const List<SampleNote> sampleNotebook = [
 
 bool hasSampleNotes(Iterable<String> existingIds) {
   final ids = existingIds.toSet();
-  return sampleNotebook.any((note) => ids.contains(note.id));
+  return sampleNotes.any((note) => ids.contains(note.id));
 }

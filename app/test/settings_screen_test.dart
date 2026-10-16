@@ -119,15 +119,15 @@ void main() {
     });
   });
 
-  group('the sample notebook', () {
-    testWidgets('refuses to mix samples into a notebook with notes, and says '
+  group('the sample notes', () {
+    testWidgets('refuses to mix samples into a library with notes, and says '
         'why', (tester) async {
       final database = createTestDatabase();
       addTearDown(database.close);
       await seedOneNote(database);
 
       await pumpSettings(tester, database);
-      await tapAction(tester, 'Load sample notebook');
+      await tapAction(tester, 'Load sample notes');
 
       expect(find.textContaining('already has notes'), findsOneWidget);
 
@@ -137,12 +137,12 @@ void main() {
       expect((await repository.getNote('demo-coffee')).valueOrNull, isNull);
     });
 
-    testWidgets('loads into an empty notebook', (tester) async {
+    testWidgets('loads into an empty library', (tester) async {
       final database = createTestDatabase();
       addTearDown(database.close);
 
       await pumpSettings(tester, database);
-      await tapAction(tester, 'Load sample notebook');
+      await tapAction(tester, 'Load sample notes');
 
       expect(find.textContaining('Loaded 7 sample notes'), findsOneWidget);
       expect(find.textContaining('already has notes'), findsNothing);

@@ -8,7 +8,6 @@ PortableNote note(
   String title = '',
   String? body,
   List<String> tags = const <String>[],
-  String? notebookId,
   int images = 0,
   DateTime? createdAt,
   DateTime? updatedAt,
@@ -17,7 +16,6 @@ PortableNote note(
   title: title,
   body: body ?? 'Body of $id.',
   tags: tags,
-  notebookId: notebookId,
   createdAt: createdAt,
   updatedAt: updatedAt ?? DateTime.utc(2026, 1, 1),
   images: [
@@ -28,10 +26,9 @@ PortableNote note(
 
 NotebookImportPlan plan(
   List<PortableNote> incoming,
-  List<PortableNote> local, {
-  List<PortableNotebook> notebooks = const <PortableNotebook>[],
-}) => planNotebookImport(
-  from: NotebookExport(notes: incoming, notebooks: notebooks),
+  List<PortableNote> local,
+) => planNotebookImport(
+  from: NotebookExport(notes: incoming),
   into: local,
 );
 
@@ -84,15 +81,6 @@ void main() {
         [
           note('n-1', tags: const ['tea']),
         ],
-      );
-
-      expect(planned.notes.single.status, ImportNoteStatus.conflict);
-    });
-
-    test('a notebook move alone is a conflict', () {
-      final planned = plan(
-        [note('n-1', notebookId: 'nb-2')],
-        [note('n-1', notebookId: 'nb-1')],
       );
 
       expect(planned.notes.single.status, ImportNoteStatus.conflict);
@@ -176,7 +164,7 @@ void main() {
   });
 
   group('what the plan reports', () {
-    test('it carries the fields the file did not have, and the notebooks', () {
+    test('it carries the fields the file did not have', () {
       final planned = planNotebookImport(
         from: const NotebookExport(notes: []),
         into: const [],
@@ -187,27 +175,6 @@ void main() {
       expect(planned.missing.single.noteId, 'n-1');
     });
 
-    test('it names the notebooks the export would create', () {
-      final planned = plan(
-        [note('n-1', notebookId: 'nb-1')],
-        const [],
-        notebooks: const [PortableNotebook(id: 'nb-1', name: 'Personal')],
-      );
-
-      expect(planned.notebooks.single.name, 'Personal');
-    });
-
-    test('a notebook the export names but no note uses is still carried', () {
-      final planned = plan(
-        const [],
-        const [],
-        notebooks: const [PortableNotebook(id: 'nb-empty', name: 'Empty')],
-      );
-
-      expect(planned.notebooks.single.id, 'nb-empty');
-      expect(planned.notes, isEmpty);
-    });
-
     test('the plan preserves the order the manifest listed', () {
       final planned = plan([note('n-3'), note('n-1'), note('n-2')], const []);
 
@@ -216,13 +183,12 @@ void main() {
   });
 
   group('written out, read back and planned', () {
-    test('an export of a notebook adds every note to an empty one', () {
+    test('an export adds every note to an empty library', () {
       final written = writeNotebookExport(
         NotebookExport(
           exportedAt: DateTime.utc(2026, 2, 1),
-          notebooks: const [PortableNotebook(id: 'nb-1', name: 'Personal')],
           notes: [
-            note('n-1', title: 'One', tags: const ['tea'], notebookId: 'nb-1'),
+            note('n-1', title: 'One', tags: const ['tea']),
             note('n-2', title: 'Two', images: 1),
           ],
         ),

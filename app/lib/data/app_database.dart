@@ -89,22 +89,14 @@ class PendingChunk {
 }
 
 @DriftDatabase(
-  tables: [
-    Notes,
-    Chunks,
-    EmbeddingCache,
-    Notebooks,
-    Tags,
-    NoteTags,
-    Attachments,
-  ],
+  tables: [Notes, Chunks, EmbeddingCache, Tags, NoteTags, Attachments],
   include: {'fts.drift'},
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -116,14 +108,24 @@ class AppDatabase extends _$AppDatabase {
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
-        await m.createTable(notebooks);
+        await customStatement(
+          'CREATE TABLE IF NOT EXISTS "notebooks" ("id" TEXT NOT NULL, '
+          '"name" TEXT NOT NULL, "updated_at" INTEGER NOT NULL, '
+          'PRIMARY KEY ("id"))',
+        );
+        await customStatement(
+          'ALTER TABLE "notes" ADD COLUMN "notebook_id" TEXT NULL',
+        );
         await m.createTable(tags);
         await m.createTable(noteTags);
-
-        await m.addColumn(notes, notes.notebookId);
       }
       if (from < 3) {
         await m.createTable(attachments);
+      }
+      if (from < 4) {
+        await m.alterTable(TableMigration(notes));
+
+        await customStatement('DROP TABLE IF EXISTS "notebooks"');
       }
     },
   );
@@ -279,12 +281,6 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  Future<void> setNoteNotebook(String noteId, String? notebookId) async {
-    await (update(notes)..where((t) => t.id.equals(noteId))).write(
-      NotesCompanion(notebookId: Value(notebookId)),
-    );
-  }
-
   Future<ChunkRow?> chunkById(String id) {
     return (select(chunks)..where((t) => t.id.equals(id))).getSingleOrNull();
   }
@@ -335,51 +331,6 @@ class AppDatabase extends _$AppDatabase {
       )..where((t) => t.id.equals(id))).go();
       return removed > 0;
     });
-  }
-
-  Future<List<NotebookRow>> allNotebooks() {
-    return (select(
-      notebooks,
-    )..orderBy([(t) => OrderingTerm.asc(t.updatedAt)])).get();
-  }
-
-  Future<String> upsertNotebook({String? id, required String name}) async {
-    final notebookId = id ?? const Uuid().v4();
-    await into(notebooks).insertOnConflictUpdate(
-      NotebooksCompanion.insert(
-        id: notebookId,
-        name: name,
-        updatedAt: DateTime.now().millisecondsSinceEpoch,
-      ),
-    );
-    return notebookId;
-  }
-
-  Future<int> deleteNotebook(String id) {
-    return transaction(() async {
-      final unfiled =
-          await (update(notes)..where((t) => t.notebookId.equals(id))).write(
-            const NotesCompanion(notebookId: Value(null)),
-          );
-      await (delete(notebooks)..where((t) => t.id.equals(id))).go();
-      return unfiled;
-    });
-  }
-
-  Future<Map<String, int>> noteCountByNotebook() async {
-    final rows = await customSelect(
-      '''
-      SELECT notebook_id AS notebook_id, COUNT(*) AS n
-      FROM notes
-      WHERE notebook_id IS NOT NULL
-      GROUP BY notebook_id
-      ''',
-      readsFrom: {notes},
-    ).get();
-    return {
-      for (final row in rows)
-        row.read<String>('notebook_id'): row.read<int>('n'),
-    };
   }
 
   Future<List<TagRow>> allTags() {
@@ -441,14 +392,6 @@ class AppDatabase extends _$AppDatabase {
       ''',
       updates: {tags},
     );
-  }
-
-  Future<List<String>> noteIdsInNotebook(String notebookId) {
-    return customSelect(
-      'SELECT id FROM notes WHERE notebook_id = ?1',
-      variables: [Variable.withString(notebookId)],
-      readsFrom: {notes},
-    ).map((row) => row.read<String>('id')).get();
   }
 
   Future<List<String>> noteIdsWithTag(String tagName) {

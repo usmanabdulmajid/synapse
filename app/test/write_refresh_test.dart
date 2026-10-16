@@ -3,7 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
-import 'package:synapse_app/data/sample_notebook.dart';
+import 'package:synapse_app/data/sample_notes.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
 import 'package:synapse_app/domain/entities.dart';
@@ -71,7 +71,7 @@ void main() {
     expect(listedTitles(tester), ['Probe note']);
 
     await openTab(tester, 'Settings');
-    await pressSettingsControl(tester, 'Replace with sample');
+    await pressSettingsControl(tester, 'Replace with sample notes');
 
     await openTab(tester, 'Notes');
 
@@ -87,7 +87,7 @@ void main() {
           'the list still showed what was there before the write, so the reader '
           'had to restart the app to see the sample',
     );
-    expect(listedTitles(tester), hasLength(sampleNotebook.length));
+    expect(listedTitles(tester), hasLength(sampleNotes.length));
   });
 
   testWidgets('loading the sample into an empty notebook updates the list', (
@@ -101,12 +101,12 @@ void main() {
     expect(find.text('No notes yet'), findsOneWidget);
 
     await openTab(tester, 'Settings');
-    await pressSettingsControl(tester, 'Load sample notebook');
+    await pressSettingsControl(tester, 'Load sample notes');
     await openTab(tester, 'Notes');
 
     expect(
       listedTitles(tester),
-      hasLength(sampleNotebook.length),
+      hasLength(sampleNotes.length),
       reason: 'the samples were written behind a list that never heard of them',
     );
     expect(find.text('Coffee at home'), findsOneWidget);

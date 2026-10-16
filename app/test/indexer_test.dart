@@ -7,7 +7,7 @@ import 'package:synapse_app/core/failure.dart';
 import 'package:synapse_app/core/result.dart';
 import 'package:synapse_app/data/indexer.dart';
 import 'package:synapse_app/data/note_repository_impl.dart';
-import 'package:synapse_app/data/sample_notebook.dart';
+import 'package:synapse_app/data/sample_notes.dart';
 import 'package:synapse_app/data/vector_search_service.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/repositories.dart';
@@ -240,12 +240,12 @@ void main() {
     });
   });
 
-  group('DemoNotebook', () {
+  group('DemoNotes', () {
     NoteIndexer indexerWith(CountingEmbedder embedder) =>
         NoteIndexer(repository: repository, embedder: embedder);
 
     test('loads every sample note and indexes them', () async {
-      final demo = DemoNotebook(
+      final demo = DemoNotes(
         repository: repository,
         indexer: indexerWith(CountingEmbedder()),
       );
@@ -254,11 +254,11 @@ void main() {
 
       expect(summary.isComplete, isTrue);
       final notes = (await repository.listNotes()).valueOrNull!;
-      expect(notes, hasLength(sampleNotebook.length));
+      expect(notes, hasLength(sampleNotes.length));
     });
 
     test('the loaded notes are keyword-searchable straight away', () async {
-      final demo = DemoNotebook(
+      final demo = DemoNotes(
         repository: repository,
         indexer: indexerWith(CountingEmbedder()),
       );
@@ -275,7 +275,7 @@ void main() {
         database: database,
         providerId: 'counting',
       );
-      final demo = DemoNotebook(
+      final demo = DemoNotes(
         repository: repository,
         indexer: NoteIndexer(
           repository: repository,
@@ -292,7 +292,7 @@ void main() {
 
     test('refuses to mix samples into an existing notebook', () async {
       await saveNote('mine', 'My own important note.');
-      final demo = DemoNotebook(
+      final demo = DemoNotes(
         repository: repository,
         indexer: indexerWith(CountingEmbedder()),
       );
@@ -300,7 +300,7 @@ void main() {
       final result = await demo.load();
 
       expect(result.isErr, isTrue);
-      expect(result.failureOrNull, isA<DemoNotebookConflict>());
+      expect(result.failureOrNull, isA<DemoNotesConflict>());
 
       final notes = (await repository.listNotes()).valueOrNull!;
       expect(notes, hasLength(1));
@@ -310,7 +310,7 @@ void main() {
     test('does not call the embedder when it refuses', () async {
       await saveNote('mine', 'My own note.');
       final embedder = CountingEmbedder();
-      final demo = DemoNotebook(
+      final demo = DemoNotes(
         repository: repository,
         indexer: indexerWith(embedder),
       );
@@ -322,7 +322,7 @@ void main() {
 
     test('replaceExisting clears the notebook first', () async {
       await saveNote('mine', 'My own note.');
-      final demo = DemoNotebook(
+      final demo = DemoNotes(
         repository: repository,
         indexer: indexerWith(CountingEmbedder()),
       );
@@ -330,13 +330,13 @@ void main() {
       final summary = (await demo.load(replaceExisting: true)).valueOrNull!;
 
       final notes = (await repository.listNotes()).valueOrNull!;
-      expect(notes, hasLength(sampleNotebook.length));
+      expect(notes, hasLength(sampleNotes.length));
       expect(notes.map((n) => n.id), isNot(contains('mine')));
       expect(summary.isComplete, isTrue);
     });
 
     test('loading twice does not produce duplicates', () async {
-      final demo = DemoNotebook(
+      final demo = DemoNotes(
         repository: repository,
         indexer: indexerWith(CountingEmbedder()),
       );
@@ -346,14 +346,14 @@ void main() {
 
       expect(second.isOk, isTrue);
       final notes = (await repository.listNotes()).valueOrNull!;
-      expect(notes, hasLength(sampleNotebook.length));
+      expect(notes, hasLength(sampleNotes.length));
     });
 
     test('the sample notebook covers the behaviours it claims to', () {
-      final ids = sampleNotebook.map((n) => n.id).toSet();
+      final ids = sampleNotes.map((n) => n.id).toSet();
       expect(ids, containsAll(['demo-coffee', 'demo-tea', 'demo-move-in']));
 
-      final allText = sampleNotebook.map((n) => n.body).join(' ').toLowerCase();
+      final allText = sampleNotes.map((n) => n.body).join(' ').toLowerCase();
 
       expect(allText, contains('4417'));
 
@@ -365,7 +365,7 @@ void main() {
     });
 
     test('sample note ids are unique', () {
-      final ids = sampleNotebook.map((n) => n.id).toList();
+      final ids = sampleNotes.map((n) => n.id).toList();
       expect(ids.toSet(), hasLength(ids.length));
     });
 

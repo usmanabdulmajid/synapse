@@ -7,15 +7,15 @@ import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/indexer.dart';
 import 'package:synapse_app/data/note_repository_impl.dart';
 import 'package:synapse_app/data/providers.dart';
-import 'package:synapse_app/data/sample_notebook.dart';
+import 'package:synapse_app/data/sample_notes.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/injection.dart';
 import 'package:synapse_app/main.dart';
 
 import 'support/test_harness.dart';
 
-class RecordingDemoNotebook extends DemoNotebook {
-  RecordingDemoNotebook({required super.repository, required super.indexer});
+class RecordingDemoNotes extends DemoNotes {
+  RecordingDemoNotes({required super.repository, required super.indexer});
 
   int loadCalls = 0;
 
@@ -30,7 +30,7 @@ void main() {
   late AppDatabase database;
   late DriftNoteRepository repository;
   late LocalHashEmbeddingProvider embedder;
-  late RecordingDemoNotebook demo;
+  late RecordingDemoNotes demo;
 
   void buildFixture() {
     database = createTestDatabase();
@@ -40,7 +40,7 @@ void main() {
       database: database,
       embeddingProviderId: embedder.providerId,
     );
-    demo = RecordingDemoNotebook(
+    demo = RecordingDemoNotes(
       repository: repository,
       indexer: NoteIndexer(repository: repository, embedder: embedder),
     );
@@ -78,10 +78,10 @@ void main() {
       final result = await runner.run();
 
       expect(result.isOk, isTrue);
-      expect(result.valueOrNull, sampleNotebook.length);
+      expect(result.valueOrNull, sampleNotes.length);
       expect(
         (await repository.listNotes()).valueOrNull,
-        hasLength(sampleNotebook.length),
+        hasLength(sampleNotes.length),
       );
       expect(demo.loadCalls, 1);
     });
@@ -101,7 +101,7 @@ void main() {
 
     test('seeded notes are indexed, not just written', () async {
       final runner = DemoStartup(
-        demo: DemoNotebook(
+        demo: DemoNotes(
           repository: repository,
           indexer: NoteIndexer(
             repository: repository,
@@ -127,12 +127,12 @@ void main() {
       await saveUserNote('mine');
       expect(
         (await repository.listNotes()).valueOrNull,
-        hasLength(sampleNotebook.length + 1),
+        hasLength(sampleNotes.length + 1),
       );
 
       final result = await demo.clearAll();
 
-      expect(result.valueOrNull, sampleNotebook.length + 1);
+      expect(result.valueOrNull, sampleNotes.length + 1);
       expect((await repository.listNotes()).valueOrNull, isEmpty);
     });
 

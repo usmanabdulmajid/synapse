@@ -7,8 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/entities.dart';
-import 'package:synapse_app/presentation/notebook/notebook_delete.dart';
-import 'package:synapse_app/domain/library.dart';
 
 import 'support/test_harness.dart';
 
@@ -55,19 +53,6 @@ Future<void> seedNote(
       ),
     )
     .then((_) {});
-
-Future<String> seedNotebook(
-  AppDatabase database, {
-  required String name,
-  required List<String> noteIds,
-}) async {
-  final repository = repositoryOf(createTestContainer(database));
-  final id = (await repository.saveNotebook(name: name)).valueOrNull!;
-  for (final noteId in noteIds) {
-    await repository.setNotebookOn(noteId, id);
-  }
-  return id;
-}
 
 Future<void> seedTags(
   AppDatabase database,
@@ -127,28 +112,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(resultTitles(tester), hasLength(2));
     });
-
-    testWidgets('to a notebook excludes a note that is not in it', (
-      tester,
-    ) async {
-      final database = await seedTwo();
-      await seedNotebook(database, name: 'Work', noteIds: ['espresso']);
-
-      await pumpApp(tester, database);
-      await searchFor(tester, 'descaler');
-      expect(resultTitles(tester), hasLength(2));
-
-      await tester.tap(scopeOption('Work'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      final narrowed = resultTitles(tester);
-      expect(narrowed, hasLength(1));
-      expect(narrowed.single, contains('espresso'));
-    });
   });
 
-  group('the note page shows and edits its organisation', () {
+  group('the note page shows and edits its tags', () {
     testWidgets('a tag can be added, and appears as a selected chip', (
       tester,
     ) async {
@@ -206,107 +172,6 @@ void main() {
       expect(stored.valueOrNull, isEmpty);
 
       handle.dispose();
-    });
-
-    testWidgets('the note page names the notebook it is in', (tester) async {
-      final database = await seedTwo();
-      await seedNotebook(database, name: 'Work', noteIds: ['espresso']);
-
-      await pumpApp(tester, database, initialLocation: '/notes/espresso');
-
-      expect(find.text('Work'), findsWidgets);
-      expect(
-        find.textContaining('Deleting that notebook keeps this note'),
-        findsOneWidget,
-      );
-    });
-  });
-
-  group('deleting a notebook', () {
-    testWidgets('states what happens to its notes before it happens', (
-      tester,
-    ) async {
-      final database = await seedTwo();
-      await seedNotebook(
-        database,
-        name: 'Work',
-        noteIds: ['espresso', 'kettle'],
-      );
-
-      await pumpApp(tester, database, initialLocation: '/notes/espresso');
-
-      await tester.tap(find.widgetWithText(TextButton, 'Delete “Work”'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.text('Delete “Work”?'), findsOneWidget);
-      expect(
-        find.textContaining('does not delete its 2 notes'),
-        findsOneWidget,
-        reason: 'the confirmation does not say what happens to the notes',
-      );
-      expect(
-        find.textContaining('move to All notes'),
-        findsOneWidget,
-        reason: 'the confirmation does not say where the notes go',
-      );
-
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
-      await tester.pump(const Duration(milliseconds: 300));
-      final notebooks = await repositoryOf(createTestContainer(database))
-          .listNotebooks();
-      expect(notebooks.valueOrNull!.map((n) => n.name), ['Work']);
-    });
-
-    testWidgets('agreeing removes the notebook and keeps every note', (
-      tester,
-    ) async {
-      final database = await seedTwo();
-      await seedNotebook(
-        database,
-        name: 'Work',
-        noteIds: ['espresso', 'kettle'],
-      );
-
-      await pumpApp(tester, database, initialLocation: '/notes/espresso');
-      await tester.tap(find.widgetWithText(TextButton, 'Delete “Work”'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete notebook'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      final repository = repositoryOf(createTestContainer(database));
-      expect((await repository.listNotebooks()).valueOrNull, isEmpty);
-
-      final notes = (await repository.listNotes()).valueOrNull!;
-      expect(notes.map((n) => n.id), containsAll(['espresso', 'kettle']));
-      expect(notes.every((n) => n.notebookId == null), isTrue);
-
-      expect(find.text('Work'), findsNothing);
-      expect(find.textContaining('Not in a notebook'), findsOneWidget);
-    });
-
-    testWidgets('the message names the actual count, and reads honestly when '
-        'the notebook is empty', (tester) async {
-      expect(
-        notebookDeletionMessage(
-          const Notebook(id: 'a', name: 'Empty', noteCount: 0),
-        ),
-        contains('removes the notebook and nothing else'),
-      );
-      expect(
-        notebookDeletionMessage(
-          const Notebook(id: 'a', name: 'One', noteCount: 1),
-        ),
-        contains('does not delete its 1 note.'),
-      );
-      expect(
-        notebookDeletionMessage(
-          const Notebook(id: 'a', name: 'Many', noteCount: 7),
-        ),
-        contains('does not delete its 7 notes.'),
-      );
     });
   });
 

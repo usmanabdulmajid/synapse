@@ -165,8 +165,8 @@ final noteIndexerProvider = Provider<NoteIndexer>((ref) {
   );
 });
 
-final demoNotebookProvider = Provider<DemoNotebook>((ref) {
-  return DemoNotebook(
+final demoNotesProvider = Provider<DemoNotes>((ref) {
+  return DemoNotes(
     repository: ref.watch(noteRepositoryProvider),
     indexer: ref.watch(noteIndexerProvider),
   );
@@ -176,7 +176,7 @@ final isPublicDemoProvider = Provider<bool>((ref) => kIsWeb);
 
 final demoStartupProvider = Provider<DemoStartup>((ref) {
   return DemoStartup(
-    demo: ref.watch(demoNotebookProvider),
+    demo: ref.watch(demoNotesProvider),
     seedOnStartup: ref.watch(isPublicDemoProvider),
   );
 });

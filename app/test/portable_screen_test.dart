@@ -6,7 +6,6 @@ import 'package:synapse_app/core/failure.dart';
 import 'package:synapse_app/core/result.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/entities.dart';
-import 'package:synapse_app/domain/library.dart';
 import 'package:synapse_app/domain/notebook_file_store.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_core/synapse_core.dart';
@@ -49,9 +48,6 @@ class _UnreadableNotesRepository implements NoteRepository {
   @override
   Future<Result<List<Note>>> listNotes() async =>
       const Err(StorageFailure('the notes table could not be read'));
-
-  @override
-  Future<Result<List<Notebook>>> listNotebooks() => _real.listNotebooks();
 
   @override
   Future<Result<List<Chunk>>> pendingChunks({int limit = 64}) =>
@@ -273,7 +269,7 @@ void main() {
     await pumpSettings(tester, database, repository: failing);
 
     expect(
-      find.textContaining('Could not read your notebook'),
+      find.textContaining('Could not read your notes'),
       findsOneWidget,
       reason: 'the failure is decided from hasError before any value is read',
     );

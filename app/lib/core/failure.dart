@@ -92,8 +92,8 @@ final class EmbeddingMismatchFailure extends Failure {
   bool get isRetryable => true;
 }
 
-final class DemoNotebookConflict extends Failure {
-  const DemoNotebookConflict(this.detail);
+final class DemoNotesConflict extends Failure {
+  const DemoNotesConflict(this.detail);
 
   final String detail;
 

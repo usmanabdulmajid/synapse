@@ -146,110 +146,6 @@ void main() {
     });
   });
 
-  group('notebooks', () {
-    test('a note can be filed and moved between notebooks', () async {
-      await seedThreeNotes();
-      final work = (await repository.saveNotebook(name: 'Work')).valueOrNull!;
-      final home = (await repository.saveNotebook(name: 'Home')).valueOrNull!;
-
-      await repository.setNotebookOn('espresso', work);
-      expect(
-        (await repository.noteIdsForScope(SearchScope.notebook(work)))
-            .valueOrNull,
-        {'espresso'},
-      );
-
-      await repository.setNotebookOn('espresso', home);
-      expect(
-        (await repository.noteIdsForScope(SearchScope.notebook(work)))
-            .valueOrNull,
-        isEmpty,
-      );
-      expect(
-        (await repository.noteIdsForScope(SearchScope.notebook(home)))
-            .valueOrNull,
-        {'espresso'},
-      );
-    });
-
-    test('unfiling a note takes it out of every notebook scope', () async {
-      await seedThreeNotes();
-      final work = (await repository.saveNotebook(name: 'Work')).valueOrNull!;
-      await repository.setNotebookOn('espresso', work);
-
-      await repository.setNotebookOn('espresso', null);
-
-      expect(
-        (await repository.noteIdsForScope(SearchScope.notebook(work)))
-            .valueOrNull,
-        isEmpty,
-      );
-
-      expect(
-        (await repository.listNotes()).valueOrNull!.map((n) => n.id),
-        contains('espresso'),
-      );
-    });
-
-    test('the notebook list carries a note count', () async {
-      await seedThreeNotes();
-      final work = (await repository.saveNotebook(name: 'Work')).valueOrNull!;
-      await repository.setNotebookOn('espresso', work);
-      await repository.setNotebookOn('garden', work);
-
-      final notebooks = (await repository.listNotebooks()).valueOrNull!;
-
-      expect(notebooks, hasLength(1));
-      expect(notebooks.single.name, 'Work');
-      expect(notebooks.single.noteCount, 2);
-    });
-  });
-
-  group('deleting a notebook', () {
-    test('keeps every note, unfiled and still findable', () async {
-      await seedThreeNotes();
-      final work = (await repository.saveNotebook(name: 'Work')).valueOrNull!;
-      await repository.setNotebookOn('espresso', work);
-      await repository.setNotebookOn('garden', work);
-
-      final unfiled = (await repository.deleteNotebook(work)).valueOrNull!;
-
-      expect(unfiled, 2);
-
-      final notes = (await repository.listNotes()).valueOrNull!;
-      expect(notes.map((n) => n.id), containsAll(['espresso', 'garden']));
-      expect(
-        notes.firstWhere((n) => n.id == 'espresso').body,
-        'The espresso machine needs a descaler.',
-      );
-
-      expect((await repository.listNotebooks()).valueOrNull, isEmpty);
-      expect(
-        (await repository.noteIdsForScope(SearchScope.notebook(work)))
-            .valueOrNull,
-        isEmpty,
-      );
-
-      expect(await searchIds('descaler'), contains('espresso'));
-      expect(await searchIds('tomatoes'), contains('garden'));
-
-      expect((await repository.noteIdsForScope(SearchScope.all)).valueOrNull, {
-        'espresso',
-        'garden',
-        'bike',
-      });
-    });
-
-    test('a notebook holding nothing deletes cleanly', () async {
-      await seedThreeNotes();
-      final empty = (await repository.saveNotebook(name: 'Empty')).valueOrNull!;
-
-      expect((await repository.deleteNotebook(empty)).valueOrNull, 0);
-      expect((await repository.listNotebooks()).valueOrNull, isEmpty);
-      expect((await repository.listNotes()).valueOrNull, hasLength(3));
-    });
-  });
-
   group('scope resolution', () {
     test('a tag scope selects exactly the notes carrying it', () async {
       await seedThreeNotes();
@@ -283,11 +179,6 @@ void main() {
             .valueOrNull,
         isEmpty,
       );
-      expect(
-        (await repository.noteIdsForScope(SearchScope.notebook('absent')))
-            .valueOrNull,
-        isEmpty,
-      );
     });
 
     test('the unnarrowed scope selects every note', () async {
@@ -300,15 +191,14 @@ void main() {
       });
       expect(SearchScope.all.isNarrowed, isFalse);
       expect(SearchScope.tag('x').isNarrowed, isTrue);
-      expect(SearchScope.notebook('x').isNarrowed, isTrue);
     });
   });
 
   group('surviving a restart', () {
-    test('tags and a notebook assignment are still there on reopen', () async {
+    test('tags are still there on reopen', () async {
       final directory = await Directory.systemTemp.createTemp('synapse-0012');
       addTearDown(() => directory.delete(recursive: true));
-      final file = File('${directory.path}/notebook.sqlite');
+      final file = File('${directory.path}/notes.sqlite');
 
       var opened = AppDatabase(NativeDatabase(file));
       var first = DriftNoteRepository(
@@ -318,9 +208,7 @@ void main() {
       await first.saveNote(
         noteWith('espresso', 'The espresso machine needs a descaler.'),
       );
-      final work = (await first.saveNotebook(name: 'Work')).valueOrNull!;
       await first.setTagsOn('espresso', ['coffee', 'kitchen']);
-      await first.setNotebookOn('espresso', work);
       await opened.close();
 
       opened = AppDatabase(NativeDatabase(file));
@@ -333,12 +221,6 @@ void main() {
       expect(
         (await second.tagsOn('espresso')).valueOrNull!.map((t) => t.name),
         ['coffee', 'kitchen'],
-      );
-      final notebooks = (await second.listNotebooks()).valueOrNull!;
-      expect(notebooks.map((n) => n.name), ['Work']);
-      expect(
-        (await second.noteIdsForScope(SearchScope.notebook(work))).valueOrNull,
-        {'espresso'},
       );
       expect(
         (await second.noteIdsForScope(SearchScope.tag('coffee'))).valueOrNull,
@@ -361,23 +243,6 @@ void main() {
       expect(scoped, isNot(contains('garden')));
     });
 
-    test('a notebook scope cannot return an out-of-scope note', () async {
-      await seedThreeNotes();
-      final work = (await repository.saveNotebook(name: 'Work')).valueOrNull!;
-      await repository.setNotebookOn('espresso', work);
-
-      final scoped = await scopedIds('descaler', SearchScope.notebook(work));
-
-      expect(scoped, ['espresso']);
-      expect(
-        scoped,
-        isNot(contains('garden')),
-        reason: 'garden is not in the Work notebook',
-      );
-
-      expect(await searchIds('tomatoes'), contains('garden'));
-    });
-
     test(
       'an empty scope narrows to nothing while the wide search still finds',
       () async {
@@ -396,19 +261,12 @@ void main() {
       () async {
         final failing = _AlwaysFailingRepository(repository);
 
-        expect((await failing.listNotebooks()).isErr, isTrue);
         expect((await failing.listTags()).isErr, isTrue);
         expect((await failing.tagsOn('espresso')).isErr, isTrue);
         expect((await failing.noteIdsForScope(SearchScope.all)).isErr, isTrue);
-        expect((await failing.deleteNotebook('x')).isErr, isTrue);
-        expect((await failing.saveNotebook(name: 'Work')).isErr, isTrue);
-        expect((await failing.setNotebookOn('a', null)).isErr, isTrue);
         expect((await failing.setTagsOn('a', const ['x'])).isErr, isTrue);
 
-        expect(
-          (await failing.listNotebooks()).failureOrNull,
-          isA<StorageFailure>(),
-        );
+        expect((await failing.listTags()).failureOrNull, isA<StorageFailure>());
       },
     );
   });
@@ -422,9 +280,6 @@ class _AlwaysFailingRepository implements NoteRepository {
   static const Failure _failure = StorageFailure('library unavailable');
 
   @override
-  Future<Result<List<Notebook>>> listNotebooks() async => const Err(_failure);
-
-  @override
   Future<Result<List<Tag>>> listTags() async => const Err(_failure);
 
   @override
@@ -432,19 +287,6 @@ class _AlwaysFailingRepository implements NoteRepository {
 
   @override
   Future<Result<Set<String>>> noteIdsForScope(SearchScope scope) async =>
-      const Err(_failure);
-
-  @override
-  Future<Result<int>> deleteNotebook(String id) async => const Err(_failure);
-
-  @override
-  Future<Result<String>> saveNotebook({
-    String? id,
-    required String name,
-  }) async => const Err(_failure);
-
-  @override
-  Future<Result<void>> setNotebookOn(String noteId, String? notebookId) async =>
       const Err(_failure);
 
   @override

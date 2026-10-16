@@ -76,7 +76,7 @@ void main() {
   ];
 
   test(
-    'a version 2 notebook opens after the migration with its notes intact',
+    'a version 2 library opens after the migration with its notes intact',
     () async {
       final schema = await verifier.schemaAt(2);
 
@@ -103,7 +103,11 @@ void main() {
       seedVersionTwo(schema.rawDatabase);
 
       final database = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(database, 3);
+      await verifier.migrateAndValidate(
+        database,
+        4,
+        options: const ValidationOptions(validateDropped: true),
+      );
 
       expect(tablesOf(schema.rawDatabase), contains('attachments'));
       expect(
@@ -117,7 +121,12 @@ void main() {
       expect(notes.single.id, 'old-note');
       expect(notes.single.title, 'Old note');
       expect(notes.single.body, oldBody);
-      expect(notes.single.notebookId, 'old-notebook');
+
+      expect(tablesOf(schema.rawDatabase), isNot(contains('notebooks')));
+      final columns = schema.rawDatabase.select('PRAGMA table_info(notes)');
+      expect([
+        for (final row in columns) row['name'] as String,
+      ], isNot(contains('notebook_id')));
 
       final hits = await database.searchKeyword(oldKeyword, 20);
       expect(hits, hasLength(1));
@@ -146,29 +155,55 @@ void main() {
   );
 
   test(
-    'a version 2 database can still read and write its own tables',
+    'a migrated version 2 database is writable through today\'s schema',
     () async {
       final schema = await verifier.schemaAt(2);
       seedVersionTwo(schema.rawDatabase);
 
       final database = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(database, 3);
+      await verifier.migrateAndValidate(
+        database,
+        4,
+        options: const ValidationOptions(validateDropped: true),
+      );
 
-      final notebookId = await database.upsertNotebook(name: 'Study');
-      await database.setNoteNotebook('old-note', notebookId);
       await database.setNoteTags('old-note', ['espresso']);
-
-      expect((await database.noteById('old-note'))!.notebookId, notebookId);
       expect((await database.tagsForNote('old-note')).map((t) => t.name), [
         'espresso',
       ]);
-      expect(await database.allNotebooks(), hasLength(2));
+
+      await database.insertAttachment(
+        AttachmentsCompanion.insert(
+          id: 'written-after-upgrade',
+          noteId: 'old-note',
+          mimeType: 'image/png',
+          bytes: Uint8List.fromList(const [9, 9, 9]),
+          byteLength: 3,
+          createdAt: 3000,
+        ),
+      );
+      expect(await database.attachmentsFor('old-note'), hasLength(1));
+
+      final saved = await database.saveNoteWithChunks(
+        NotesCompanion.insert(
+          id: 'old-note',
+          body: 'A second edit, after the upgrade.',
+          updatedAt: 4000,
+          createdAt: 1000,
+        ),
+        const [],
+      );
+      expect(saved, isEmpty);
+      expect(
+        (await database.noteById('old-note'))!.body,
+        'A second edit, after the upgrade.',
+      );
 
       await database.close();
     },
   );
 
-  test('a version 1 notebook still reaches today through both steps', () async {
+  test('a version 1 library still reaches today through every step', () async {
     final schema = await verifier.schemaAt(1);
     expect(versionOf(schema.rawDatabase), 1);
 
@@ -179,13 +214,17 @@ void main() {
     );
 
     final database = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(database, 3);
+    await verifier.migrateAndValidate(
+      database,
+      4,
+      options: const ValidationOptions(validateDropped: true),
+    );
 
     final note = await database.noteById('v1-note');
     expect(note, isNotNull);
     expect(note!.body, oldBody);
-    expect(note.notebookId, isNull);
     expect(tablesOf(schema.rawDatabase), contains('attachments'));
+    expect(tablesOf(schema.rawDatabase), isNot(contains('notebooks')));
 
     await database.close();
   });

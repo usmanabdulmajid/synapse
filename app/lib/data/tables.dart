@@ -16,20 +16,6 @@ class Notes extends Table {
 
   IntColumn get revision => integer().withDefault(const Constant(1))();
 
-  TextColumn get notebookId => text().nullable()();
-
-  @override
-  Set<Column<Object>> get primaryKey => {id};
-}
-
-@DataClassName('NotebookRow')
-class Notebooks extends Table {
-  TextColumn get id => text()();
-
-  TextColumn get name => text()();
-
-  IntColumn get updatedAt => integer()();
-
   @override
   Set<Column<Object>> get primaryKey => {id};
 }

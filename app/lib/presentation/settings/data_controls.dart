@@ -57,12 +57,12 @@ class _DataControlsState extends ConsumerState<DataControls> {
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _run(() => _loadDemo(false)),
               icon: const Icon(LucideIcons.flask_conical),
-              label: const Text('Load sample notebook'),
+              label: const Text('Load sample notes'),
             ),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _run(() => _loadDemo(true)),
               icon: const Icon(LucideIcons.rotate_ccw),
-              label: const Text('Replace with sample'),
+              label: const Text('Replace with sample notes'),
             ),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _run(_confirmClear),
@@ -136,7 +136,7 @@ class _DataControlsState extends ConsumerState<DataControls> {
     );
     if (!(confirmed ?? false)) return;
 
-    final result = await ref.read(demoNotebookProvider).clearAll();
+    final result = await ref.read(demoNotesProvider).clearAll();
     ref.invalidate(pendingIndexCountProvider);
     ref.invalidate(demoSeedProvider);
 
@@ -146,14 +146,14 @@ class _DataControlsState extends ConsumerState<DataControls> {
     setState(() {
       _isError = result.isErr;
       _message = removed == null
-          ? result.failureOrNull?.userMessage ?? 'Could not clear the notebook.'
+          ? result.failureOrNull?.userMessage ?? 'Could not clear the notes.'
           : 'Deleted $removed note${removed == 1 ? '' : 's'}.';
     });
   }
 
   Future<void> _loadDemo(bool replaceExisting) async {
     final result = await ref
-        .read(demoNotebookProvider)
+        .read(demoNotesProvider)
         .load(replaceExisting: replaceExisting);
     ref.invalidate(pendingIndexCountProvider);
 
@@ -171,7 +171,7 @@ class _DataControlsState extends ConsumerState<DataControls> {
     setState(() {
       _isError = false;
       _message =
-          'Loaded ${ref.read(demoNotebookProvider).noteCount} sample notes and '
+          'Loaded ${ref.read(demoNotesProvider).noteCount} sample notes and '
           'indexed ${summary.embedded} passage'
           '${summary.embedded == 1 ? '' : 's'}. Open the Ask tab.';
     });

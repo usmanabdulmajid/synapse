@@ -7,7 +7,6 @@ import 'package:test/test.dart';
 
 NotebookExport sampleExport() => NotebookExport(
   exportedAt: DateTime.utc(2026, 2, 1, 12),
-  notebooks: const [PortableNotebook(id: 'nb-1', name: 'Personal')],
   notes: [
     PortableNote(
       id: 'n-1',
@@ -16,7 +15,6 @@ NotebookExport sampleExport() => NotebookExport(
       createdAt: DateTime.utc(2026, 1, 2, 9),
       updatedAt: DateTime.utc(2026, 1, 3, 10),
       tags: const ['tea', 'oolong'],
-      notebookId: 'nb-1',
       images: const [
         PortableImage(
           id: 'a-1',
@@ -30,7 +28,7 @@ NotebookExport sampleExport() => NotebookExport(
     PortableNote(
       id: 'n-2',
       title: '',
-      body: 'No title, and unfiled.\n',
+      body: 'No title.\n',
       updatedAt: DateTime.utc(2026, 1, 4, 8),
     ),
   ],
@@ -63,6 +61,45 @@ The note that was written before this app had tags or notebooks.
 \`\`\`
 ''';
 
+const String exportFromBeforeTheFolderWasRemoved = r"""
+<!-- synapse-notebook-export -->
+<!-- format: synapse-notebook -->
+<!-- format-version: 1 -->
+<!-- attachments: not-included -->
+<!-- exported-at: 2025-12-24T09:00:00.000Z -->
+
+```json
+{
+  "format": "synapse-notebook",
+  "formatVersion": 1,
+  "attachments": "not-included",
+  "exportedAt": "2025-12-24T09:00:00.000Z",
+  "notebooks": [
+    {
+      "id": "nb-work",
+      "name": "Work"
+    }
+  ],
+  "notes": [
+    {
+      "id": "filed-1",
+      "title": "Filed in Work",
+      "createdAt": "2025-12-20T08:00:00.000Z",
+      "updatedAt": "2025-12-21T10:30:00.000Z",
+      "tags": ["budget"],
+      "notebookId": "nb-work",
+      "images": [],
+      "unreadableImages": 0
+    }
+  ]
+}
+```
+
+```markdown
+The espresso machine needs a descaler every second month.
+```
+""";
+
 void main() {
   group('what a reader sees', () {
     test('the file names its own format before any of its content', () {
@@ -71,7 +108,7 @@ void main() {
 
       expect(lines.first, '<!-- synapse-notebook-export -->');
       expect(text, contains('<!-- format: synapse-notebook -->'));
-      expect(text, contains('<!-- format-version: 1 -->'));
+      expect(text, contains('<!-- format-version: 2 -->'));
 
       expect(text, contains('<!-- attachments: not-included -->'));
     });
@@ -84,37 +121,40 @@ void main() {
         contains('The 2019 brick is still closed.'),
         reason: 'the note text is the note text, not an escaped copy of it',
       );
-      expect(text, contains('No title, and unfiled.'));
+      expect(text, contains('No title.'));
     });
 
-    test('the manifest carries tags, notebook and timestamps per note', () {
-      final text = writeNotebookExport(sampleExport());
-      final manifest = jsonDecode(_manifestJson(text)) as Map<String, Object?>;
+    test(
+      'the manifest carries tags and timestamps per note, and no notebook',
+      () {
+        final text = writeNotebookExport(sampleExport());
+        final manifest =
+            jsonDecode(_manifestJson(text)) as Map<String, Object?>;
 
-      final notes = (manifest['notes']! as List).cast<Map<String, Object?>>();
-      expect(notes, hasLength(2));
-      expect(notes.first['id'], 'n-1');
-      expect(notes.first['title'], 'Tasting notes');
-      expect(notes.first['tags'], ['tea', 'oolong']);
-      expect(notes.first['notebookId'], 'nb-1');
-      expect(notes.first['createdAt'], '2026-01-02T09:00:00.000Z');
-      expect(notes.first['updatedAt'], '2026-01-03T10:00:00.000Z');
-      expect(notes.first['images'], [
-        {
-          'id': 'a-1',
-          'mimeType': 'image/png',
-          'byteLength': 18234,
-          'description': 'whiteboard',
-        },
-      ]);
-      expect(notes.first['unreadableImages'], 1);
-      expect(manifest['notebooks'], [
-        {'id': 'nb-1', 'name': 'Personal'},
-      ]);
-      expect(manifest['format'], 'synapse-notebook');
-      expect(manifest['formatVersion'], 1);
-      expect(manifest['attachments'], 'not-included');
-    });
+        final notes = (manifest['notes']! as List).cast<Map<String, Object?>>();
+        expect(notes, hasLength(2));
+        expect(notes.first['id'], 'n-1');
+        expect(notes.first['title'], 'Tasting notes');
+        expect(notes.first['tags'], ['tea', 'oolong']);
+        expect(notes.first['createdAt'], '2026-01-02T09:00:00.000Z');
+        expect(notes.first['updatedAt'], '2026-01-03T10:00:00.000Z');
+        expect(notes.first['images'], [
+          {
+            'id': 'a-1',
+            'mimeType': 'image/png',
+            'byteLength': 18234,
+            'description': 'whiteboard',
+          },
+        ]);
+        expect(notes.first['unreadableImages'], 1);
+
+        expect(notes.first.containsKey('notebookId'), isFalse);
+        expect(manifest.containsKey('notebooks'), isFalse);
+        expect(manifest['format'], 'synapse-notebook');
+        expect(manifest['formatVersion'], 2);
+        expect(manifest['attachments'], 'not-included');
+      },
+    );
 
     test('the file is text, not a blob: it is valid UTF-8 with no NUL', () {
       final text = writeNotebookExport(sampleExport());
@@ -124,7 +164,7 @@ void main() {
   });
 
   group('the round trip', () {
-    test('every note, its text, its tags and its notebook come back', () {
+    test('every note, its text and its tags come back', () {
       final written = writeNotebookExport(sampleExport());
       final read = readNotebookExport(written);
 
@@ -136,7 +176,6 @@ void main() {
       final export = (read as ReadNotebookExport).export;
       expect(read.missing, isEmpty);
       expect(export.exportedAt, DateTime.utc(2026, 2, 1, 12));
-      expect(export.notebooks, sampleExport().notebooks);
       expect(export.notes, sampleExport().notes);
     });
 
@@ -198,24 +237,76 @@ void main() {
       expect(note.updatedAt, DateTime.utc(2025, 11, 1, 7));
 
       expect(note.tags, isEmpty);
-      expect(note.notebookId, isNull);
 
       expect(readable.missing.map((field) => field.field).toSet(), {
         'createdAt',
         'tags',
-        'notebookId',
         'images',
         'unreadableImages',
         'exportedAt',
-        'notebooks',
       }, reason: 'a missing field is reported, not silently defaulted');
       for (final field in readable.missing) {
-        if (field.field == 'exportedAt' || field.field == 'notebooks') {
+        if (field.field == 'exportedAt') {
           expect(field.noteId, isNull, reason: 'a field of the file itself');
         } else {
           expect(field.noteId, 'old-1');
         }
       }
+    });
+
+    test(
+      'a version-1 export still imports, with its notes landing unfiled',
+      () {
+        final read = readNotebookExport(exportFromBeforeTheFolderWasRemoved);
+
+        expect(
+          read,
+          isA<ReadNotebookExport>(),
+          reason:
+              'a file written before the folder was removed must still import',
+        );
+        final readable = read as ReadNotebookExport;
+
+        final note = readable.export.notes.single;
+        expect(note.id, 'filed-1');
+        expect(note.title, 'Filed in Work');
+        expect(
+          note.body,
+          'The espresso machine needs a descaler every second month.',
+        );
+        expect(note.tags, ['budget']);
+        expect(note.createdAt, DateTime.utc(2025, 12, 20, 8));
+        expect(note.updatedAt, DateTime.utc(2025, 12, 21, 10, 30));
+        expect(
+          readable.missing,
+          isEmpty,
+          reason: 'every field this version expects is present in the old file',
+        );
+      },
+    );
+
+    test('and it is not refused for the notebook fields it carries', () {
+      final withFolders =
+          readNotebookExport(exportFromBeforeTheFolderWasRemoved)
+              as ReadNotebookExport;
+      final without =
+          readNotebookExport(
+                exportFromBeforeTheFolderWasRemoved
+                    .replaceFirst(
+                      '  "notebooks": [\n    {\n      "id": "nb-work",\n      "name": "Work"\n    }\n  ],\n',
+                      '',
+                    )
+                    .replaceFirst('      "notebookId": "nb-work",\n', ''),
+              )
+              as ReadNotebookExport;
+
+      expect(withFolders.export.notes, without.export.notes);
+      expect(withFolders.missing, without.missing);
+      expect(
+        withFolders.export.toString(),
+        without.export.toString(),
+        reason: 'the folder fields change nothing about what is imported',
+      );
     });
 
     test('a file that is not an export is refused with a reason', () {
@@ -243,13 +334,13 @@ void main() {
     test('a newer format version is refused rather than half-read', () {
       final text = writeNotebookExport(
         sampleExport(),
-      ).replaceFirst('"formatVersion": 1', '"formatVersion": 2');
+      ).replaceFirst('"formatVersion": 2', '"formatVersion": 3');
 
       final read = readNotebookExport(text);
       expect(read, isA<UnreadableNotebookExport>());
       expect(
         (read as UnreadableNotebookExport).reason,
-        contains('format version 2'),
+        contains('format version 3'),
       );
     });
 

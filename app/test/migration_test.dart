@@ -97,7 +97,7 @@ void main() {
       final beforeChunks = readChunks(schema.rawDatabase);
 
       final database = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(database, 2);
+      await verifier.migrateAndValidate(database, 4);
 
       final notes = await database.allNotes();
       expect(notes, hasLength(1));
@@ -105,7 +105,6 @@ void main() {
       expect(notes.single.title, 'Old note');
       expect(notes.single.body, oldBody);
 
-      expect(notes.single.notebookId, isNull);
       expect(readChunks(schema.rawDatabase), beforeChunks);
 
       final hits = await database.searchKeyword(oldKeyword, 20);
@@ -124,12 +123,13 @@ void main() {
     },
   );
 
-  test('the migration creates the new tables and drops none', () async {
+  test('the migration creates the new tables and drops none of them', () async {
     final schema = await verifier.schemaAt(1);
     seedVersionOne(schema.rawDatabase);
 
     final database = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(database, 2);
+
+    await verifier.migrateAndValidate(database, 4);
 
     final tables = await database
         .customSelect(
@@ -139,8 +139,9 @@ void main() {
     final names = [for (final row in tables) row.read<String>('name')];
 
     expect(names, containsAll(['notes', 'chunks', 'embedding_cache']));
-    expect(names, containsAll(['notebooks', 'tags', 'note_tags']));
+    expect(names, containsAll(['tags', 'note_tags', 'attachments']));
     expect(names, contains('chunk_fts'));
+    expect(names, isNot(contains('notebooks')));
 
     final rows = await database
         .customSelect("SELECT body FROM notes WHERE id = 'old-note'")

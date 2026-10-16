@@ -285,17 +285,6 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
-  static const VerificationMeta _notebookIdMeta = const VerificationMeta(
-    'notebookId',
-  );
-  @override
-  late final GeneratedColumn<String> notebookId = GeneratedColumn<String>(
-    'notebook_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -304,7 +293,6 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
     updatedAt,
     createdAt,
     revision,
-    notebookId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -359,12 +347,6 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
         revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
       );
     }
-    if (data.containsKey('notebook_id')) {
-      context.handle(
-        _notebookIdMeta,
-        notebookId.isAcceptableOrUnknown(data['notebook_id']!, _notebookIdMeta),
-      );
-    }
     return context;
   }
 
@@ -398,10 +380,6 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
         DriftSqlType.int,
         data['${effectivePrefix}revision'],
       )!,
-      notebookId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}notebook_id'],
-      ),
     );
   }
 
@@ -430,19 +408,6 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
   /// Bumped on every save. Lets a caller detect a concurrent edit instead of
   /// silently overwriting it.
   final int revision;
-
-  /// The notebook this note belongs to, or `null` when it is not filed.
-  ///
-  /// Nullable on purpose, and deliberately *not* a foreign key with a delete
-  /// action: deleting a notebook must not touch its notes. A `cascade` would
-  /// delete them and a `restrict` would make the delete impossible, so the
-  /// invariant is enforced where it can be tested — in
-  /// [`AppDatabase.deleteNotebook`], which unfiles the notes in the same
-  /// transaction that removes the notebook. `null` is the honest state for a
-  /// note with no notebook rather than a sentinel row, which is what makes
-  /// "orphaned" impossible: an unfiled note is filed nowhere, not filed
-  /// somewhere that is gone.
-  final String? notebookId;
   const NoteRow({
     required this.id,
     required this.title,
@@ -450,7 +415,6 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     required this.updatedAt,
     required this.createdAt,
     required this.revision,
-    this.notebookId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -461,9 +425,6 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     map['updated_at'] = Variable<int>(updatedAt);
     map['created_at'] = Variable<int>(createdAt);
     map['revision'] = Variable<int>(revision);
-    if (!nullToAbsent || notebookId != null) {
-      map['notebook_id'] = Variable<String>(notebookId);
-    }
     return map;
   }
 
@@ -475,9 +436,6 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       updatedAt: Value(updatedAt),
       createdAt: Value(createdAt),
       revision: Value(revision),
-      notebookId: notebookId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(notebookId),
     );
   }
 
@@ -493,7 +451,6 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       revision: serializer.fromJson<int>(json['revision']),
-      notebookId: serializer.fromJson<String?>(json['notebookId']),
     );
   }
   @override
@@ -506,7 +463,6 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       'updatedAt': serializer.toJson<int>(updatedAt),
       'createdAt': serializer.toJson<int>(createdAt),
       'revision': serializer.toJson<int>(revision),
-      'notebookId': serializer.toJson<String?>(notebookId),
     };
   }
 
@@ -517,7 +473,6 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     int? updatedAt,
     int? createdAt,
     int? revision,
-    Value<String?> notebookId = const Value.absent(),
   }) => NoteRow(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -525,7 +480,6 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     updatedAt: updatedAt ?? this.updatedAt,
     createdAt: createdAt ?? this.createdAt,
     revision: revision ?? this.revision,
-    notebookId: notebookId.present ? notebookId.value : this.notebookId,
   );
   NoteRow copyWithCompanion(NotesCompanion data) {
     return NoteRow(
@@ -535,9 +489,6 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       revision: data.revision.present ? data.revision.value : this.revision,
-      notebookId: data.notebookId.present
-          ? data.notebookId.value
-          : this.notebookId,
     );
   }
 
@@ -549,15 +500,14 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
           ..write('body: $body, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('createdAt: $createdAt, ')
-          ..write('revision: $revision, ')
-          ..write('notebookId: $notebookId')
+          ..write('revision: $revision')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, title, body, updatedAt, createdAt, revision, notebookId);
+      Object.hash(id, title, body, updatedAt, createdAt, revision);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -567,8 +517,7 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
           other.body == this.body &&
           other.updatedAt == this.updatedAt &&
           other.createdAt == this.createdAt &&
-          other.revision == this.revision &&
-          other.notebookId == this.notebookId);
+          other.revision == this.revision);
 }
 
 class NotesCompanion extends UpdateCompanion<NoteRow> {
@@ -578,7 +527,6 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
   final Value<int> updatedAt;
   final Value<int> createdAt;
   final Value<int> revision;
-  final Value<String?> notebookId;
   final Value<int> rowid;
   const NotesCompanion({
     this.id = const Value.absent(),
@@ -587,7 +535,6 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     this.updatedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.revision = const Value.absent(),
-    this.notebookId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   NotesCompanion.insert({
@@ -597,7 +544,6 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     required int updatedAt,
     required int createdAt,
     this.revision = const Value.absent(),
-    this.notebookId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        body = Value(body),
@@ -610,7 +556,6 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     Expression<int>? updatedAt,
     Expression<int>? createdAt,
     Expression<int>? revision,
-    Expression<String>? notebookId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -620,7 +565,6 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (revision != null) 'revision': revision,
-      if (notebookId != null) 'notebook_id': notebookId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -632,7 +576,6 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     Value<int>? updatedAt,
     Value<int>? createdAt,
     Value<int>? revision,
-    Value<String?>? notebookId,
     Value<int>? rowid,
   }) {
     return NotesCompanion(
@@ -642,7 +585,6 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
       updatedAt: updatedAt ?? this.updatedAt,
       createdAt: createdAt ?? this.createdAt,
       revision: revision ?? this.revision,
-      notebookId: notebookId ?? this.notebookId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -668,9 +610,6 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     if (revision.present) {
       map['revision'] = Variable<int>(revision.value);
     }
-    if (notebookId.present) {
-      map['notebook_id'] = Variable<String>(notebookId.value);
-    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -686,7 +625,6 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
           ..write('updatedAt: $updatedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('revision: $revision, ')
-          ..write('notebookId: $notebookId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1567,270 +1505,6 @@ class EmbeddingCacheCompanion extends UpdateCompanion<EmbeddingRow> {
           ..write('dimensions: $dimensions, ')
           ..write('vector: $vector, ')
           ..write('createdAt: $createdAt, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class $NotebooksTable extends Notebooks
-    with TableInfo<$NotebooksTable, NotebookRow> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $NotebooksTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<String> id = GeneratedColumn<String>(
-    'id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _nameMeta = const VerificationMeta('name');
-  @override
-  late final GeneratedColumn<String> name = GeneratedColumn<String>(
-    'name',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
-    'updatedAt',
-  );
-  @override
-  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
-    'updated_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
-  @override
-  List<GeneratedColumn> get $columns => [id, name, updatedAt];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'notebooks';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<NotebookRow> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    } else if (isInserting) {
-      context.missing(_idMeta);
-    }
-    if (data.containsKey('name')) {
-      context.handle(
-        _nameMeta,
-        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_nameMeta);
-    }
-    if (data.containsKey('updated_at')) {
-      context.handle(
-        _updatedAtMeta,
-        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_updatedAtMeta);
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  NotebookRow map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return NotebookRow(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}id'],
-      )!,
-      name: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}name'],
-      )!,
-      updatedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}updated_at'],
-      )!,
-    );
-  }
-
-  @override
-  $NotebooksTable createAlias(String alias) {
-    return $NotebooksTable(attachedDatabase, alias);
-  }
-}
-
-class NotebookRow extends DataClass implements Insertable<NotebookRow> {
-  /// Generated on device.
-  final String id;
-
-  /// User-facing name.
-  final String name;
-
-  /// Last change, epoch millis, so the list order is stable.
-  final int updatedAt;
-  const NotebookRow({
-    required this.id,
-    required this.name,
-    required this.updatedAt,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<String>(id);
-    map['name'] = Variable<String>(name);
-    map['updated_at'] = Variable<int>(updatedAt);
-    return map;
-  }
-
-  NotebooksCompanion toCompanion(bool nullToAbsent) {
-    return NotebooksCompanion(
-      id: Value(id),
-      name: Value(name),
-      updatedAt: Value(updatedAt),
-    );
-  }
-
-  factory NotebookRow.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return NotebookRow(
-      id: serializer.fromJson<String>(json['id']),
-      name: serializer.fromJson<String>(json['name']),
-      updatedAt: serializer.fromJson<int>(json['updatedAt']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<String>(id),
-      'name': serializer.toJson<String>(name),
-      'updatedAt': serializer.toJson<int>(updatedAt),
-    };
-  }
-
-  NotebookRow copyWith({String? id, String? name, int? updatedAt}) =>
-      NotebookRow(
-        id: id ?? this.id,
-        name: name ?? this.name,
-        updatedAt: updatedAt ?? this.updatedAt,
-      );
-  NotebookRow copyWithCompanion(NotebooksCompanion data) {
-    return NotebookRow(
-      id: data.id.present ? data.id.value : this.id,
-      name: data.name.present ? data.name.value : this.name,
-      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('NotebookRow(')
-          ..write('id: $id, ')
-          ..write('name: $name, ')
-          ..write('updatedAt: $updatedAt')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(id, name, updatedAt);
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is NotebookRow &&
-          other.id == this.id &&
-          other.name == this.name &&
-          other.updatedAt == this.updatedAt);
-}
-
-class NotebooksCompanion extends UpdateCompanion<NotebookRow> {
-  final Value<String> id;
-  final Value<String> name;
-  final Value<int> updatedAt;
-  final Value<int> rowid;
-  const NotebooksCompanion({
-    this.id = const Value.absent(),
-    this.name = const Value.absent(),
-    this.updatedAt = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  NotebooksCompanion.insert({
-    required String id,
-    required String name,
-    required int updatedAt,
-    this.rowid = const Value.absent(),
-  }) : id = Value(id),
-       name = Value(name),
-       updatedAt = Value(updatedAt);
-  static Insertable<NotebookRow> custom({
-    Expression<String>? id,
-    Expression<String>? name,
-    Expression<int>? updatedAt,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (name != null) 'name': name,
-      if (updatedAt != null) 'updated_at': updatedAt,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  NotebooksCompanion copyWith({
-    Value<String>? id,
-    Value<String>? name,
-    Value<int>? updatedAt,
-    Value<int>? rowid,
-  }) {
-    return NotebooksCompanion(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      updatedAt: updatedAt ?? this.updatedAt,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<String>(id.value);
-    }
-    if (name.present) {
-      map['name'] = Variable<String>(name.value);
-    }
-    if (updatedAt.present) {
-      map['updated_at'] = Variable<int>(updatedAt.value);
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('NotebooksCompanion(')
-          ..write('id: $id, ')
-          ..write('name: $name, ')
-          ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2761,7 +2435,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $NotesTable notes = $NotesTable(this);
   late final $ChunksTable chunks = $ChunksTable(this);
   late final $EmbeddingCacheTable embeddingCache = $EmbeddingCacheTable(this);
-  late final $NotebooksTable notebooks = $NotebooksTable(this);
   late final $TagsTable tags = $TagsTable(this);
   late final $NoteTagsTable noteTags = $NoteTagsTable(this);
   late final $AttachmentsTable attachments = $AttachmentsTable(this);
@@ -2774,7 +2447,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     notes,
     chunks,
     embeddingCache,
-    notebooks,
     tags,
     noteTags,
     attachments,
@@ -2946,7 +2618,6 @@ typedef $$NotesTableCreateCompanionBuilder = NotesCompanion Function({
   required int updatedAt,
   required int createdAt,
   Value<int> revision,
-  Value<String?> notebookId,
   Value<int> rowid,
 });
 typedef $$NotesTableUpdateCompanionBuilder = NotesCompanion Function({
@@ -2956,7 +2627,6 @@ typedef $$NotesTableUpdateCompanionBuilder = NotesCompanion Function({
   Value<int> updatedAt,
   Value<int> createdAt,
   Value<int> revision,
-  Value<String?> notebookId,
   Value<int> rowid,
 });
 
@@ -3018,11 +2688,6 @@ class $$NotesTableFilterComposer extends Composer<_$AppDatabase, $NotesTable> {
 
   ColumnFilters<int> get revision => $composableBuilder(
     column: $table.revision,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get notebookId => $composableBuilder(
-    column: $table.notebookId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3090,11 +2755,6 @@ class $$NotesTableOrderingComposer
     column: $table.revision,
     builder: (column) => ColumnOrderings(column),
   );
-
-  ColumnOrderings<String> get notebookId => $composableBuilder(
-    column: $table.notebookId,
-    builder: (column) => ColumnOrderings(column),
-  );
 }
 
 class $$NotesTableAnnotationComposer
@@ -3123,11 +2783,6 @@ class $$NotesTableAnnotationComposer
 
   GeneratedColumn<int> get revision =>
       $composableBuilder(column: $table.revision, builder: (column) => column);
-
-  GeneratedColumn<String> get notebookId => $composableBuilder(
-    column: $table.notebookId,
-    builder: (column) => column,
-  );
 
   Expression<T> noteTagsRefs<T extends Object>(
     Expression<T> Function($$NoteTagsTableAnnotationComposer a) f,
@@ -3189,7 +2844,6 @@ class $$NotesTableTableManager
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> revision = const Value.absent(),
-                Value<String?> notebookId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NotesCompanion(
                 id: id,
@@ -3198,7 +2852,6 @@ class $$NotesTableTableManager
                 updatedAt: updatedAt,
                 createdAt: createdAt,
                 revision: revision,
-                notebookId: notebookId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3209,7 +2862,6 @@ class $$NotesTableTableManager
                 required int updatedAt,
                 required int createdAt,
                 Value<int> revision = const Value.absent(),
-                Value<String?> notebookId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NotesCompanion.insert(
                 id: id,
@@ -3218,7 +2870,6 @@ class $$NotesTableTableManager
                 updatedAt: updatedAt,
                 createdAt: createdAt,
                 revision: revision,
-                notebookId: notebookId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3729,175 +3380,6 @@ typedef $$EmbeddingCacheTableProcessedTableManager =
         BaseReferences<_$AppDatabase, $EmbeddingCacheTable, EmbeddingRow>,
       ),
       EmbeddingRow,
-      PrefetchHooks Function()
-    >;
-typedef $$NotebooksTableCreateCompanionBuilder = NotebooksCompanion Function({
-  required String id,
-  required String name,
-  required int updatedAt,
-  Value<int> rowid,
-});
-typedef $$NotebooksTableUpdateCompanionBuilder = NotebooksCompanion Function({
-  Value<String> id,
-  Value<String> name,
-  Value<int> updatedAt,
-  Value<int> rowid,
-});
-
-class $$NotebooksTableFilterComposer
-    extends Composer<_$AppDatabase, $NotebooksTable> {
-  $$NotebooksTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get name => $composableBuilder(
-    column: $table.name,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get updatedAt => $composableBuilder(
-    column: $table.updatedAt,
-    builder: (column) => ColumnFilters(column),
-  );
-}
-
-class $$NotebooksTableOrderingComposer
-    extends Composer<_$AppDatabase, $NotebooksTable> {
-  $$NotebooksTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get name => $composableBuilder(
-    column: $table.name,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get updatedAt => $composableBuilder(
-    column: $table.updatedAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-}
-
-class $$NotebooksTableAnnotationComposer
-    extends Composer<_$AppDatabase, $NotebooksTable> {
-  $$NotebooksTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<String> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get name =>
-      $composableBuilder(column: $table.name, builder: (column) => column);
-
-  GeneratedColumn<int> get updatedAt =>
-      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
-}
-
-class $$NotebooksTableTableManager
-    extends
-        RootTableManager<
-          _$AppDatabase,
-          $NotebooksTable,
-          NotebookRow,
-          $$NotebooksTableFilterComposer,
-          $$NotebooksTableOrderingComposer,
-          $$NotebooksTableAnnotationComposer,
-          $$NotebooksTableCreateCompanionBuilder,
-          $$NotebooksTableUpdateCompanionBuilder,
-          (
-            NotebookRow,
-            BaseReferences<_$AppDatabase, $NotebooksTable, NotebookRow>,
-          ),
-          NotebookRow,
-          PrefetchHooks Function()
-        > {
-  $$NotebooksTableTableManager(_$AppDatabase db, $NotebooksTable table)
-    : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$NotebooksTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$NotebooksTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$NotebooksTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<String> id = const Value.absent(),
-                Value<String> name = const Value.absent(),
-                Value<int> updatedAt = const Value.absent(),
-                Value<int> rowid = const Value.absent(),
-              }) => NotebooksCompanion(
-                id: id,
-                name: name,
-                updatedAt: updatedAt,
-                rowid: rowid,
-              ),
-          createCompanionCallback:
-              ({
-                required String id,
-                required String name,
-                required int updatedAt,
-                Value<int> rowid = const Value.absent(),
-              }) => NotebooksCompanion.insert(
-                id: id,
-                name: name,
-                updatedAt: updatedAt,
-                rowid: rowid,
-              ),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) => (
-                  e.readTable<$NotebooksTable, NotebookRow>(table),
-                  BaseReferences<_$AppDatabase, $NotebooksTable, NotebookRow>(
-                    db,
-                    table,
-                    e,
-                  ),
-                ),
-              )
-              .toList(),
-          prefetchHooksCallback: null,
-        ),
-      );
-}
-
-typedef $$NotebooksTableProcessedTableManager =
-    ProcessedTableManager<
-      _$AppDatabase,
-      $NotebooksTable,
-      NotebookRow,
-      $$NotebooksTableFilterComposer,
-      $$NotebooksTableOrderingComposer,
-      $$NotebooksTableAnnotationComposer,
-      $$NotebooksTableCreateCompanionBuilder,
-      $$NotebooksTableUpdateCompanionBuilder,
-      (
-        NotebookRow,
-        BaseReferences<_$AppDatabase, $NotebooksTable, NotebookRow>,
-      ),
-      NotebookRow,
       PrefetchHooks Function()
     >;
 typedef $$TagsTableCreateCompanionBuilder = TagsCompanion Function({
@@ -4723,8 +4205,6 @@ class $AppDatabaseManager {
       $$ChunksTableTableManager(_db, _db.chunks);
   $$EmbeddingCacheTableTableManager get embeddingCache =>
       $$EmbeddingCacheTableTableManager(_db, _db.embeddingCache);
-  $$NotebooksTableTableManager get notebooks =>
-      $$NotebooksTableTableManager(_db, _db.notebooks);
   $$TagsTableTableManager get tags => $$TagsTableTableManager(_db, _db.tags);
   $$NoteTagsTableTableManager get noteTags =>
       $$NoteTagsTableTableManager(_db, _db.noteTags);

@@ -4,6 +4,14 @@
 notes by keyword and by vector, and answers questions using *your notes as the
 only source*, citing the passage behind every claim.
 
+**"Notebook" here means the whole collection, and nothing smaller.** There are no
+folders: a note belongs to your notebook and to no sub-collection of it, and the
+`NotebookFileStore`, `notebook_export.dart`, `notebook_import.dart`,
+`notebook_transfer.dart` and the `.synapse.md` suffix all name that whole thing.
+That is the only sense the word is used in — an earlier version of the app also
+offered a *notebook folder* a note could be filed into, and that concept has been
+removed, schema and all.
+
 The default embedder is a deterministic, key-free hashing embedder, so it matches
 word overlap rather than meaning, and retrieval works best when a question shares
 words with the notes. A meaning-matching hosted embedder is an implementation
@@ -103,11 +111,11 @@ What works today:
 - **citation validation**: a marker the model emits that does not resolve to a
   passage it was actually given is reported as unsupported rather than rendered
   as a source
-- a **loadable sample notebook**, so the app can be tried in one click without
-  writing notes first
+- **loadable sample notes**, so the app can be tried in one click without writing
+  notes first
 - **runs in a browser**: the built web app is loaded in headless Chrome, which
   reads back the rendered screen, the address bar and the console
-- a **demo mode** that loads the sample notebook on the web, and a one-tap clear
+- a **demo mode** that loads the sample notes on the web, and a one-tap clear
 - **text in an attached photograph is searchable**, read on the device with no
   key and no network, so a word that appears only in the image finds the note. It
   is a **native-only** feature: the web build compiles no recogniser at all and
@@ -135,7 +143,7 @@ refreshed whenever the golden is re-recorded.
 
 ### Demo mode
 
-The web build loads a **sample notebook** on first run, so there is something to
+The web build loads **sample notes** on first run, so there is something to
 search and ask about without writing notes first:
 
 ![The web demo on first run: the sample notes and a banner explaining where they came from](docs/demo-notebook.png)
@@ -153,7 +161,8 @@ The samples are ordinary notes in an ordinary local database — editable,
 deletable, and clearable in one tap from Settings — and the list says where they
 came from rather than passing them off as the user's own. Seeding is **web-only**
 and only when the notebook is empty: a native install is someone's real notebook,
-and writing sample notes they did not author into it would not be acceptable.
+and writing sample notes they did not author into it would not be acceptable —
+and it says so, which is also what makes the word mean the collection there.
 
 The sample notes are chosen so the interesting behaviour is demonstrable rather
 than asserted: the notes about brewing temperatures make retrieval *rank* rather
@@ -196,7 +205,7 @@ Each of these is a choice with a reason, and the tests encode the reason:
 ## Measured retrieval quality
 
 **Recall@5 = 1.000 · MRR = 0.815** over nine hand-labelled queries against the
-sample notebook, with the default key-free embedder, measured through the
+sample notes, with the default key-free embedder, measured through the
 production ask path rather than a reimplementation of it.
 `app/test/retrieval_eval_test.dart` computes these numbers on every test run and
 prints them; they are quoted here rather than carried from anywhere else, and the

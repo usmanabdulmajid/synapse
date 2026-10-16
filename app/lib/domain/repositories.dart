@@ -32,19 +32,11 @@ abstract interface class NoteRepository {
 
   Future<Result<Chunk>> getChunk(String chunkId);
 
-  Future<Result<List<Notebook>>> listNotebooks();
-
-  Future<Result<String>> saveNotebook({String? id, required String name});
-
-  Future<Result<int>> deleteNotebook(String id);
-
   Future<Result<List<Tag>>> tagsOn(String noteId);
 
   Future<Result<List<Tag>>> listTags();
 
   Future<Result<void>> setTagsOn(String noteId, Iterable<String> names);
-
-  Future<Result<void>> setNotebookOn(String noteId, String? notebookId);
 
   Future<Result<Set<String>>> noteIdsForScope(SearchScope scope);
 

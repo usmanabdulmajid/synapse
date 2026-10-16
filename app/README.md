@@ -254,7 +254,7 @@ diagram: there is no `screens/` or `widgets/` directory to search.
 
 | Directory | What lives there |
 |---|---|
-| `lib/presentation/<feature>/` | One directory per user-facing feature — `notebook/`, `notes/`, `editor/`, `shell/`, `ask/`, `settings/` — each owning its screens, its widgets and its state. A screen belongs to the feature it serves; a target shared by two features gets a directory of its own here rather than a home in `lib/app/` |
+| `lib/presentation/<feature>/` | One directory per user-facing feature — `notebook/`, `notes/`, `editor/`, `shell/`, `ask/`, `settings/` — each owning its screens, its widgets and its state. A screen belongs to the feature it serves; a target shared by two features gets a directory of its own here rather than a home in `lib/app/`. The word "notebook" here means the whole collection, as it does everywhere else in this repository — the `notebook/` directory holds the notes-list and note-editor state, not a folder feature, and there is no longer any folder concept in the schema, the ports or the UI |
 | `lib/app/` | Wiring, and nothing that renders: the router, the pure destination resolver, the back handler and the URL strategy. The router names screens and builds none, so no file here defines a widget class, and the token guard asserts it |
 | `lib/design/tokens/` | The semantic token tier: colour roles, spacing, radius, type and sizing, each declared for light and dark as a mandatory pair, plus `contrast.dart`, the ratio maths the token tests assert over those pairings, `glass.dart`, the blur, fill, border and highlight a translucent surface is made of, and `lottie.dart`, the measured visible box, scale and digest of each supplied action animation |
 | `lib/design/components/` | The shared widgets built from those tokens: answer panel, note card, citation chip, scope control, markdown, inline notice, the card's action targets — which draw the Delete and Share animations while they are the targeted one — and the shell's `glass_nav_bar`. A screen consumes tokens and components; it never introduces a literal |
@@ -262,7 +262,7 @@ diagram: there is no `screens/` or `widgets/` directory to search.
 | `lib/data/` | drift schema and queries, FTS5 search, the embedding cache, the repository implementation, the provider adapters, the SSE parser and stemmer, and the conditional import that chooses the text-recognition implementation |
 | `lib/core/` | The sealed `Failure` hierarchy and `Result<T>` — the typed error contract |
 | `lib/injection.dart` | The composition root, and the only place an implementation is bound to a port. A provider that constructs its own database or embedder breaks the test override |
-| `lib/data/sample_notebook.dart` | The curated demo notebook: hand-written so specific retrieval behaviour is demonstrable |
+| `lib/data/sample_notes.dart` | The curated sample notes: hand-written so specific retrieval behaviour is demonstrable |
 | `lib/presentation/notebook/startup_providers.dart` | Runs startup seeding on the web demo, and refreshes the list once it lands |
 | `../packages/synapse_core/` | The pure-Dart half — chunking, retrieval, context, citations, the eval metrics, the indexing planner and export/import serialization. No Flutter import is allowed there |
 | `tool/` | Helper scripts: web asset verification, the two browser harnesses (`verify_web_url.mjs` with the SPA fallback, `verify_static_host_fallback.mjs` with the 404 fallback), and `capture_nav_lens.mjs`, which photographs the glass bar's lens and measures it |

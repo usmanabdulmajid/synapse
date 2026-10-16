@@ -43,7 +43,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
       children: [
         if (!_sampleBannerDismissed)
           if (seeded.asData?.value case final count? when count > 0)
-            _SampleNotebookBanner(
+            _SampleNotesBanner(
               count: count,
               onDismiss: () => setState(() => _sampleBannerDismissed = true),
             ),
@@ -78,16 +78,10 @@ class _ScopeRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scope = ref.watch(effectiveScopeProvider);
-    final notebooks = ref.watch(notebooksProvider).value ?? const <Notebook>[];
     final tags = ref.watch(allTagsProvider).value ?? const <Tag>[];
 
     final options = <ScopeOption<SearchScope>>[
       const ScopeOption(label: 'All notes', scope: SearchScope.all),
-      for (final notebook in notebooks)
-        ScopeOption(
-          label: notebook.name,
-          scope: SearchScope.notebook(notebook.id),
-        ),
       for (final tag in tags)
         ScopeOption(label: '#${tag.name}', scope: SearchScope.tag(tag.name)),
     ];
@@ -106,8 +100,8 @@ class _ScopeRow extends ConsumerWidget {
   }
 }
 
-class _SampleNotebookBanner extends StatelessWidget {
-  const _SampleNotebookBanner({required this.count, required this.onDismiss});
+class _SampleNotesBanner extends StatelessWidget {
+  const _SampleNotesBanner({required this.count, required this.onDismiss});
 
   final int count;
   final VoidCallback onDismiss;

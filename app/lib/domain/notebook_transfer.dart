@@ -16,15 +16,12 @@ final class ExportWritten extends ExportOutcome {
   const ExportWritten({
     required this.fileName,
     required this.notes,
-    required this.notebooks,
     required this.imagesNotIncluded,
   });
 
   final String fileName;
 
   final int notes;
-
-  final int notebooks;
 
   final int imagesNotIncluded;
 
@@ -71,7 +68,6 @@ class ImportOutcome {
     required this.conflictsKept,
     required this.imagesNotIncluded,
     required this.missing,
-    required this.notebooks,
   });
 
   final int added;
@@ -85,8 +81,6 @@ class ImportOutcome {
   final int imagesNotIncluded;
 
   final List<MissingExportField> missing;
-
-  final int notebooks;
 
   int get written => added + replaced;
 
@@ -112,8 +106,6 @@ class NotebookTransfer {
   Future<Result<ExportOutcome>> export() async {
     final notes = await repository.listNotes();
     if (notes.isErr) return Err(notes.failureOrNull!);
-    final notebooks = await repository.listNotebooks();
-    if (notebooks.isErr) return Err(notebooks.failureOrNull!);
 
     final portable = <PortableNote>[];
     for (final note in notes.valueOrNull!) {
@@ -140,7 +132,6 @@ class NotebookTransfer {
           createdAt: note.createdAt,
           updatedAt: note.updatedAt,
           tags: [for (final tag in tags.valueOrNull!) tag.name],
-          notebookId: note.notebookId,
           images: images,
           unreadableImages: attachments.valueOrNull!.summary.unreadable,
         ),
@@ -149,10 +140,6 @@ class NotebookTransfer {
 
     final notebook = NotebookExport(
       exportedAt: _now().toUtc(),
-      notebooks: [
-        for (final entry in notebooks.valueOrNull!)
-          PortableNotebook(id: entry.id, name: entry.name),
-      ],
       notes: portable,
     );
 
@@ -166,7 +153,6 @@ class NotebookTransfer {
         ExportWritten(
           fileName: name,
           notes: portable.length,
-          notebooks: notebook.notebooks.length,
           imagesNotIncluded: notebook.imagesNotIncluded,
         ),
       ),
@@ -213,14 +199,6 @@ class NotebookTransfer {
     NotebookImportPlan plan,
     Map<String, ConflictChoice> decisions,
   ) async {
-    for (final notebook in plan.notebooks) {
-      final saved = await repository.saveNotebook(
-        id: notebook.id,
-        name: notebook.name,
-      );
-      if (saved.isErr) return Err(saved.failureOrNull!);
-    }
-
     final written = plan.resolve(decisions);
     final writtenIds = {for (final note in written) note.id};
     var added = 0;
@@ -240,9 +218,6 @@ class NotebookTransfer {
 
       final tags = await repository.setTagsOn(note.id, note.tags);
       if (tags.isErr) return Err(tags.failureOrNull!);
-
-      final filed = await repository.setNotebookOn(note.id, note.notebookId);
-      if (filed.isErr) return Err(filed.failureOrNull!);
     }
 
     for (final planned in plan.notes) {
@@ -262,7 +237,6 @@ class NotebookTransfer {
         conflictsKept: plan.conflicts - replaced,
         imagesNotIncluded: plan.imagesNotIncluded,
         missing: plan.missing,
-        notebooks: plan.notebooks.length,
       ),
     );
   }
@@ -283,7 +257,6 @@ class NotebookTransfer {
           createdAt: note.createdAt,
           updatedAt: note.updatedAt,
           tags: [for (final tag in tags.valueOrNull!) tag.name],
-          notebookId: note.notebookId,
         ),
       );
     }

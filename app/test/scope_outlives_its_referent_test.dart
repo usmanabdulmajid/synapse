@@ -17,40 +17,6 @@ Note noteHolding(String id, String word) => Note(
 );
 
 void main() {
-  test('deleting the notebook a search is narrowed to', () async {
-    final database = createTestDatabase();
-    addTearDown(database.close);
-    final container = createTestContainer(database);
-    final repository = repositoryOf(container);
-    final actions = container.read(libraryActionsProvider);
-
-    await repository.saveNote(noteHolding('espresso', 'descaler'));
-    final notebookId = (await actions.addNotebook('Work'))!;
-    await actions.setNotebook('espresso', notebookId);
-
-    container
-        .read(searchScopeProvider.notifier)
-        .set(SearchScope.notebook(notebookId));
-    container.read(searchProvider.notifier).search('descaler');
-    final narrowed = await container.read(searchProvider.future);
-    expect(narrowed.passages.map((p) => p.noteId), contains('espresso'));
-
-    await actions.removeNotebook(notebookId);
-
-    final notes = await repository.listNotes();
-    final ids = notes.getOrElse((f) => throw f.userMessage).map((n) => n.id);
-    expect(ids, contains('espresso'));
-
-    final after = await container.read(searchProvider.future);
-    expect(
-      after.passages.map((p) => p.noteId),
-      contains('espresso'),
-      reason:
-          'the scope still points at a deleted notebook, so the search finds nothing '
-          'while every note is present',
-    );
-  });
-
   test('the last note losing the tag a search is narrowed to', () async {
     final database = createTestDatabase();
     addTearDown(database.close);
@@ -80,34 +46,30 @@ void main() {
     );
   });
 
-  test(
-    'the scope in force is what the control shows and the search uses',
-    () async {
-      final database = createTestDatabase();
-      addTearDown(database.close);
-      final container = createTestContainer(database);
-      final repository = repositoryOf(container);
-      final actions = container.read(libraryActionsProvider);
+  test('the scope in force widens when the tag it names is gone', () async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final container = createTestContainer(database);
+    final repository = repositoryOf(container);
+    final actions = container.read(libraryActionsProvider);
 
-      await repository.saveNote(noteHolding('espresso', 'descaler'));
-      final notebookId = (await actions.addNotebook('Work'))!;
-      await actions.setNotebook('espresso', notebookId);
-      container
-          .read(searchScopeProvider.notifier)
-          .set(SearchScope.notebook(notebookId));
+    await repository.saveNote(noteHolding('espresso', 'descaler'));
+    await actions.setTags('espresso', ['kitchen']);
+    container
+        .read(searchScopeProvider.notifier)
+        .set(SearchScope.tag('kitchen'));
 
-      await container.read(notebooksProvider.future);
-      expect(container.read(effectiveScopeProvider).isNarrowed, isTrue);
+    await container.read(allTagsProvider.future);
+    expect(container.read(effectiveScopeProvider).isNarrowed, isTrue);
 
-      await actions.removeNotebook(notebookId);
-      await container.read(notebooksProvider.future);
+    await actions.setTags('espresso', const <String>[]);
+    await container.read(allTagsProvider.future);
 
-      expect(container.read(searchScopeProvider), isA<NotebookScope>());
-      expect(
-        container.read(effectiveScopeProvider),
-        SearchScope.all,
-        reason: 'nothing may narrow a search to something that does not exist',
-      );
-    },
-  );
+    expect(container.read(searchScopeProvider), isA<TagScope>());
+    expect(
+      container.read(effectiveScopeProvider),
+      SearchScope.all,
+      reason: 'nothing may narrow a search to something that does not exist',
+    );
+  });
 }

@@ -4,7 +4,7 @@ import 'dart:convert';
 
 const String notebookExportFormat = 'synapse-notebook';
 
-const int notebookExportFormatVersion = 1;
+const int notebookExportFormatVersion = 2;
 
 const String notebookExportAttachments = 'not-included';
 
@@ -18,7 +18,6 @@ class PortableNote {
     this.title = '',
     this.createdAt,
     this.tags = const <String>[],
-    this.notebookId,
     this.images = const <PortableImage>[],
     this.unreadableImages = 0,
   });
@@ -35,8 +34,6 @@ class PortableNote {
 
   final List<String> tags;
 
-  final String? notebookId;
-
   final List<PortableImage> images;
 
   final int unreadableImages;
@@ -50,7 +47,6 @@ class PortableNote {
       other.createdAt == createdAt &&
       other.updatedAt == updatedAt &&
       _listsEqual(other.tags, tags) &&
-      other.notebookId == notebookId &&
       _listsEqual(other.images, images) &&
       other.unreadableImages == unreadableImages;
 
@@ -62,7 +58,6 @@ class PortableNote {
     createdAt,
     updatedAt,
     Object.hashAll(tags),
-    notebookId,
     Object.hashAll(images),
     unreadableImages,
   );
@@ -103,34 +98,10 @@ class PortableImage {
   String toString() => 'PortableImage($id, $mimeType, ${byteLength}B)';
 }
 
-class PortableNotebook {
-  const PortableNotebook({required this.id, required this.name});
-
-  final String id;
-
-  final String name;
-
-  @override
-  bool operator ==(Object other) =>
-      other is PortableNotebook && other.id == id && other.name == name;
-
-  @override
-  int get hashCode => Object.hash(id, name);
-
-  @override
-  String toString() => 'PortableNotebook($id, "$name")';
-}
-
 class NotebookExport {
-  const NotebookExport({
-    required this.notes,
-    this.notebooks = const <PortableNotebook>[],
-    this.exportedAt,
-  });
+  const NotebookExport({required this.notes, this.exportedAt});
 
   final DateTime? exportedAt;
-
-  final List<PortableNotebook> notebooks;
 
   final List<PortableNote> notes;
 
@@ -138,8 +109,7 @@ class NotebookExport {
       notes.fold(0, (total, note) => total + note.images.length);
 
   @override
-  String toString() =>
-      'NotebookExport(${notes.length} notes, ${notebooks.length} notebooks)';
+  String toString() => 'NotebookExport(${notes.length} notes)';
 }
 
 class MissingExportField {
@@ -329,21 +299,6 @@ NotebookExportRead readNotebookExport(String text) {
     missing.add(const MissingExportField(field: 'exportedAt'));
   }
 
-  final notebooks = <PortableNotebook>[];
-  final notebooksJson = manifest['notebooks'];
-  if (!manifest.containsKey('notebooks')) {
-    missing.add(const MissingExportField(field: 'notebooks'));
-  } else if (notebooksJson is List) {
-    for (final entry in notebooksJson) {
-      if (entry is! Map) continue;
-      final notebook = Map<String, Object?>.from(entry);
-      final id = notebook['id'];
-      final name = notebook['name'];
-      if (id is! String || id.isEmpty) continue;
-      notebooks.add(PortableNotebook(id: id, name: name is String ? name : ''));
-    }
-  }
-
   final notesJson = manifest['notes'];
   if (notesJson is! List) {
     return const UnreadableNotebookExport(
@@ -409,7 +364,6 @@ NotebookExportRead readNotebookExport(String text) {
         createdAt: _date(note['createdAt']),
         updatedAt: updatedAt,
         tags: _strings(note['tags']),
-        notebookId: _string(note['notebookId']),
         images: images,
         unreadableImages: note['unreadableImages'] is int
             ? note['unreadableImages']! as int
@@ -428,11 +382,7 @@ NotebookExportRead readNotebookExport(String text) {
   }
 
   return ReadNotebookExport(
-    export: NotebookExport(
-      exportedAt: exportedAt,
-      notebooks: notebooks,
-      notes: notes,
-    ),
+    export: NotebookExport(exportedAt: exportedAt, notes: notes),
     missing: missing,
   );
 }
@@ -442,7 +392,6 @@ const List<String> _noteFields = [
   'createdAt',
   'updatedAt',
   'tags',
-  'notebookId',
   'images',
   'unreadableImages',
 ];
@@ -451,10 +400,10 @@ final DateTime _epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 
 const String _preamble = '''
 This file is a whole notebook in plain text. The manifest below lists every note
-with its title, its tags, its notebook and its timestamps; the notes themselves
-follow it in the same order, one markdown document each. Images are named in the
-manifest with their media type and size but are not included: their bytes stay in
-the app that wrote them.''';
+with its title, its tags and its timestamps; the notes themselves follow it in the
+same order, one markdown document each. Images are named in the manifest with
+their media type and size but are not included: their bytes stay in the app that
+wrote them.''';
 
 final RegExp _headerLine = RegExp(r'^<!--\s*([A-Za-z-]+):\s*(.*?)\s*-->$');
 final RegExp _fenceLine = RegExp(r'^(`{3,})(.*)$');
@@ -479,10 +428,6 @@ String _manifestJson(NotebookExport export) {
     'exportedAt': export.exportedAt == null
         ? null
         : _timestamp(export.exportedAt!),
-    'notebooks': [
-      for (final notebook in export.notebooks)
-        {'id': notebook.id, 'name': notebook.name},
-    ],
     'notes': [
       for (final note in export.notes)
         <String, Object?>{
@@ -493,7 +438,6 @@ String _manifestJson(NotebookExport export) {
               : _timestamp(note.createdAt!),
           'updatedAt': _timestamp(note.updatedAt),
           'tags': note.tags,
-          'notebookId': note.notebookId,
           'images': [
             for (final image in note.images)
               <String, Object?>{
@@ -536,8 +480,6 @@ List<String> _strings(Object? value) {
       if (entry is String) entry,
   ];
 }
-
-String? _string(Object? value) => value is String ? value : null;
 
 bool _listsEqual<T>(List<T> a, List<T> b) {
   if (identical(a, b)) return true;

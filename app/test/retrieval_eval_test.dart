@@ -65,7 +65,7 @@ void main() {
       database: database,
       providerId: embedder.providerId,
     );
-    final loaded = await DemoNotebook(
+    final loaded = await DemoNotes(
       repository: repository,
       indexer: NoteIndexer(
         repository: repository,

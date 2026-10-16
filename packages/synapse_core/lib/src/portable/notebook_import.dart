@@ -20,13 +20,10 @@ enum ConflictChoice { keepLocal, replaceLocal }
 class NotebookImportPlan {
   const NotebookImportPlan({
     required this.notes,
-    this.notebooks = const <PortableNotebook>[],
     this.missing = const <MissingExportField>[],
   });
 
   final List<PlannedImportNote> notes;
-
-  final List<PortableNotebook> notebooks;
 
   final List<MissingExportField> missing;
 
@@ -88,7 +85,6 @@ NotebookImportPlan planNotebookImport({
           },
         ),
     ],
-    notebooks: from.notebooks,
     missing: missing.toList(growable: false),
   );
 }
@@ -96,7 +92,6 @@ NotebookImportPlan planNotebookImport({
 bool _isSameNote(PortableNote local, PortableNote incoming) {
   if (local.title != incoming.title) return false;
   if (local.body != incoming.body) return false;
-  if (local.notebookId != incoming.notebookId) return false;
   return _folded(local.tags).difference(_folded(incoming.tags)).isEmpty &&
       _folded(incoming.tags).difference(_folded(local.tags)).isEmpty;
 }

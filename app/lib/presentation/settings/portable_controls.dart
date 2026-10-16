@@ -165,9 +165,9 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
         const SizedBox(height: SynapseSpacing.sm),
         Text(
           'Your notebook leaves as one plain-text file: every note\'s own '
-          'markdown, with a manifest holding its tags, its notebook and its '
-          'timestamps. Images are named in that manifest with their size but '
-          'are not included, so the file stays readable and stays small.',
+          'markdown, with a manifest holding its tags and its timestamps. '
+          'Images are named in that manifest with their size but are not '
+          'included, so the file stays readable and stays small.',
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: SynapseSpacing.sm),
@@ -330,19 +330,17 @@ class _ExportInventory extends ConsumerWidget {
     if (inventory.hasError) {
       return InlineNotice(
         tone: NoticeTone.error,
-        message: 'Could not read your notebook: ${inventory.error}',
+        message: 'Could not read your notes: ${inventory.error}',
       );
     }
 
     final value = inventory.value;
     if (value == null) {
-      return const InlineNotice(message: 'Reading your notebook…');
+      return const InlineNotice(message: 'Reading your notes…');
     }
 
     return InlineNotice(
-      message:
-          'This would export ${_count(value.notes, 'note')}'
-          '${value.notebooks == 0 ? '.' : ' in ${_count(value.notebooks, 'notebook')}.'}',
+      message: 'This would export ${_count(value.notes, 'note')}.',
     );
   }
 }

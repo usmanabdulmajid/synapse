@@ -30,10 +30,6 @@ class _FailsToReadTheLibrary extends DriftNoteRepository {
     : super(database: database, embeddingProviderId: 'test-embedder');
 
   @override
-  Future<Result<List<Notebook>>> listNotebooks() async =>
-      const Err(StorageFailure('library unavailable'));
-
-  @override
   Future<Result<List<Tag>>> listTags() async =>
       const Err(StorageFailure('library unavailable'));
 }
@@ -94,22 +90,6 @@ void main() {
   );
 
   test(
-    'moving a note between notebooks keeps it searchable, and unfiling too',
-    () async {
-      container.read(searchProvider.notifier).search('descaler');
-      await container.read(searchProvider.future);
-
-      final actions = container.read(libraryActionsProvider);
-      final notebook = await actions.addNotebook('Work');
-      await actions.setNotebook('espresso', notebook);
-      await actions.setNotebook('espresso', null);
-
-      final after = await container.read(searchProvider.future);
-      expect(after.passages.map((p) => p.noteId), contains('espresso'));
-    },
-  );
-
-  test(
     'a tag change while narrowed keeps the result inside the scope',
     () async {
       container.read(searchProvider.notifier).search('descaler');
@@ -134,14 +114,11 @@ void main() {
       addTearDown(database.close);
       final failing = _FailsToReadTheLibrary(database);
 
-      final notebooks = await failing.listNotebooks();
-      expect(notebooks.isErr, isTrue);
-      expect(notebooks.failureOrNull, isA<StorageFailure>());
-
       final tags = await failing.listTags();
       expect(tags.isErr, isTrue);
+      expect(tags.failureOrNull, isA<StorageFailure>());
 
-      final state = AsyncValue<List<Notebook>>.error(
+      final state = AsyncValue<List<Tag>>.error(
         'Could not read your notes. Restart the app.',
         StackTrace.empty,
       );
