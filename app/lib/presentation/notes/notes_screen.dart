@@ -13,6 +13,7 @@ import '../../domain/note_sharing.dart';
 import '../../injection.dart';
 import '../notebook/library_providers.dart';
 import '../notebook/notes_providers.dart';
+import '../notebook/save_failure_notice.dart';
 import '../notebook/startup_providers.dart';
 import 'note_delete.dart';
 
@@ -41,6 +42,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
 
     return Column(
       children: [
+        const SaveFailureBanner(),
         if (!_sampleBannerDismissed)
           if (seeded.asData?.value case final count? when count > 0)
             _SampleNotesBanner(

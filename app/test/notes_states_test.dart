@@ -9,16 +9,35 @@ import 'package:synapse_app/domain/repositories.dart';
 
 import 'support/test_harness.dart';
 
+const StorageFailure _saveRefusal = StorageFailure(
+  'the note could not be written',
+);
+
 class AlwaysFailingRepository implements NoteRepository {
-  const AlwaysFailingRepository();
+  AlwaysFailingRepository({this.reads, this.failSaves = true});
+
+  final NoteRepository? reads;
+
+  bool failSaves;
+
+  int saveAttempts = 0;
 
   @override
   Future<Result<List<Note>>> listNotes() async =>
+      reads?.listNotes() ??
       const Err(StorageFailure('the notes table could not be read'));
 
   @override
   Future<Result<Note>> getNote(String id) async =>
+      reads?.getNote(id) ??
       const Err(StorageFailure('the note could not be read'));
+
+  @override
+  Future<Result<Note>> saveNote(Note note) async {
+    saveAttempts++;
+    if (failSaves) return const Err(_saveRefusal);
+    return reads?.saveNote(note) ?? const Err(_saveRefusal);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -54,11 +73,7 @@ void main() {
       final database = createTestDatabase();
       addTearDown(database.close);
 
-      await pumpApp(
-        tester,
-        database,
-        repository: const AlwaysFailingRepository(),
-      );
+      await pumpApp(tester, database, repository: AlwaysFailingRepository());
 
       expect(find.text('Something went wrong'), findsOneWidget);
       expect(
@@ -109,7 +124,7 @@ void main() {
         tester,
         database,
         initialLocation: '/notes/probe',
-        repository: const AlwaysFailingRepository(),
+        repository: AlwaysFailingRepository(),
       );
 
       expect(find.text('Something went wrong'), findsOneWidget);

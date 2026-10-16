@@ -21,12 +21,51 @@ import '../notebook/note_attachments.dart';
 import '../notebook/note_library.dart';
 import '../notebook/note_tag_picker.dart';
 import '../notebook/notes_providers.dart';
+import '../notebook/save_failure_notice.dart';
 import '../notebook/related_notes_region.dart';
 import '../notes/note_delete.dart';
 import 'note_editing_toolbar.dart';
 import 'note_inline_image.dart';
 
 const Key noteBodyField = Key('note-body');
+
+const Key saveStatusNotice = Key('note-save-status');
+
+sealed class SaveOutcome {
+  const factory SaveOutcome.saved() = NoteSaved;
+
+  const factory SaveOutcome.failed(String reason) = NoteSaveFailed;
+
+  const factory SaveOutcome.nothingToSave() = NothingToSave;
+}
+
+class NoteSaved implements SaveOutcome {
+  const NoteSaved();
+}
+
+class NoteSaveFailed implements SaveOutcome {
+  const NoteSaveFailed(this.reason);
+
+  final String reason;
+}
+
+class NothingToSave implements SaveOutcome {
+  const NothingToSave();
+}
+
+String saveStatusMessage(SaveOutcome outcome) => switch (outcome) {
+  NoteSaved() => 'Saved to your notebook.',
+  NoteSaveFailed() =>
+    'Your note could not be saved. Your text is still here — try again.',
+  NothingToSave() => '',
+};
+
+bool saveStatusIsSuccess(SaveOutcome outcome) => outcome is NoteSaved;
+
+bool saveStatusAllowsLeaving(SaveOutcome outcome) => outcome is! NoteSaveFailed;
+
+NoticeTone saveStatusTone(SaveOutcome outcome) =>
+    saveStatusIsSuccess(outcome) ? NoticeTone.success : NoticeTone.error;
 
 enum _NoteMenuAction { read, edit, delete }
 
@@ -70,6 +109,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   bool _reading = false;
 
+  SaveOutcome? _saveNotice;
+
   bool _showsEscapingHint = true;
 
   @override
@@ -98,9 +139,31 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   Future<void> _flushOnLeave() async {
+    final noteId = _note?.id;
+    if (noteId == null) return;
+
+    final SaveFailureNotice recorder;
     try {
-      await _save();
-    } catch (_) {}
+      recorder = ref.read(saveFailureNoticeProvider.notifier);
+    } on Object {
+      return;
+    }
+    SaveOutcome outcome;
+    try {
+      outcome = await _write();
+    } on Object {
+      outcome = const SaveOutcome.failed('the write did not complete');
+    }
+    try {
+      switch (outcome) {
+        case NoteSaveFailed(:final reason):
+          recorder.reportFailure(noteId: noteId, reason: reason);
+        case NoteSaved():
+          recorder.clear();
+        case NothingToSave():
+          break;
+      }
+    } on Object {}
   }
 
   @override
@@ -155,6 +218,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   void _adopt(Note note) {
     _note = note;
+
+    ref.read(saveFailureNoticeProvider.notifier).clear();
     _title.text = note.title;
     _editorBody?.dispose();
     final editorBody = EditorBody.open(note.body);
@@ -206,6 +271,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   void _scheduleSave() {
     if (_state != _LoadState.ready) return;
     _debounce?.cancel();
+
+    if (_saveNotice != null) setState(() => _saveNotice = null);
     _debounce = Timer(const Duration(milliseconds: 600), _save);
   }
 
@@ -220,12 +287,26 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     setState(() => _reading = true);
   }
 
-  Future<void> _save() async {
+  Future<SaveOutcome> _save() async {
+    final outcome = await _write();
+    final noteId = _note?.id;
+    if (mounted) {
+      setState(() => _saveNotice = outcome);
+      if (noteId != null && outcome is NoteSaved) {
+        ref.read(saveFailureNoticeProvider.notifier).clear();
+      }
+    }
+    return outcome;
+  }
+
+  Future<SaveOutcome> _write() async {
     final note = _note;
-    if (note == null) return;
+    if (note == null) return const SaveOutcome.nothingToSave();
 
     final body = _bodyText;
-    if (note.title == _title.text && note.body == body) return;
+    if (note.title == _title.text && note.body == body) {
+      return const SaveOutcome.nothingToSave();
+    }
 
     final container = ref.container;
     final updated = Note(
@@ -235,7 +316,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       updatedAt: DateTime.now(),
       createdAt: note.createdAt,
     );
-    await container.read(noteRepositoryProvider).saveNote(updated);
+    final result = await container
+        .read(noteRepositoryProvider)
+        .saveNote(updated);
+    if (result.failureOrNull case final failure?) {
+      return SaveOutcome.failed(failure.userMessage);
+    }
     _note = updated;
 
     requestReindex(
@@ -245,17 +331,20 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     );
 
     await container.read(notesProvider.notifier).reload();
+    return const SaveOutcome.saved();
   }
 
   Future<void> _saveAndClose() async {
     _debounce?.cancel();
-    await _save();
+    final outcome = await _save();
     if (!mounted) return;
-
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(const NotesListDestination().location);
+    if (saveStatusAllowsLeaving(outcome)) {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(const NotesListDestination().location);
+      }
+      return;
     }
   }
 
@@ -354,6 +443,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           reading: _reading,
           showsEscapingHint: _showsEscapingHint,
           inlineImageFailure: _inlineImageFailure,
+          saveNotice: _saveNotice,
           onDismissEscapingHint: () =>
               setState(() => _showsEscapingHint = false),
 
@@ -414,6 +504,7 @@ class _EditorBody extends ConsumerStatefulWidget {
     this.reading = false,
     this.showsEscapingHint = false,
     this.inlineImageFailure = '',
+    this.saveNotice,
     this.onDismissEscapingHint,
   });
 
@@ -433,6 +524,8 @@ class _EditorBody extends ConsumerStatefulWidget {
   final bool showsEscapingHint;
 
   final String inlineImageFailure;
+
+  final SaveOutcome? saveNotice;
 
   final VoidCallback? onDismissEscapingHint;
 
@@ -753,6 +846,16 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
               key: inlineImageFailureNotice,
               tone: NoticeTone.error,
               message: widget.inlineImageFailure,
+            ),
+          ],
+
+          if (saveStatusMessage(widget.saveNotice ?? const NothingToSave())
+              case final message when message.isNotEmpty) ...[
+            const SizedBox(height: SynapseSpacing.sm),
+            InlineNotice(
+              key: saveStatusNotice,
+              tone: saveStatusTone(widget.saveNotice!),
+              message: message,
             ),
           ],
           const SizedBox(height: SynapseSpacing.md),
