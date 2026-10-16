@@ -23,7 +23,11 @@ export DART_SUPPRESS_ANALYTICS=true CI=true
 
 TARGET="$(dirname "$APP_DIR/build/web")/$(basename "$APP_DIR/build/web")-ablated"
 
+# `--no-web-resources-cdn` matters: without it the app fetches CanvasKit from
+# gstatic at run time, and a network interruption then reads as a glass that
+# shows nothing. The build it is compared against must use the same flag.
 flutter build web --release \
+  --no-web-resources-cdn \
   --dart-define=synapse.glass=true \
   --output="$TARGET"
 

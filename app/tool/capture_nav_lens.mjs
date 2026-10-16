@@ -699,12 +699,14 @@ try {
       // a band with no backdrop in it, which is not a fact about the glass.
       !rendered ? `${theme}: the glass never rendered in four captures` :
       !hasBackdrop
-        ? `${theme}: no backdrop behind the bar at any candidate height, so the ` +
-          `glass cannot be measured — the ablated band is flat at ` +
-          `${withoutGlass.mean.toFixed(2)}/255 mean edge energy. Cards are ` +
-          `mostly empty paper below their text, and the bar sits over that ` +
-          `emptiness at most scroll positions. This is not a survival figure and ` +
-          `must not be read as one`
+        ? `${theme}: the ablated band is flat at ` +
+          `${withoutGlass.mean.toFixed(2)}/255, so there is nothing to measure ` +
+          `the glass against — and the likeliest reason is that the page did not ` +
+          `render at all, not that the backdrop is empty. CanvasKit is fetched ` +
+          `from gstatic unless the build is made with --no-web-resources-cdn, so ` +
+          `a network interruption produces a blank page and a flat band. Build ` +
+          `both sides offline and re-run rather than reading this as a survival ` +
+          `figure`
         :
       `the same band of the same page, in the same window and theme, from two ` +
         `builds that differ only in whether the glass is drawn: through the ` +
