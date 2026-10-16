@@ -3,6 +3,7 @@ library;
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
@@ -15,6 +16,11 @@ Finder searchField() => find.byWidgetPredicate(
       widget is TextField &&
       widget.decoration?.labelText == 'Search your notes',
 );
+
+Future<void> revealTags(WidgetTester tester) async {
+  await tester.tap(find.widgetWithIcon(TextButton, LucideIcons.tag));
+  await tester.pumpAndSettle();
+}
 
 Finder tagField() => find.byWidgetPredicate(
   (widget) =>
@@ -122,6 +128,7 @@ void main() {
       final database = await seedTwo();
 
       await pumpApp(tester, database, initialLocation: '/notes/espresso');
+      await revealTags(tester);
 
       await tester.enterText(tagField(), 'kitchen');
       await tester.pump();
@@ -158,6 +165,7 @@ void main() {
       await seedTags(database, 'espresso', ['kitchen']);
 
       await pumpApp(tester, database, initialLocation: '/notes/espresso');
+      await revealTags(tester);
 
       final chip = find.widgetWithText(FilterChip, '#kitchen');
       expect(chip, findsOneWidget);

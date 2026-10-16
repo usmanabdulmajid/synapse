@@ -35,26 +35,18 @@ Future<void> setKeyboard(WidgetTester tester, {required bool up}) async {
 
 Rect bodyFieldRect(WidgetTester tester) => tester.getRect(editorBodyField());
 
-RenderEditable bodyRenderEditable(WidgetTester tester, String body) {
-  RenderEditable? found;
-  void visit(RenderObject node) {
-    if (found != null) return;
-    if (node is RenderEditable && node.text?.toPlainText() == body) {
-      found = node;
-      return;
-    }
-    node.visitChildren(visit);
-  }
+ScrollPosition pagePosition(WidgetTester tester) =>
+    Scrollable.of(tester.element(editorBodyField())).position;
 
-  visit(tester.binding.renderViews.first);
-  if (found == null) {
-    throw StateError('no RenderEditable holding the note body was found');
-  }
-  return found!;
-}
+EditableText bodyEditable(WidgetTester tester) => tester.widget<EditableText>(
+  find.descendant(of: editorBodyField(), matching: find.byType(EditableText)),
+);
 
-Rect caretRect(WidgetTester tester, String body) {
-  final editable = bodyRenderEditable(tester, body);
+TextEditingController bodyController(WidgetTester tester) =>
+    bodyEditable(tester).controller;
+
+Rect caretRect(WidgetTester tester) {
+  final editable = bodyRenderEditable(tester);
   final selection = editable.selection;
   if (selection == null) {
     throw StateError('the body field holds no selection to draw a caret for');
@@ -63,21 +55,48 @@ Rect caretRect(WidgetTester tester, String body) {
   return MatrixUtils.transformRect(editable.getTransformTo(null), local);
 }
 
+RenderEditable bodyRenderEditable(WidgetTester tester) {
+  final root = tester.renderObject(
+    find.descendant(of: editorBodyField(), matching: find.byType(EditableText)),
+  );
+  RenderEditable? found;
+  void visit(RenderObject node) {
+    if (found != null) return;
+    if (node is RenderEditable) {
+      found = node;
+      return;
+    }
+    node.visitChildren(visit);
+  }
+
+  if (root is RenderEditable) return root;
+  root.visitChildren(visit);
+  if (found == null) {
+    throw StateError('no RenderEditable under the note body was found');
+  }
+  return found!;
+}
+
 Future<void> focusBodyAtEnd(WidgetTester tester, String body) async {
-  await tester.tap(editorBodyField());
+  await tester.showKeyboard(editorBodyField());
   await tester.pump();
-  final controller = tester.widget<TextField>(editorBodyField()).controller!;
-  controller.selection = TextSelection.collapsed(offset: body.length);
+  bodyController(tester).selection = TextSelection.collapsed(
+    offset: body.length,
+  );
   await tester.pump();
 }
 
 Future<void> focusBodyAtStart(WidgetTester tester) async {
-  await tester.tap(editorBodyField());
+  await tester.showKeyboard(editorBodyField());
   await tester.pump();
-  final controller = tester.widget<TextField>(editorBodyField()).controller!;
-  controller.selection = const TextSelection.collapsed(offset: 0);
+  bodyController(tester).selection = const TextSelection.collapsed(offset: 0);
   await tester.pump();
 }
+
+String longNote() => List.generate(
+  40,
+  (i) => 'Line ${i + 1} of a note that is far too long to fit.',
+).join('\n');
 
 void main() {
   testWidgets('a short note stays visible above the keyboard', (tester) async {
@@ -104,13 +123,13 @@ void main() {
 
     expect(
       field.height,
-      greaterThanOrEqualTo(SynapseSizing.barLg),
+      greaterThanOrEqualTo(SynapseSizing.tapTargetMin),
       reason:
-          'the body field must keep at least a bar of height above the '
-          'keyboard, not collapse to ${field.height}',
+          'the body field must keep a tap target of height above the keyboard, '
+          'not collapse to ${field.height}',
     );
 
-    final caret = caretRect(tester, body);
+    final caret = caretRect(tester);
     expect(
       caret.bottom,
       lessThanOrEqualTo(_visibleBottom),
@@ -118,17 +137,21 @@ void main() {
           'the caret must be above the keyboard; it ends at ${caret.bottom} '
           'and the keyboard starts at $_visibleBottom',
     );
+
+    expect(
+      pagePosition(tester).pixels,
+      0,
+      reason:
+          'a note that fits above the keyboard has nothing to reveal, so the '
+          'page must not have moved',
+    );
   });
 
-  testWidgets('a note long enough to scroll keeps the caret visible', (
+  testWidgets('a long note keeps the caret visible, by moving the page', (
     tester,
   ) async {
     usePhoneScreen(tester);
-
-    final body = List.generate(
-      40,
-      (i) => 'Line ${i + 1} of a note that is far too long to fit.',
-    ).join('\n');
+    final body = longNote();
 
     final database = createTestDatabase();
     addTearDown(database.close);
@@ -136,16 +159,24 @@ void main() {
 
     await pumpApp(tester, database, initialLocation: '/notes/long');
     await focusBodyAtEnd(tester, body);
+
+    final fieldBefore = bodyFieldRect(tester);
+    final caretBefore = caretRect(tester);
+
+    expect(
+      caretBefore.bottom,
+      greaterThan(_visibleBottom),
+      reason:
+          'the end of this note starts behind where the keyboard will be, so '
+          'there is something for the reveal to do; it ends at '
+          '${caretBefore.bottom}',
+    );
+    expect(pagePosition(tester).pixels, 0);
+
     await setKeyboard(tester, up: true);
 
     final field = bodyFieldRect(tester);
-    expect(
-      field.bottom,
-      lessThanOrEqualTo(_visibleBottom),
-      reason: 'the body field must not reach behind the keyboard',
-    );
-
-    final caret = caretRect(tester, body);
+    final caret = caretRect(tester);
     expect(
       caret.bottom,
       lessThanOrEqualTo(_visibleBottom),
@@ -159,16 +190,27 @@ void main() {
       greaterThanOrEqualTo(field.top),
       reason: 'the caret must be inside the field, not scrolled off its top',
     );
+    expect(
+      pagePosition(tester).pixels,
+      greaterThan(0),
+      reason:
+          'the page is the only scrollable with extent, so the page offset is '
+          'the evidence that the reveal ran',
+    );
+    expect(
+      field.top,
+      lessThan(fieldBefore.top),
+      reason:
+          "the note's own box has to move with the inset: it was at "
+          '${fieldBefore.top} and is now at ${field.top}',
+    );
   });
 
-  testWidgets('dismissing the keyboard leaves the field where it was', (
+  testWidgets('the caret at the start of a long note is left where it is', (
     tester,
   ) async {
     usePhoneScreen(tester);
-    final body = List.generate(
-      40,
-      (i) => 'Line ${i + 1} of a note that is far too long to fit.',
-    ).join('\n');
+    final body = longNote();
 
     final database = createTestDatabase();
     addTearDown(database.close);
@@ -176,9 +218,62 @@ void main() {
 
     await pumpApp(tester, database, initialLocation: '/notes/long');
     await focusBodyAtStart(tester);
+    final caretBefore = caretRect(tester);
+
+    await setKeyboard(tester, up: true);
+
+    final caret = caretRect(tester);
+    expect(
+      caret.top,
+      greaterThanOrEqualTo(0),
+      reason:
+          'the first line must still be on the screen; it starts at '
+          '${caret.top} with the keyboard up, so the page was scrolled past '
+          'it',
+    );
+    expect(
+      caret.top,
+      lessThan(_visibleBottom),
+      reason:
+          'the line being read must still be in the visible area, which ends '
+          'at $_visibleBottom; it starts at ${caret.top}',
+    );
+    expect(
+      pagePosition(tester).pixels,
+      lessThan(pagePosition(tester).maxScrollExtent),
+      reason: 'the reader must not be parked at the end of the note',
+    );
+    expect(
+      caretBefore.bottom,
+      lessThan(_visibleBottom),
+      reason:
+          'the first line started above the inset line, so there was '
+          'nothing to reveal in the first place',
+    );
+  });
+
+  testWidgets('dismissing the keyboard leaves the field where it was', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    final body = longNote();
+
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(database, id: 'long', title: 'Long note', body: body);
+
+    await pumpApp(tester, database, initialLocation: '/notes/long');
+    await focusBodyAtEnd(tester, body);
 
     final before = bodyFieldRect(tester).top;
     await setKeyboard(tester, up: true);
+
+    expect(
+      bodyFieldRect(tester).top,
+      lessThan(before),
+      reason:
+          'the keyboard must have lifted the note for the settle to undo it',
+    );
     await setKeyboard(tester, up: false);
     final after = bodyFieldRect(tester).top;
 
@@ -189,5 +284,6 @@ void main() {
           'the editor must not jump when the keyboard comes and goes; the field '
           'started at $before and came back to $after',
     );
+    expect(pagePosition(tester).pixels, 0);
   });
 }

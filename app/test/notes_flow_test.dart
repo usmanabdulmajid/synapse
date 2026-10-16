@@ -29,10 +29,7 @@ Finder editorTitleField() => find.byWidgetPredicate(
       widget is TextField && widget.decoration?.labelText == 'Note title',
 );
 
-Finder editorBodyField() => find.byWidgetPredicate(
-  (widget) =>
-      widget is TextField && widget.decoration?.labelText == 'Note body',
-);
+Finder editorBodyField() => find.byKey(noteBodyField);
 
 DriftNoteRepository repositoryFor(AppDatabase database) => DriftNoteRepository(
   database: database,
@@ -66,6 +63,24 @@ Finder cardTitled(String title) => find.byWidgetPredicate(
 Future<void> settleSave(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 650));
   await tester.pump(const Duration(milliseconds: 50));
+}
+
+Future<void> closeEditor(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Close note'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.pump(const Duration(milliseconds: 50));
+}
+
+Future<void> openEditorMenu(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('More note actions'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> chooseEditorAction(WidgetTester tester, String label) async {
+  await openEditorMenu(tester);
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
 }
 
 Future<void> startNewNote(WidgetTester tester) async {
@@ -122,10 +137,7 @@ void main() {
       );
       await settleSave(tester);
 
-      await tester.tap(find.byTooltip('Save and close'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.pump(const Duration(milliseconds: 50));
+      await closeEditor(tester);
 
       expect(locationOf(tester), '/notes');
       expect(cardTitled('Bike chain'), findsOneWidget);
@@ -180,10 +192,7 @@ void main() {
       final stored = await repositoryFor(database).getNote('probe');
       expect(stored.valueOrNull!.body, 'Now it says more.');
 
-      await tester.tap(find.byTooltip('Save and close'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.pump(const Duration(milliseconds: 50));
+      await closeEditor(tester);
 
       expect(locationOf(tester), '/notes');
       expect(cardTitled('Probe note'), findsOneWidget);
@@ -264,8 +273,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(locationOf(tester), '/notes/probe');
 
-      await tester.tap(find.byTooltip('Delete note'));
-      await tester.pump();
+      await chooseEditorAction(tester, 'Delete note');
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Delete this note?'), findsOneWidget);
@@ -293,8 +301,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      await tester.tap(find.byTooltip('Delete note'));
-      await tester.pump();
+      await chooseEditorAction(tester, 'Delete note');
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('Delete'));
       await tester.pump();

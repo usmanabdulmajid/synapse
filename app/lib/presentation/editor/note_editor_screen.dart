@@ -3,6 +3,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,11 +14,16 @@ import '../../design/design.dart';
 import '../../domain/entities.dart';
 import '../../injection.dart';
 import '../notebook/indexing_providers.dart';
+import '../notebook/library_providers.dart';
 import '../notebook/note_attachments.dart';
 import '../notebook/note_library.dart';
 import '../notebook/notes_providers.dart';
 import '../notebook/related_notes_region.dart';
 import '../notes/note_delete.dart';
+
+const Key noteBodyField = Key('note-body');
+
+enum _NoteMenuAction { read, edit, delete }
 
 class NoteEditorScreen extends ConsumerStatefulWidget {
   const NoteEditorScreen({
@@ -226,38 +232,45 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     context.go(const NotesListDestination().location);
   }
 
+  void _onMenuAction(_NoteMenuAction action) {
+    switch (action) {
+      case _NoteMenuAction.read:
+      case _NoteMenuAction.edit:
+        unawaited(_toggleReading());
+      case _NoteMenuAction.delete:
+        unawaited(_delete());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: Navigator.canPop(context)
-            ? IconButton(
-                icon: const Icon(LucideIcons.arrow_left),
-                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                onPressed: () => Navigator.maybePop(context),
-              )
-            : null,
-        title: Text(_appBarTitle),
+        leading: IconButton(
+          icon: const Icon(LucideIcons.arrow_left),
+          tooltip: 'Close note',
+          onPressed: _saveAndClose,
+        ),
+
         actions: [
-          if (!NoteEditorScreen.isNew(widget.noteId))
-            IconButton(
-              icon: const Icon(LucideIcons.trash),
-
-              tooltip: 'Delete note',
-              onPressed: _state == _LoadState.ready ? _delete : null,
-            ),
-
           if (_state == _LoadState.ready)
-            IconButton(
-              icon: Icon(_reading ? LucideIcons.pencil : LucideIcons.eye),
-              tooltip: _reading ? 'Edit the note' : 'Read the note',
-              onPressed: _toggleReading,
+            PopupMenuButton<_NoteMenuAction>(
+              icon: const Icon(LucideIcons.ellipsis_vertical),
+
+              tooltip: 'More note actions',
+              onSelected: _onMenuAction,
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: _reading ? _NoteMenuAction.edit : _NoteMenuAction.read,
+                  child: Text(_reading ? 'Edit note' : 'Read note'),
+                ),
+
+                const PopupMenuItem(
+                  value: _NoteMenuAction.delete,
+                  child: Text('Delete note'),
+                ),
+              ],
             ),
-          IconButton(
-            icon: const Icon(LucideIcons.check),
-            tooltip: 'Save and close',
-            onPressed: _saveAndClose,
-          ),
         ],
       ),
       body: switch (_state) {
@@ -286,13 +299,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         ),
       },
     );
-  }
-
-  String get _appBarTitle {
-    if (_state != _LoadState.ready) return 'Note';
-    if (_title.text.trim().isEmpty) return 'Untitled note';
-
-    return _reading ? 'Read note' : 'Edit note';
   }
 }
 
@@ -353,12 +359,16 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
     final rising = inset > _lastInset;
     _lastInset = inset;
     final wasFocused = _bodyFocus.hasFocus;
+
+    if (rising && wasFocused) {
+      final note = _noteKey.currentContext;
+      _pageBeforeKeyboard ??= note == null
+          ? null
+          : Scrollable.maybeOf(note)?.position.pixels;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (rising && wasFocused) {
-        final note = _noteKey.currentContext;
-        final page = note == null ? null : Scrollable.maybeOf(note);
-        _pageBeforeKeyboard ??= page?.position.pixels;
         _revealNote();
       } else if (!rising) {
         _settleNote();
@@ -396,10 +406,11 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
 
     final media = MediaQueryData.fromView(View.of(context));
     final visibleBottom = media.size.height - media.viewInsets.bottom;
-    final overlap =
-        noteBox.localToGlobal(Offset.zero).dy +
-        noteBox.size.height -
-        visibleBottom;
+
+    final line =
+        _caretBottom() ??
+        (noteBox.localToGlobal(Offset.zero).dy + noteBox.size.height);
+    final overlap = line - visibleBottom;
     if (overlap <= 0) return;
     final position = page.position;
     final target = (position.pixels + overlap).clamp(
@@ -410,101 +421,124 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
     page.position.jumpTo(target);
   }
 
+  double? _caretBottom() {
+    final root = _noteKey.currentContext?.findRenderObject();
+    if (root == null) return null;
+    RenderEditable? found;
+    void visit(RenderObject node) {
+      if (found != null) return;
+      if (node is RenderEditable) {
+        found = node;
+        return;
+      }
+      node.visitChildren(visit);
+    }
+
+    if (root is RenderEditable) {
+      found = root;
+    } else {
+      root.visitChildren(visit);
+    }
+    final editable = found;
+    if (editable == null) return null;
+    final selection = editable.selection;
+    if (selection == null) return null;
+    final local = editable.getLocalRectForCaret(selection.extent);
+    return MatrixUtils.transformRect(
+      editable.getTransformTo(null),
+      local,
+    ).bottom;
+  }
+
   @override
   Widget build(BuildContext context) {
     final reading = this.reading;
-    return Padding(
+    final theme = Theme.of(context);
+    final colors = context.synapseColors;
+    return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.lg),
-      child: LayoutBuilder(
-        builder: (context, page) {
-          final room = page.maxHeight;
-          final noteHeight = room < SynapseSizing.noteMax
-              ? room
-              : SynapseSizing.noteMax;
-          return SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: page.maxHeight),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (reading && showsEscapingHint)
-                    _EscapingHint(onDismiss: onDismissEscapingHint),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (reading && showsEscapingHint)
+            _EscapingHint(onDismiss: onDismissEscapingHint),
 
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: SynapseSizing.tapTargetMin,
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: SynapseSizing.tapTargetMin,
+            ),
+            child: reading
+                ? Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text.rich(
+                      renderedInline(title.text, _titleStyle(theme)),
                     ),
-                    child: reading
-                        ? Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text.rich(
-                              renderedInline(
-                                title.text,
-                                Theme.of(context).textTheme.titleLarge,
-                              ),
-                            ),
-                          )
-                        : TextField(
-                            controller: title,
+                  )
+                : TextField(
+                    controller: title,
 
-                            decoration: const InputDecoration(
-                              hintText: 'Title',
-                              labelText: 'Note title',
-                              border: InputBorder.none,
-                            ),
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                  ),
-                  const Divider(),
-                  if (highlightStart != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: SynapseSpacing.sm),
-                      child: Text(
-                        'Opened at the cited passage.',
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
+                    decoration: const InputDecoration(
+                      hintText: 'Title',
+                      labelText: 'Note title',
+                      border: InputBorder.none,
                     ),
-
-                  SizedBox(
-                    key: _noteKey,
-                    height: noteHeight,
-                    child: reading
-                        ? _RenderedNote(body: body.text)
-                        : TextField(
-                            controller: body,
-                            focusNode: _bodyFocus,
-                            maxLines: null,
-                            expands: true,
-                            textAlignVertical: TextAlignVertical.top,
-                            keyboardType: TextInputType.multiline,
-                            decoration: const InputDecoration(
-                              hintText: 'Write a note…',
-                              labelText: 'Note body',
-                              border: InputBorder.none,
-                            ),
-                          ),
+                    style: _titleStyle(theme),
                   ),
-                  const SizedBox(height: SynapseSpacing.md),
-
-                  NoteLibraryRegion(noteId: noteId),
-                  const SizedBox(height: SynapseSpacing.md),
-
-                  NoteAttachmentsRegion(
-                    noteId: noteId,
-                    noteTitle: title.text.trim().isEmpty ? null : title.text,
-                  ),
-                  const SizedBox(height: SynapseSpacing.md),
-
-                  RelatedNotesRegion(noteId: noteId),
-                  const _IndexStatusBar(),
-                ],
+          ),
+          const SizedBox(height: SynapseSpacing.sm),
+          if (highlightStart != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: SynapseSpacing.sm),
+              child: Text(
+                'Opened at the cited passage.',
+                style: theme.textTheme.labelSmall,
               ),
             ),
-          );
-        },
+
+          ConstrainedBox(
+            key: _noteKey,
+            constraints: const BoxConstraints(
+              minHeight: SynapseSizing.tapTargetMin,
+            ),
+            child: reading
+                ? _RenderedNote(body: body.text)
+                : TextField(
+                    key: noteBodyField,
+                    controller: body,
+                    focusNode: _bodyFocus,
+
+                    maxLines: null,
+                    keyboardType: TextInputType.multiline,
+                    decoration: const InputDecoration(
+                      hintText: 'Write a note…',
+                      labelText: 'Note body',
+                      border: InputBorder.none,
+                    ),
+
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+          ),
+          const SizedBox(height: SynapseSpacing.md),
+
+          _NoteMetadataRow(noteId: noteId),
+          const SizedBox(height: SynapseSpacing.md),
+
+          NoteAttachmentsRegion(
+            noteId: noteId,
+            noteTitle: title.text.trim().isEmpty ? null : title.text,
+          ),
+          const SizedBox(height: SynapseSpacing.md),
+
+          _RelatedNotesExpander(noteId: noteId),
+        ],
       ),
     );
   }
+
+  TextStyle? _titleStyle(ThemeData theme) =>
+      theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700);
 }
 
 class _RenderedNote extends StatelessWidget {
@@ -585,36 +619,133 @@ class _EditorMessage extends StatelessWidget {
   }
 }
 
-class _IndexStatusBar extends ConsumerWidget {
-  const _IndexStatusBar();
+class _NoteMetadataRow extends ConsumerStatefulWidget {
+  const _NoteMetadataRow({required this.noteId});
+
+  final String noteId;
+
+  @override
+  ConsumerState<_NoteMetadataRow> createState() => _NoteMetadataRowState();
+}
+
+class _NoteMetadataRowState extends ConsumerState<_NoteMetadataRow> {
+  bool _tagsExpanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tags = ref.watch(tagsOnNoteProvider(widget.noteId));
+    final count = tags.value?.length ?? 0;
+    final label = count == 0
+        ? 'Add tags'
+        : '$count tag${count == 1 ? '' : 's'}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: SynapseSizing.tapTargetMin,
+          ),
+          child: Row(
+            children: [
+              TextButton.icon(
+                onPressed: () => setState(() => _tagsExpanded = !_tagsExpanded),
+                icon: const Icon(LucideIcons.tag),
+                label: Text(label),
+              ),
+              const SizedBox(width: SynapseSpacing.sm),
+              _ImageCount(noteId: widget.noteId),
+              const Spacer(),
+
+              const _IndexIndicator(),
+            ],
+          ),
+        ),
+        if (_tagsExpanded) ...[
+          const SizedBox(height: SynapseSpacing.sm),
+          NoteLibraryRegion(noteId: widget.noteId),
+        ],
+      ],
+    );
+  }
+}
+
+class _ImageCount extends ConsumerWidget {
+  const _ImageCount({required this.noteId});
+
+  final String noteId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final attachments = ref.watch(attachmentsOnNoteProvider(noteId));
+    final theme = Theme.of(context);
+    final count = attachments.value?.summary.total ?? 0;
+    if (count == 0) {
+      return Text('No images', style: theme.textTheme.labelSmall);
+    }
+    return Text(
+      '$count image${count == 1 ? '' : 's'}',
+      style: theme.textTheme.labelSmall,
+    );
+  }
+}
+
+class _IndexIndicator extends ConsumerWidget {
+  const _IndexIndicator();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pending = ref.watch(pendingIndexCountProvider);
-    final theme = Theme.of(context);
     final colors = context.synapseColors;
 
     return pending.maybeWhen(
-      data: (count) => Padding(
-        padding: const EdgeInsets.only(bottom: SynapseSpacing.md),
-        child: Row(
-          children: [
-            Icon(
-              count == 0 ? LucideIcons.circle_check : LucideIcons.refresh_cw,
-              size: SynapseSizing.glyphSm,
-              color: count == 0 ? colors.primary : colors.onSurfaceVariant,
-            ),
-            const SizedBox(width: SynapseSpacing.sm),
-            Text(
-              count == 0
-                  ? 'Indexed — searchable by meaning'
-                  : '$count passage${count == 1 ? '' : 's'} awaiting embedding',
-              style: theme.textTheme.labelSmall,
-            ),
-          ],
+      data: (count) => Tooltip(
+        message: count == 0
+            ? 'Indexed — searchable by meaning'
+            : '$count passage${count == 1 ? '' : 's'} awaiting embedding',
+        child: Icon(
+          count == 0 ? LucideIcons.circle_check : LucideIcons.refresh_cw,
+          size: SynapseSizing.glyphSm,
+          color: count == 0 ? colors.primary : colors.onSurfaceVariant,
         ),
       ),
-      orElse: () => const SizedBox(height: SynapseSpacing.xxxl),
+      orElse: () => const SizedBox(
+        width: SynapseSizing.glyphSm,
+        height: SynapseSizing.glyphSm,
+      ),
+    );
+  }
+}
+
+class _RelatedNotesExpander extends StatefulWidget {
+  const _RelatedNotesExpander({required this.noteId});
+
+  final String noteId;
+
+  @override
+  State<_RelatedNotesExpander> createState() => _RelatedNotesExpanderState();
+}
+
+class _RelatedNotesExpanderState extends State<_RelatedNotesExpander> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _expanded = !_expanded),
+            icon: Icon(
+              _expanded ? LucideIcons.chevron_up : LucideIcons.chevron_down,
+            ),
+            label: const Text('Related notes'),
+          ),
+        ),
+        if (_expanded) RelatedNotesRegion(noteId: widget.noteId),
+      ],
     );
   }
 }

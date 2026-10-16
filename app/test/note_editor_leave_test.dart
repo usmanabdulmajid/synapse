@@ -7,6 +7,7 @@ import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 
 import 'notes_flow_test.dart'
     show
+        closeEditor,
         editorBodyField,
         locationOf,
         repositoryFor,
@@ -105,10 +106,7 @@ void main() {
     await tester.enterText(editorBodyField(), _typed);
     await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.tap(find.byTooltip('Save and close'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.pump(const Duration(milliseconds: 50));
+    await closeEditor(tester);
 
     expect(await _storedBody(database, 'probe'), contains(_typed));
     expect(locationOf(tester), '/notes');

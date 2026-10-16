@@ -6,6 +6,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/entities.dart';
+import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 
 import 'support/accessibility.dart';
 import 'support/focus_stops.dart';
@@ -21,6 +22,11 @@ Future<void> seedOneNote(AppDatabase database) async {
       createdAt: DateTime(2026, 10, 3),
     ),
   );
+}
+
+Future<void> openEditorMenu(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('More note actions'));
+  await tester.pumpAndSettle();
 }
 
 Finder probeCard() => find.byWidgetPredicate(
@@ -41,7 +47,8 @@ void main() {
       await seedOneNote(database);
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
-      await tester.tap(find.byTooltip('Delete note'));
+      await openEditorMenu(tester);
+      await tester.tap(find.text('Delete note'));
 
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -181,15 +188,25 @@ void main() {
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
 
-      final save = find.widgetWithIcon(IconButton, LucideIcons.check);
-      expectAnnounced(tester, save, 'Save and close');
-      await expectFocusable(tester, save);
-      expectMinimumTarget(tester, save);
+      final close = find.widgetWithIcon(IconButton, LucideIcons.arrow_left);
+      expectAnnounced(tester, close, 'Close note');
+      await expectFocusable(tester, close);
+      expectMinimumTarget(tester, close);
 
-      final delete = find.widgetWithIcon(IconButton, LucideIcons.trash);
-      expectAnnounced(tester, delete, 'Delete note');
-      await expectFocusable(tester, delete);
-      expectMinimumTarget(tester, delete);
+      final menu = find.widgetWithIcon(
+        IconButton,
+        LucideIcons.ellipsis_vertical,
+      );
+      expectAnnounced(tester, menu, 'More note actions');
+      await expectFocusable(tester, menu);
+      expectMinimumTarget(tester, menu);
+
+      await openEditorMenu(tester);
+      expectAnnounced(tester, find.text('Read note'), 'Read note');
+      expectAnnounced(tester, find.text('Delete note'), 'Delete note');
+
+      await tester.tapAt(const Offset(200, 700));
+      await tester.pumpAndSettle();
 
       final titleField = find.byWidgetPredicate(
         (widget) =>
@@ -203,10 +220,7 @@ void main() {
       await expectFocusable(tester, titleField);
       expectMinimumTarget(tester, titleField);
 
-      final bodyField = find.byWidgetPredicate(
-        (widget) =>
-            widget is TextField && widget.decoration?.labelText == 'Note body',
-      );
+      final bodyField = find.byKey(noteBodyField);
       expectAnnounced(
         tester,
         find.descendant(of: bodyField, matching: find.byType(EditableText)),

@@ -49,7 +49,7 @@ void main() {
 
     await pumpAppAt(tester, database, '/notes/house');
 
-    expect(find.text('Edit note'), findsOneWidget);
+    expect(find.byTooltip('Close note'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'House'), findsOneWidget);
     expect(find.text('Notes'), findsNothing);
   });

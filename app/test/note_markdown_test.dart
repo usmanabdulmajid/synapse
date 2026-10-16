@@ -7,6 +7,7 @@ import 'package:synapse_app/data/note_repository_impl.dart';
 import 'package:synapse_app/data/providers.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/entities.dart';
+import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 
 import 'support/test_harness.dart';
 
@@ -51,10 +52,33 @@ Future<void> openNote(
   await tester.pump(const Duration(milliseconds: 50));
 }
 
-Future<void> tapRead(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Read the note'));
+Future<void> chooseEditorAction(WidgetTester tester, String label) async {
+  await tester.tap(find.byTooltip('More note actions'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
   await tester.pumpAndSettle();
 }
+
+Future<void> tapRead(WidgetTester tester) =>
+    chooseEditorAction(tester, 'Read note');
+
+Future<void> tapEdit(WidgetTester tester) =>
+    chooseEditorAction(tester, 'Edit note');
+
+Future<void> closeEditor(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Close note'));
+  await tester.pumpAndSettle();
+}
+
+String editorBodyText(WidgetTester tester) => tester
+    .widget<EditableText>(
+      find.descendant(
+        of: find.byKey(noteBodyField),
+        matching: find.byType(EditableText),
+      ),
+    )
+    .controller
+    .text;
 
 List<InlineSpan> _childrenOf(InlineSpan? span) =>
     span is TextSpan ? (span.children ?? const <InlineSpan>[]) : const [];
@@ -116,13 +140,15 @@ void main() {
       );
 
       await openNote(tester, database, 'shopping');
+      await tester.tap(find.byTooltip('More note actions'));
+      await tester.pumpAndSettle();
       expect(
-        find.byTooltip('Read the note'),
+        find.text('Read note'),
         findsOneWidget,
         reason: 'the read view is reachable from the note',
       );
-
-      await tapRead(tester);
+      await tester.tap(find.text('Read note'));
+      await tester.pumpAndSettle();
 
       expect(
         find.textContaining('# Shopping'),
@@ -168,11 +194,8 @@ void main() {
       await openNote(tester, database, 'shopping');
 
       expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is TextField && widget.controller?.text == markdownBody,
-        ),
-        findsOneWidget,
+        editorBodyText(tester),
+        markdownBody,
         reason: 'the editor must show exactly what was stored',
       );
       expect(
@@ -184,14 +207,10 @@ void main() {
       );
 
       await tapRead(tester);
-      await tester.tap(find.byTooltip('Edit the note'));
-      await tester.pumpAndSettle();
+      await tapEdit(tester);
       expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is TextField && widget.controller?.text == markdownBody,
-        ),
-        findsOneWidget,
+        editorBodyText(tester),
+        markdownBody,
         reason: 'a round trip through the read view changed the text',
       );
     });
@@ -210,8 +229,7 @@ void main() {
 
       await openNote(tester, database, 'shopping');
       await tapRead(tester);
-      await tester.tap(find.byTooltip('Save and close'));
-      await tester.pumpAndSettle();
+      await closeEditor(tester);
 
       final stored = await DriftNoteRepository(
         database: database,

@@ -439,7 +439,14 @@ void main() {
             'is not in the index',
       );
       expect(find.byType(RecognitionProgress), findsNothing);
-      expect(find.textContaining('No images'), findsOneWidget);
+
+      expect(
+        find.descendant(
+          of: find.byType(NoteAttachmentsRegion),
+          matching: find.textContaining('No images'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 }

@@ -62,6 +62,11 @@ Future<void> seedIndexed(ProviderContainer container, List<Note> notes) async {
   ).indexPending();
 }
 
+Future<void> revealRelatedNotes(WidgetTester tester) async {
+  await tester.tap(find.text('Related notes'));
+  await tester.pumpAndSettle();
+}
+
 Finder region() => find.byType(RelatedNotesRegion);
 
 Finder regionCards() =>
@@ -164,6 +169,7 @@ void main() {
       ]);
 
       await pumpApp(tester, database, initialLocation: '/notes/$readId');
+      await revealRelatedNotes(tester);
 
       expect(region(), findsOneWidget);
 
@@ -185,6 +191,7 @@ void main() {
       ]);
 
       await pumpApp(tester, database, initialLocation: '/notes/$readId');
+      await revealRelatedNotes(tester);
       expect(locationOf(tester), '/notes/$readId');
 
       final entry = find.descendant(
@@ -224,6 +231,7 @@ void main() {
       ]);
 
       await pumpApp(tester, database, initialLocation: '/notes/$readId');
+      await revealRelatedNotes(tester);
       final first = regionTitles(tester);
       expect(first, isNotEmpty);
 
@@ -251,6 +259,7 @@ void main() {
       ]);
 
       await pumpApp(tester, database, initialLocation: '/notes/$distantId');
+      await revealRelatedNotes(tester);
 
       expect(region(), findsOneWidget);
       expect(
@@ -274,6 +283,7 @@ void main() {
         initialLocation: '/notes/$readId',
         repository: NeverAnsweringPassagesRepository(repositoryOf(container)),
       );
+      await revealRelatedNotes(tester);
 
       expect(region(), findsOneWidget);
       expect(find.text('Looking for related notes…'), findsOneWidget);
@@ -294,6 +304,7 @@ void main() {
         initialLocation: '/notes/$readId',
         repository: UnreadablePassagesRepository(repositoryOf(container)),
       );
+      await revealRelatedNotes(tester);
 
       expect(region(), findsOneWidget);
       expect(
@@ -328,6 +339,7 @@ void main() {
       ]);
 
       await pumpApp(tester, database, initialLocation: '/notes/$readId');
+      await revealRelatedNotes(tester);
 
       expect(regionTitles(tester), [duplicateTitle, relatedTitle]);
       expect(find.text(nearDuplicateLabel), findsOneWidget);
@@ -394,6 +406,7 @@ void main() {
       ]);
 
       await pumpApp(tester, database, initialLocation: '/notes/$readId');
+      await revealRelatedNotes(tester);
 
       final regionData = tester.getSemantics(region()).getSemanticsData();
       expect(regionData.label, 'Related notes');
@@ -416,7 +429,13 @@ void main() {
           .getSemanticsData();
       expect(duplicateData.label, '$duplicateTitle\n$nearDuplicateLabel');
 
-      expect(find.bySemanticsLabel('Related notes'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: region(),
+          matching: find.bySemanticsLabel('Related notes'),
+        ),
+        findsOneWidget,
+      );
       handle.dispose();
     });
   });
