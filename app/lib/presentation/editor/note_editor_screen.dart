@@ -72,6 +72,19 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   @override
+  void deactivate() {
+    _debounce?.cancel();
+    unawaited(_flushOnLeave());
+    super.deactivate();
+  }
+
+  Future<void> _flushOnLeave() async {
+    try {
+      await _save();
+    } catch (_) {}
+  }
+
+  @override
   void didUpdateWidget(NoteEditorScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.noteId == widget.noteId) return;
@@ -167,6 +180,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Future<void> _save() async {
     final note = _note;
     if (note == null) return;
+
+    if (note.title == _title.text && note.body == _body.text) return;
+
+    final container = ref.container;
     final updated = Note(
       id: note.id,
       title: _title.text,
@@ -174,17 +191,16 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       updatedAt: DateTime.now(),
       createdAt: note.createdAt,
     );
-    await ref.read(noteRepositoryProvider).saveNote(updated);
+    await container.read(noteRepositoryProvider).saveNote(updated);
     _note = updated;
 
-    final container = ref.container;
     requestReindex(
-      indexer: ref.read(backgroundIndexerProvider),
+      indexer: container.read(backgroundIndexerProvider),
       refreshPendingCount: () =>
           container.invalidate(pendingIndexCountProvider),
     );
 
-    await ref.read(notesProvider.notifier).reload();
+    await container.read(notesProvider.notifier).reload();
   }
 
   Future<void> _saveAndClose() async {
