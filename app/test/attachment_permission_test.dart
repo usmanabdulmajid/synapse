@@ -13,6 +13,7 @@ import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/presentation/notebook/note_attachments.dart';
 
 import 'support/fake_image_picker.dart';
+import 'support/note_body.dart';
 import 'support/test_harness.dart';
 
 class _DenyingPicker implements picker.ImagePicker {
@@ -213,7 +214,7 @@ void main() {
         findsNothing,
       );
       expect(find.textContaining('could not be read'), findsNothing);
-      expect(find.text('The body is still here.'), findsOneWidget);
+      expect(bodyText(tester), 'The body is still here.');
       handle.dispose();
     });
   });

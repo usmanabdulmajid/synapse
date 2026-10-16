@@ -149,14 +149,19 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _note = note;
     _title.text = note.title;
     _editorBody?.dispose();
-    _editorBody = EditorBody.open(note.body);
+    final editorBody = EditorBody.open(note.body);
+    _editorBody = editorBody;
     _body.text = note.body;
+
+    if (editorBody is RichTextBody) {
+      editorBody.controller.addListener(_scheduleSave);
+    }
     _selectCitedSpan();
     setState(() => _state = _LoadState.ready);
   }
 
   String get _bodyText => switch (_editorBody) {
-    RichTextBody(:final controller) => controller.plainTextEditingValue.text,
+    final RichTextBody rich => rich.markdown(),
     _ => _body.text,
   };
 
@@ -398,11 +403,12 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
           ? null
           : Scrollable.maybeOf(note)?.position.pixels;
     }
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (rising && wasFocused) {
+      if (wasFocused && (rising || inset > 0)) {
         _revealNote();
-      } else if (!rising) {
+      } else if (inset == 0) {
         _settleNote();
       }
     });
@@ -440,18 +446,31 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
     final media = MediaQueryData.fromView(View.of(context));
     final visibleBottom = media.size.height - media.viewInsets.bottom;
 
-    final line =
+    final measured =
         _caretBottom() ??
         (noteBox.localToGlobal(Offset.zero).dy + noteBox.size.height);
-    final overlap = line - visibleBottom;
-    if (overlap <= 0) return;
     final position = page.position;
-    final target = (position.pixels + overlap).clamp(
+
+    final base = _pageBeforeKeyboard;
+    final pixelsNow = position.pixels;
+
+    final line = base == null ? measured : measured + (pixelsNow - base);
+    final anchor = base ?? pixelsNow;
+    final overlap = line - visibleBottom;
+    if (overlap <= 0) {
+      if (pixelsNow != anchor) {
+        position.jumpTo(
+          anchor.clamp(position.minScrollExtent, position.maxScrollExtent),
+        );
+      }
+      return;
+    }
+    final target = (anchor + overlap).clamp(
       position.minScrollExtent,
       position.maxScrollExtent,
     );
-    if (target == position.pixels) return;
-    page.position.jumpTo(target);
+    if (target == pixelsNow) return;
+    position.jumpTo(target);
   }
 
   double? _caretBottom() {
@@ -599,6 +618,8 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
       theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700);
 }
 
+const String _bodyLabel = 'Note body';
+
 class _RichBodyEditor extends StatelessWidget {
   const _RichBodyEditor({
     required this.controller,
@@ -617,23 +638,32 @@ class _RichBodyEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return quill.QuillEditor.basic(
+    return Semantics(
       key: noteBodyField,
-      controller: controller,
-      focusNode: focusNode,
-      scrollController: scrollController,
-      config: quill.QuillEditorConfig(
-        scrollable: false,
-        expands: false,
-        placeholder: 'Write a note…',
-        padding: EdgeInsets.zero,
-        customStyles: quill.DefaultStyles(
-          paragraph: quill.DefaultTextBlockStyle(
-            style ?? const TextStyle(),
-            const quill.HorizontalSpacing(0, 0),
-            const quill.VerticalSpacing(0, 0),
-            const quill.VerticalSpacing(0, 0),
-            null,
+
+      container: true,
+      explicitChildNodes: true,
+      label: _bodyLabel,
+      textField: true,
+
+      onTap: focusNode.requestFocus,
+      child: quill.QuillEditor.basic(
+        controller: controller,
+        focusNode: focusNode,
+        scrollController: scrollController,
+        config: quill.QuillEditorConfig(
+          scrollable: false,
+          expands: false,
+          placeholder: 'Write a note…',
+          padding: EdgeInsets.zero,
+          customStyles: quill.DefaultStyles(
+            paragraph: quill.DefaultTextBlockStyle(
+              style ?? const TextStyle(),
+              const quill.HorizontalSpacing(0, 0),
+              const quill.VerticalSpacing(0, 0),
+              const quill.VerticalSpacing(0, 0),
+              null,
+            ),
           ),
         ),
       ),

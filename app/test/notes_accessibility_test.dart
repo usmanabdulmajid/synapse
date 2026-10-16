@@ -221,11 +221,7 @@ void main() {
       expectMinimumTarget(tester, titleField);
 
       final bodyField = find.byKey(noteBodyField);
-      expectAnnounced(
-        tester,
-        find.descendant(of: bodyField, matching: find.byType(EditableText)),
-        'Note body',
-      );
+      expectAnnounced(tester, bodyField, 'Note body');
       await expectFocusable(tester, bodyField);
       expectMinimumTarget(tester, bodyField);
 

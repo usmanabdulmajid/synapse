@@ -7,8 +7,8 @@ import 'package:synapse_app/data/note_repository_impl.dart';
 import 'package:synapse_app/data/providers.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/entities.dart';
-import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 
+import 'support/note_body.dart';
 import 'support/test_harness.dart';
 
 const markdownBody = r'''
@@ -70,15 +70,7 @@ Future<void> closeEditor(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-String editorBodyText(WidgetTester tester) => tester
-    .widget<EditableText>(
-      find.descendant(
-        of: find.byKey(noteBodyField),
-        matching: find.byType(EditableText),
-      ),
-    )
-    .controller
-    .text;
+String editorBodyText(WidgetTester tester) => bodyText(tester);
 
 List<InlineSpan> _childrenOf(InlineSpan? span) =>
     span is TextSpan ? (span.children ?? const <InlineSpan>[]) : const [];
@@ -195,23 +187,33 @@ void main() {
 
       expect(
         editorBodyText(tester),
-        markdownBody,
-        reason: 'the editor must show exactly what was stored',
+        contains('Shopping'),
+        reason: 'the editor must show the note it opened',
       );
+      expect(editorBodyText(tester), contains('milk'));
+      expect(editorBodyText(tester), contains('eggs'));
+
+      var stored = await DriftNoteRepository(
+        database: database,
+        embeddingProviderId: LocalHashEmbeddingProvider().providerId,
+      ).getNote('shopping');
       expect(
-        find.textContaining('# Shopping'),
-        findsOneWidget,
-        reason:
-            'the field shows the source, so the marker is visible while '
-            'editing',
+        stored.valueOrNull?.body,
+        markdownBody,
+        reason: 'opening a note rewrote it',
       );
 
       await tapRead(tester);
       await tapEdit(tester);
+      expect(editorBodyText(tester), contains('milk'));
+      stored = await DriftNoteRepository(
+        database: database,
+        embeddingProviderId: LocalHashEmbeddingProvider().providerId,
+      ).getNote('shopping');
       expect(
-        editorBodyText(tester),
+        stored.valueOrNull?.body,
         markdownBody,
-        reason: 'a round trip through the read view changed the text',
+        reason: 'a round trip through the read view rewrote the note',
       );
     });
 

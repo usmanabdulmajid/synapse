@@ -39,7 +39,12 @@ ScrollPosition pagePosition(WidgetTester tester) =>
     Scrollable.of(tester.element(editorBodyField())).position;
 
 quill.QuillEditor bodyEditor(WidgetTester tester) =>
-    tester.widget<quill.QuillEditor>(editorBodyField());
+    tester.widget<quill.QuillEditor>(
+      find.descendant(
+        of: editorBodyField(),
+        matching: find.byType(quill.QuillEditor),
+      ),
+    );
 
 quill.EditorState bodyEditorState(WidgetTester tester) =>
     tester.state<quill.EditorState>(

@@ -49,6 +49,32 @@ final class ProjectedBlock {
 
   bool get representable => kind != unrepresentable;
 
+  String get text {
+    final content = _contentOf(this);
+    switch (kind) {
+      case 'heading':
+        return content.replaceFirst(RegExp(r'^ {0,3}#{1,6}[ \t]+'), '');
+      case 'bullet':
+        return content.replaceFirst(RegExp(r'^[ \t]*[-*+][ \t]+'), '');
+      case 'ordered':
+        return content.replaceFirst(RegExp(r'^[ \t]*\d{1,9}\.[ \t]+'), '');
+      case 'code':
+        return _codeBodyOf(source);
+      case 'image':
+        return source.trim();
+      case 'blank':
+        return '';
+      default:
+        return content;
+    }
+  }
+
+  int? get headingLevel {
+    if (kind != 'heading') return null;
+    final match = RegExp(r'^ {0,3}(#{1,6})[ \t]+').firstMatch(source);
+    return match == null ? null : match.group(1)!.length;
+  }
+
   bool get isContent => const {
     'heading',
     'bullet',
@@ -348,6 +374,30 @@ int _contentEnd(ProjectedBlock block) {
     return block.layout;
   }
   return 0;
+}
+
+String _contentOf(ProjectedBlock block) {
+  final end = _contentEnd(block);
+  final content = end == 0 ? block.source : block.source.substring(0, end);
+  return content.endsWith('\n')
+      ? content.substring(0, content.length - 1)
+      : content;
+}
+
+String _codeBodyOf(String source) {
+  final lines = _splitPreservingEndings(source);
+  var index = 0;
+  if (lines.isNotEmpty && _isFence(lines.first.text)) index = 1;
+  final body = <String>[];
+  while (index < lines.length && !_isFence(lines[index].text)) {
+    body.add(
+      lines[index].raw.endsWith('\n')
+          ? lines[index].raw.substring(0, lines[index].raw.length - 1)
+          : lines[index].raw,
+    );
+    index++;
+  }
+  return body.join('\n');
 }
 
 String _normaliseOne(ProjectedBlock block, String content, String body) {

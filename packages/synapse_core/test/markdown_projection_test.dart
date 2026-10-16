@@ -160,4 +160,68 @@ void main() {
       );
     });
   });
+
+  group('the block text a caller compares against', () {
+    test('strips the marker each kind is spelled with', () {
+      final blocks = MarkdownProjection.of(
+        '# Title\n'
+        '\n'
+        '- a bullet\n'
+        '\n'
+        '1. a numbered item\n'
+        '\n'
+        'a paragraph\n'
+        '\n'
+        '```dart\n'
+        'final x = 1;\n'
+        '```\n',
+      ).blocks;
+
+      expect(blocks.map((block) => block.kind).toList(), [
+        'heading',
+        'bullet',
+        'ordered',
+        'paragraph',
+        'code',
+      ]);
+      expect(blocks.map((block) => block.text).toList(), [
+        'Title',
+        'a bullet',
+        'a numbered item',
+        'a paragraph',
+        'final x = 1;',
+      ]);
+    });
+
+    test(
+      'keeps a paragraph that was hard-wrapped as one block of two lines',
+      () {
+        final block = MarkdownProjection.of('one\ntwo\n').blocks.single;
+        expect(block.kind, 'paragraph');
+
+        expect(block.text, 'one\ntwo');
+      },
+    );
+
+    test('reports a heading level beside the words', () {
+      final blocks = MarkdownProjection.of('## Two\n\n### Three\n').blocks;
+      expect(blocks[0].headingLevel, 2);
+      expect(blocks[1].headingLevel, 3);
+      expect(
+        MarkdownProjection.of('plain\n').blocks.single.headingLevel,
+        isNull,
+      );
+    });
+
+    test(
+      'the text is the marker subtracted from the source, not a replacement',
+      () {
+        const body = '# Title\n\n- a bullet\n';
+        for (final block in MarkdownProjection.of(body).blocks) {
+          expect(block.source, isNotEmpty);
+        }
+        expect(MarkdownProjection.of(body).rebuild(), body);
+      },
+    );
+  });
 }

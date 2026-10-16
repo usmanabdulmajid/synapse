@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/core/note_body_projection.dart';
 
 import 'notes_flow_test.dart' show editorBodyField, seedNote;
+import 'support/note_body.dart';
 import 'support/test_harness.dart';
 
 const String _richBody =
@@ -106,12 +107,65 @@ void main() {
 
       await pumpApp(tester, database, initialLocation: '/notes/rich');
       expect(editorBodyField(), findsOneWidget);
-      expect(tester.widget(editorBodyField()), isA<quill.QuillEditor>());
+      expect(
+        find.descendant(
+          of: editorBodyField(),
+          matching: find.byType(quill.QuillEditor),
+        ),
+        findsOneWidget,
+      );
 
       await tester.pump(const Duration(milliseconds: 700));
       await tester.pumpAndSettle();
       final stored = await database.noteById('rich');
       expect(stored?.body, _richBody);
+    });
+  });
+
+  group('a citation opening a note', () {
+    testWidgets('highlights the cited span in the rich editor', (tester) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(database, id: 'cited', title: 'Cited', body: _richBody);
+
+      final start = _richBody.indexOf('Espresso');
+      final end = start + 'Espresso tastes sour'.length;
+      await pumpApp(
+        tester,
+        database,
+        initialLocation: '/notes/cited?start=$start&end=$end',
+      );
+
+      final controller = richBodyController(tester);
+      expect(
+        controller,
+        isNotNull,
+        reason:
+            'the cited note must open in the rich editor for this to mean '
+            'anything',
+      );
+      expect(
+        controller!.selection,
+        TextSelection(baseOffset: start, extentOffset: end),
+        reason:
+            'the cited passage is not the selection, so nothing is '
+            'highlighted for the reader who followed the citation',
+      );
+    });
+
+    testWidgets('a note opened without a citation has no selection', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(database, id: 'plain', title: 'Plain', body: _richBody);
+
+      await pumpApp(tester, database, initialLocation: '/notes/plain');
+
+      final controller = richBodyController(tester);
+      expect(controller, isNotNull);
+
+      expect(controller!.selection.isCollapsed, isTrue);
     });
   });
 }

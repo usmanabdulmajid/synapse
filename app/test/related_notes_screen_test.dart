@@ -19,6 +19,7 @@ import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/injection.dart';
 import 'package:synapse_app/presentation/notebook/related_notes_providers.dart';
 
+import 'support/note_body.dart';
 import 'support/test_harness.dart';
 
 const readId = 'read';
@@ -207,14 +208,8 @@ void main() {
 
       expect(locationOf(tester), '/notes/$relatedId');
 
-      expect(find.text(readBody), findsNothing);
-      expect(
-        find.descendant(
-          of: find.byType(NoteEditorScreen),
-          matching: find.text(relatedBody),
-        ),
-        findsOneWidget,
-      );
+      expect(bodyText(tester), isNot(readBody));
+      expect(bodyText(tester), relatedBody);
     });
 
     testWidgets('the list is the same on a second read of the same note', (

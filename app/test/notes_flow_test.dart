@@ -11,6 +11,9 @@ import 'package:synapse_app/presentation/shell/home_screen.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 
 import 'support/nav_bar.dart';
+import 'support/note_body.dart';
+
+export 'support/note_body.dart';
 import 'support/test_harness.dart';
 
 String locationOf(WidgetTester tester) {
@@ -28,8 +31,6 @@ Finder editorTitleField() => find.byWidgetPredicate(
   (widget) =>
       widget is TextField && widget.decoration?.labelText == 'Note title',
 );
-
-Finder editorBodyField() => find.byKey(noteBodyField);
 
 DriftNoteRepository repositoryFor(AppDatabase database) => DriftNoteRepository(
   database: database,
@@ -131,10 +132,7 @@ void main() {
       await startNewNote(tester);
 
       await tester.enterText(editorTitleField(), 'Bike chain');
-      await tester.enterText(
-        editorBodyField(),
-        'Replace the chain at two thousand kilometres.',
-      );
+      await typeBody(tester, 'Replace the chain at two thousand kilometres.');
       await settleSave(tester);
 
       await closeEditor(tester);
@@ -185,7 +183,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      await tester.enterText(editorBodyField(), 'Now it says more.');
+      await typeBody(tester, 'Now it says more.');
       await settleSave(tester);
 
       expect(locationOf(tester), '/notes/probe');
@@ -336,7 +334,7 @@ void main() {
 
         await pumpApp(tester, database, initialLocation: '/notes/alpha');
         expect(locationOf(tester), '/notes/alpha');
-        expect(find.text('Alpha body.'), findsOneWidget);
+        expect(bodyText(tester), 'Alpha body.');
 
         GoRouter.of(tester.element(find.byType(NoteEditorScreen)))
             .go('/notes/zebra');
@@ -344,10 +342,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         expect(locationOf(tester), '/notes/zebra');
-        expect(find.text('Zebra body.'), findsOneWidget);
+        expect(bodyText(tester), 'Zebra body.');
         expect(
-          find.text('Alpha body.'),
-          findsNothing,
+          bodyText(tester),
+          isNot('Alpha body.'),
           reason: 'the editor kept the note it left while the address moved on',
         );
       },

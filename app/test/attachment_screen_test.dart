@@ -19,6 +19,7 @@ import 'package:synapse_app/presentation/notebook/note_attachments.dart';
 
 import 'support/fake_image_picker.dart';
 import 'support/image_bytes.dart';
+import 'support/note_body.dart';
 import 'support/test_harness.dart';
 
 class _UnreadableAttachmentsRepository implements NoteRepository {
@@ -175,7 +176,7 @@ void main() {
       reason: 'the failure must be visible on the note',
     );
 
-    expect(find.text('A note with an attachment.'), findsOneWidget);
+    expect(bodyText(tester), 'A note with an attachment.');
     expect(await database.attachmentCount(), 0);
   });
 
@@ -220,8 +221,8 @@ void main() {
         reason: 'the unreadable row is described on the note',
       );
       expect(
-        find.text('The body is still here.'),
-        findsOneWidget,
+        bodyText(tester),
+        'The body is still here.',
         reason: 'the note is not emptied by an unreadable attachment',
       );
     },

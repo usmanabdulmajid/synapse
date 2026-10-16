@@ -8,12 +8,12 @@ import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'notes_flow_test.dart'
     show
         closeEditor,
-        editorBodyField,
         locationOf,
         repositoryFor,
         seedNote,
         settleSave,
         startNewNote;
+import 'support/note_body.dart';
 import 'support/test_harness.dart';
 
 const String _typed = 'TYPED AND THEN LEFT AT ONCE.';
@@ -53,7 +53,7 @@ void main() {
     await _openFromTheList(tester, 'Probe note');
     expect(find.byType(NoteEditorScreen), findsOneWidget);
 
-    await tester.enterText(editorBodyField(), _typed);
+    await typeBody(tester, _typed);
 
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -75,7 +75,7 @@ void main() {
     await startNewNote(tester);
     final id = locationOf(tester).substring('/notes/'.length);
 
-    await tester.enterText(editorBodyField(), _typed);
+    await typeBody(tester, _typed);
     await tester.pump(const Duration(milliseconds: 100));
 
     await tester.binding.handlePopRoute();
@@ -103,7 +103,7 @@ void main() {
     await pumpApp(tester, database);
     await _openFromTheList(tester, 'Probe note');
 
-    await tester.enterText(editorBodyField(), _typed);
+    await typeBody(tester, _typed);
     await tester.pump(const Duration(milliseconds: 100));
 
     await closeEditor(tester);

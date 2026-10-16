@@ -54,6 +54,16 @@ final class RichTextBody extends EditorBody {
 
   final quill.QuillController controller;
 
+  String _documentAsParagraphs() {
+    final texts = [
+      for (final line in documentLines(controller.document))
+        _strip(line.toPlainText()),
+    ];
+
+    final terminator = _projection.rebuild().endsWith('\n') ? '\n' : '';
+    return '${texts.join('\n')}$terminator';
+  }
+
   @override
   void dispose() => controller.dispose();
 
@@ -66,32 +76,28 @@ final class RichTextBody extends EditorBody {
         case 'blank':
           blocks.add('');
         case 'heading':
-          final text = _withoutLayout(block);
-          delta.insert('${_content(text)}\n', <String, dynamic>{
-            'header': _headingLevel(text),
+          delta.insert('${block.text}\n', <String, dynamic>{
+            'header': block.headingLevel ?? 1,
           });
-          blocks.add(_content(text));
+          blocks.add(block.text);
         case 'bullet':
-          final text = _withoutLayout(block);
-          delta.insert('${_content(text)}\n', quill.Attribute.ul.toJson());
-          blocks.add(_content(text));
+          delta.insert('${block.text}\n', quill.Attribute.ul.toJson());
+          blocks.add(block.text);
         case 'ordered':
-          final text = _withoutLayout(block);
-          delta.insert('${_content(text)}\n', quill.Attribute.ol.toJson());
-          blocks.add(_content(text));
+          delta.insert('${block.text}\n', quill.Attribute.ol.toJson());
+          blocks.add(block.text);
         case 'paragraph':
-          final text = _withoutLayout(block);
-          final lines = text.isEmpty ? <String>[''] : text.split('\n');
+          final lines = block.text.isEmpty
+              ? <String>['']
+              : block.text.split('\n');
           for (final line in lines) {
             delta.insert('$line\n', const <String, dynamic>{});
           }
-          blocks.add(text);
+          blocks.add(block.text);
         case 'image':
-          final marker = attachmentMarkerIn(block.source);
-          if (marker == null) throw StateError('image block without a marker');
-          delta.insert(quill.BlockEmbed.image(marker.attachmentId));
+          delta.insert(quill.BlockEmbed.image(_imageId(block)));
           delta.insert('\n');
-          blocks.add(block.source.trim());
+          blocks.add(_imageKey(block));
         default:
           throw StateError('no line shape for a ${block.kind} block');
       }
@@ -108,24 +114,67 @@ final class RichTextBody extends EditorBody {
   }
 
   String markdown() {
-    final current = decode(controller.document, _projection.blocks);
+    final blocks = _projection.blocks;
+
+    if (blocks.isEmpty) return _documentAsParagraphs();
+    final current = decode(controller.document, blocks);
     if (current.length != _blocks.length) {
-      return _projection.rebuildNormalising();
+      return _documentAsParagraphs();
     }
-    final dirty = <int>{};
-    for (var index = 0; index < _blocks.length; index++) {
-      if (current[index] != _blocks[index]) dirty.add(index);
+    final out = StringBuffer();
+    for (var index = 0; index < blocks.length; index++) {
+      final block = blocks[index];
+
+      if (current[index] == _blocks[index]) {
+        out.write(block.source);
+        continue;
+      }
+      out.write(_emit(block, current[index]));
     }
-    if (dirty.isEmpty) return _projection.rebuild();
-    return _projection.rebuild(dirty: dirty);
+    return out.toString();
   }
 }
 
-List<String> decode(quill.Document document, List<ProjectedBlock> blocks) {
-  final lines = <quill.Line>[];
-  for (final node in document.root.children) {
-    if (node is quill.Line) lines.add(node);
+String _emit(ProjectedBlock block, String text) {
+  final terminator = _content(block).endsWith('\n') ? '\n' : '';
+
+  final layout = block.layout > 0 && block.layout <= block.source.length
+      ? block.source.substring(block.layout)
+      : '';
+  switch (block.kind) {
+    case 'heading':
+      return '${'#' * (block.headingLevel ?? 1)} $text$terminator$layout';
+    case 'bullet':
+      return '- $text$terminator$layout';
+    case 'ordered':
+      final number = RegExp(r'^[ \t]*(\d{1,9})\.[ \t]+')
+          .firstMatch(block.source);
+      return '${number?.group(1) ?? '1'}. $text$terminator$layout';
+    case 'image':
+      return text + layout;
+    default:
+      return '$text$terminator$layout';
   }
+}
+
+String _content(ProjectedBlock block) {
+  final layout = block.layout > 0 && block.layout <= block.source.length
+      ? block.layout
+      : block.source.length;
+  return block.source.substring(0, layout);
+}
+
+String _imageId(ProjectedBlock block) {
+  final marker = attachmentMarkerIn(block.source);
+  if (marker == null) throw StateError('image block without a marker');
+  return marker.attachmentId;
+}
+
+String _imageKey(ProjectedBlock block) =>
+    '![image](synapse-attachment:${_imageId(block)})';
+
+List<String> decode(quill.Document document, List<ProjectedBlock> blocks) {
+  final lines = documentLines(document);
   final out = <String>[];
   var cursor = 0;
   for (final block in blocks) {
@@ -133,8 +182,7 @@ List<String> decode(quill.Document document, List<ProjectedBlock> blocks) {
       case 'blank':
         out.add('');
       case 'paragraph':
-        final text = _withoutLayout(block);
-        final count = text.isEmpty ? 1 : text.split('\n').length;
+        final count = block.text.isEmpty ? 1 : block.text.split('\n').length;
         final parts = <String>[];
         for (var index = 0; index < count && cursor < lines.length; index++) {
           parts.add(_strip(lines[cursor++].toPlainText()));
@@ -159,6 +207,22 @@ List<String> decode(quill.Document document, List<ProjectedBlock> blocks) {
   return out;
 }
 
+List<quill.Line> documentLines(quill.Document document) {
+  final lines = <quill.Line>[];
+  void collect(Iterable<quill.Node> children) {
+    for (final child in children) {
+      if (child is quill.Line) {
+        lines.add(child);
+      } else if (child is quill.Block) {
+        collect(child.children);
+      }
+    }
+  }
+
+  collect(document.root.children);
+  return lines;
+}
+
 String _embedId(quill.Line line) {
   for (final child in line.children) {
     if (child is quill.Embed) return '${child.value.data}';
@@ -168,29 +232,3 @@ String _embedId(quill.Line line) {
 
 String _strip(String text) =>
     text.endsWith('\n') ? text.substring(0, text.length - 1) : text;
-
-String _withoutLayout(ProjectedBlock block) {
-  final layout = block.layout > 0 && block.layout <= block.source.length
-      ? block.layout
-      : block.source.length;
-  final content = block.source.substring(0, layout);
-  return content.endsWith('\n')
-      ? content.substring(0, content.length - 1)
-      : content;
-}
-
-String _content(String source) {
-  final line = source.split('\n').first;
-  final heading = RegExp(r'^ {0,3}#{1,6}[ \t]+').firstMatch(line);
-  if (heading != null) return line.substring(heading.end);
-  final bullet = RegExp(r'^[ \t]*[-*+][ \t]+').firstMatch(line);
-  if (bullet != null) return line.substring(bullet.end);
-  final ordered = RegExp(r'^[ \t]*\d{1,9}\.[ \t]+').firstMatch(line);
-  if (ordered != null) return line.substring(ordered.end);
-  return line;
-}
-
-int _headingLevel(String source) {
-  final match = RegExp(r'^ {0,3}(#{1,6})[ \t]+').firstMatch(source);
-  return match == null ? 1 : match.group(1)!.length;
-}
