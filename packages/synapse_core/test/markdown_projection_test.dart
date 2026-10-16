@@ -203,6 +203,16 @@ void main() {
       },
     );
 
+    test('reports an ordered item number so a rewrite keeps it', () {
+      final blocks = MarkdownProjection.of(
+        '1. first\n\n7. seventh\n\n- not numbered\n',
+      ).blocks;
+      expect(blocks[0].orderedNumber, 1);
+
+      expect(blocks[1].orderedNumber, 7);
+      expect(blocks[2].orderedNumber, isNull);
+    });
+
     test('reports a heading level beside the words', () {
       final blocks = MarkdownProjection.of('## Two\n\n### Three\n').blocks;
       expect(blocks[0].headingLevel, 2);

@@ -422,7 +422,12 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
     if (note == null) return;
     final page = Scrollable.maybeOf(note);
     if (page == null) return;
-    page.position.jumpTo(target);
+    page.position.jumpTo(
+      target.clamp(
+        page.position.minScrollExtent,
+        page.position.maxScrollExtent,
+      ),
+    );
   }
 
   String get noteId => widget.noteId;
@@ -473,12 +478,29 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
     position.jumpTo(target);
   }
 
+  quill.EditorState? _editorStateBelow(BuildContext root) {
+    quill.EditorState? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (element is StatefulElement && element.state is quill.EditorState) {
+        found = element.state as quill.EditorState;
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    final element = root as Element;
+    element.visitChildren(visit);
+    return found;
+  }
+
   double? _caretBottom() {
     final body = editorBody;
     if (body is RichTextBody) {
       final context = _noteKey.currentContext;
       if (context == null) return null;
-      final state = context.findAncestorStateOfType<quill.EditorState>();
+
+      final state = _editorStateBelow(context);
       final render = state?.renderEditor;
       if (render == null) return null;
       final selection = body.controller.selection;

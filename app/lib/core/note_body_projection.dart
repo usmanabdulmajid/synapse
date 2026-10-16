@@ -147,9 +147,7 @@ String _emit(ProjectedBlock block, String text) {
     case 'bullet':
       return '- $text$terminator$layout';
     case 'ordered':
-      final number = RegExp(r'^[ \t]*(\d{1,9})\.[ \t]+')
-          .firstMatch(block.source);
-      return '${number?.group(1) ?? '1'}. $text$terminator$layout';
+      return '${block.orderedNumber ?? 1}. $text$terminator$layout';
     case 'image':
       return text + layout;
     default:

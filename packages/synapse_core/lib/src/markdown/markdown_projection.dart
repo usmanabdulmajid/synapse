@@ -69,6 +69,12 @@ final class ProjectedBlock {
     }
   }
 
+  int? get orderedNumber {
+    if (kind != 'ordered') return null;
+    final match = RegExp(r'^[ \t]*(\d{1,9})\.[ \t]+').firstMatch(source);
+    return match == null ? null : int.parse(match.group(1)!);
+  }
+
   int? get headingLevel {
     if (kind != 'heading') return null;
     final match = RegExp(r'^ {0,3}(#{1,6})[ \t]+').firstMatch(source);
