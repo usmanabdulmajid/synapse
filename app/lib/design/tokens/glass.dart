@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'color_tokens.dart';
 
-enum GlassRole { bar, button }
-
 @immutable
 final class GlassFill {
   const GlassFill(this.color);
@@ -24,29 +22,11 @@ final class GlassFill {
 }
 
 abstract final class SynapseGlass {
-  static const bool enabled = bool.fromEnvironment('synapse.glass');
+  static const double blurRadius = 40;
 
-  static const double _blurRadius = 8;
+  static const double fillOpacityLight = 0.35;
 
-  static double blurRadius(GlassRole role) => _blurRadius;
-
-  static const double _fillOpacityLightBar = 0.45;
-
-  static const double _fillOpacityLightButton = 0.34;
-
-  static const double _fillOpacityDarkBar = 0.4;
-
-  static const double _fillOpacityDarkButton = 0.38;
-
-  static double fillOpacityLight(GlassRole role) => switch (role) {
-    GlassRole.bar => _fillOpacityLightBar,
-    GlassRole.button => _fillOpacityLightButton,
-  };
-
-  static double fillOpacityDark(GlassRole role) => switch (role) {
-    GlassRole.bar => _fillOpacityDarkBar,
-    GlassRole.button => _fillOpacityDarkButton,
-  };
+  static const double fillOpacityDark = 0.4;
 
   static const double tintOpacityLight = 0.12;
 
@@ -91,8 +71,8 @@ abstract final class SynapseGlass {
   static Color fillTint(ColorScheme scheme) =>
       _translucent(SynapseColors.of(scheme).primary, _tintOpacity(scheme));
 
-  static GlassFill fill(ColorScheme scheme, GlassRole role) =>
-      GlassFill(_translucent(_tinted(scheme), _fillOpacity(scheme, role)));
+  static GlassFill fill(ColorScheme scheme) =>
+      GlassFill(_translucent(_tinted(scheme), _fillOpacity(scheme)));
 
   static Color _tinted(ColorScheme scheme) {
     final base = fillBase(scheme);
@@ -116,8 +96,8 @@ abstract final class SynapseGlass {
     _highlightOpacity(scheme),
   );
 
-  static double _fillOpacity(ColorScheme scheme, GlassRole role) =>
-      _isDark(scheme) ? fillOpacityDark(role) : fillOpacityLight(role);
+  static double _fillOpacity(ColorScheme scheme) =>
+      _isDark(scheme) ? fillOpacityDark : fillOpacityLight;
 
   static double _tintOpacity(ColorScheme scheme) =>
       _isDark(scheme) ? tintOpacityDark : tintOpacityLight;
