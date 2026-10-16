@@ -25,7 +25,201 @@ const String _refusedBody = '```dart\nfinal x = 1;\n```\n';
 
 const String _notRepresentableBody = '| a | b |\n| - | - |\n';
 
+const String _markerA = '![image](synapse-attachment:aaaa)';
+const String _markerB = '![image](synapse-attachment:bbbb)';
+
+const String _probeBody =
+    'The basil is thriving.\n'
+    '\n'
+    '$_markerA\n'
+    '\n'
+    'I moved it.\n';
+
+String _quoteForProbe(String value) => '"${value.replaceAll('\n', r'\n')}"';
+
+RichTextBody _reopened(String source) {
+  final body = EditorBody.open(source);
+  if (body is! RichTextBody) {
+    fail(
+      'this body must open richly for the reopened-note assertions to mean '
+      'anything; it opened as ${body.runtimeType}',
+    );
+  }
+  return body;
+}
+
 void main() {
+  group('a note that holds a marker can still be edited', () {
+    test('a keystroke on a reopened note does not throw', () {
+      final body = _reopened(_probeBody);
+      addTearDown(body.dispose);
+      body.controller.document.insert(0, 'A');
+      expect(
+        body.controller.document.toPlainText(),
+        'AThe basil is thriving.\n\ufffc\nI moved it.\n',
+        reason: 'the marker is still on its own line with the words around it',
+      );
+    });
+
+    test('the bridge document satisfies the invariant Quill asserts', () {
+      final body = _reopened(_probeBody);
+      addTearDown(body.dispose);
+      final document = body.controller.document;
+      expect(
+        document.toDelta(),
+        document.root.toDelta(),
+        reason:
+            'the delta the bridge built no longer matches the document model, '
+            'so the first edit on this note throws',
+      );
+    });
+
+    test('a marker inserted into a reopened note lands and round-trips', () {
+      final body = _reopened(_probeBody);
+      addTearDown(body.dispose);
+      final controller = body.controller;
+      insertImageMarker(
+        controller,
+        controller.document.toPlainText().length,
+        'cccc',
+      );
+      expect(
+        body.markdown(),
+        'The basil is thriving.\n'
+        '\n'
+        '$_markerA\n'
+        '\n'
+        'I moved it.\n'
+        '![image](synapse-attachment:cccc)\n',
+        reason: 'the existing marker or the paragraph around it was lost',
+      );
+    });
+  });
+
+  group('a marker already in the stored body', () {
+    test('the integrator probe is the identity', () {
+      // ignore: avoid_print
+      print('OPENED AS: ${EditorBody.open(_probeBody).runtimeType}');
+      // ignore: avoid_print
+      print('SOURCE  : ${_quoteForProbe(_probeBody)}');
+      final body = _reopened(_probeBody);
+      addTearDown(body.dispose);
+      final saved = body.markdown();
+      // ignore: avoid_print
+      print('MARKDOWN: ${_quoteForProbe(saved)}');
+      // ignore: avoid_print
+      print('IDENTICAL: ${saved == _probeBody}');
+      expect(saved, _probeBody);
+    });
+
+    final cases = <(String, String)>[
+      ('between two paragraphs', _probeBody),
+      ('at the very start', '$_markerA\n\n$_probeBody'),
+      ('at the very end', 'The basil is thriving.\n$_markerA\n'),
+      ('two markers in one note', '$_markerA\n\n$_probeBody$_markerB\n'),
+      (
+        'inside a hard-wrapped paragraph',
+        'The basil is thriving.\n$_markerA\nI moved it.\n',
+      ),
+      (
+        'beside inline spans',
+        'A **bold** word and an *italic* one.\n'
+            '$_markerA\n'
+            'A `code` span too.\n',
+      ),
+    ];
+    for (final (label, source) in cases) {
+      test('$label survives reopen and save', () {
+        final body = _reopened(source);
+        addTearDown(body.dispose);
+        final saved = body.markdown();
+        // ignore: avoid_print
+        print(
+          'CASE $label\n  SOURCE  : ${_quoteForProbe(source)}\n'
+          '  MARKDOWN: ${_quoteForProbe(saved)}\n'
+          '  IDENTICAL: ${saved == source}',
+        );
+        expect(
+          saved,
+          source,
+          reason:
+              'a stored marker in "$label" must come back character for '
+              'character, or reopening the note edits it',
+        );
+      });
+    }
+  });
+
+  group('the editor screen', () {
+    testWidgets('an edit-then-save keeps every paragraph and marker id', (
+      tester,
+    ) async {
+      const source =
+          'The basil is thriving.\n'
+          '\n'
+          '$_markerA\n'
+          '\n'
+          'I moved it.\n'
+          '\n'
+          '$_markerB\n'
+          '\n'
+          'The thermostat reads nineteen.\n';
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(database, id: 'reopened', title: 'Basil', body: source);
+      await pumpApp(tester, database, initialLocation: '/notes/reopened');
+      final controller = richBodyController(tester)!;
+
+      controller.document.insert(0, 'A');
+      controller.updateSelection(
+        const TextSelection.collapsed(offset: 1),
+        quill.ChangeSource.local,
+      );
+
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+
+      final stored = await database.noteById('reopened');
+      final body = stored?.body;
+      // ignore: avoid_print
+      print('STORED ROW: ${body == null ? 'null' : _quoteForProbe(body)}');
+      expect(
+        body,
+        'AThe basil is thriving.\n'
+        '\n'
+        '$_markerA\n'
+        '\n'
+        'I moved it.\n'
+        '\n'
+        '$_markerB\n'
+        '\n'
+        'The thermostat reads nineteen.\n',
+        reason:
+            'the stored row lost a paragraph or a marker on an ordinary edit',
+      );
+
+      expect(
+        RegExp(r'!\[image\]\(synapse-attachment:([^)]*)\)')
+            .allMatches(body ?? '')
+            .map((match) => match.group(1))
+            .toList(),
+        <String>['aaaa', 'bbbb'],
+        reason: 'every marker id the note held must still be in the stored row',
+      );
+      for (final paragraph in const [
+        'AThe basil is thriving.',
+        'I moved it.',
+        'The thermostat reads nineteen.',
+      ]) {
+        expect(
+          body,
+          contains(paragraph),
+          reason: 'the paragraph "$paragraph" is gone from the stored row',
+        );
+      }
+    });
+  });
+
   group('the bridge', () {
     test('a body nobody edited serialises back character for character', () {
       final body = RichTextBody.fromSource(_richBody);

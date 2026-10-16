@@ -92,7 +92,7 @@ final class RichTextBody extends EditorBody {
           blocks.add(block.text);
         case 'paragraph':
           if (block.text.isEmpty) {
-            delta.insert('\n', const <String, dynamic>{});
+            delta.insert('\n');
           } else {
             final lines = block.text.split('\n');
             for (final line in lines) {
@@ -101,7 +101,7 @@ final class RichTextBody extends EditorBody {
           }
           blocks.add(block.text);
         case 'image':
-          delta.insert(quill.BlockEmbed.image(_imageId(block)));
+          delta.insert(quill.BlockEmbed.image(_imageId(block)).toJson());
           delta.insert('\n');
           blocks.add(_imageKey(block));
         default:
@@ -332,8 +332,11 @@ String _imageKey(ProjectedBlock block) =>
   final pending = <String>[];
   var cursor = 0;
   var used = 0;
-  for (final block in blocks) {
-    final decoded = _decodeBlock(block, lines, cursor, pending);
+  for (var index = 0; index < blocks.length; index++) {
+    final block = blocks[index];
+
+    final nextKind = index + 1 < blocks.length ? blocks[index + 1].kind : null;
+    final decoded = _decodeBlock(block, lines, cursor, pending, nextKind);
     pending
       ..clear()
       ..addAll(decoded.pending);
@@ -371,6 +374,7 @@ _DecodedBlock _decodeBlock(
   List<quill.Line> lines,
   int cursor,
   List<String> pending,
+  String? nextKind,
 ) {
   switch (block.kind) {
     case 'blank':
@@ -412,7 +416,10 @@ _DecodedBlock _decodeBlock(
         used += _claimed(lines, cursor - 1);
       }
 
-      while (cursor < lines.length && _isMarkerLine(lines[cursor])) {
+      final nextIsImage = nextKind == 'image';
+      while (!nextIsImage &&
+          cursor < lines.length &&
+          _isMarkerLine(lines[cursor])) {
         final line = lines[cursor];
         for (final marker in _headMarkersOf(line)) {
           tokens.add(BlockLine.marker(marker));
@@ -605,6 +612,9 @@ TextSelection insertImageMarker(
   return selection;
 }
 
+Map<String, dynamic>? _attributesOrNull(Map<String, dynamic> attributes) =>
+    attributes.isEmpty ? null : attributes;
+
 void _insertInline(
   Delta delta,
   String text,
@@ -612,7 +622,7 @@ void _insertInline(
 ) {
   final spans = _inlineParser.parseInline(text);
   if (spans.isEmpty) {
-    delta.insert('\n', blockAttributes);
+    delta.insert('\n', _attributesOrNull(blockAttributes));
     return;
   }
   for (final span in spans) {
@@ -620,9 +630,9 @@ void _insertInline(
     if (span.strong) attributes[quill.Attribute.bold.key] = true;
     if (span.emphasis) attributes[quill.Attribute.italic.key] = true;
     if (span.code) attributes[quill.Attribute.inlineCode.key] = true;
-    delta.insert(span.text, attributes);
+    delta.insert(span.text, _attributesOrNull(attributes));
   }
-  delta.insert('\n', blockAttributes);
+  delta.insert('\n', _attributesOrNull(blockAttributes));
 }
 
 List<quill.Line> documentLines(quill.Document document) {
