@@ -175,6 +175,45 @@ dependencies:
   # build to read so a stale registrant does not answer the question backwards.
   file_selector: ^1.1.0
 
+  # The rich-text body, and nothing else. Ticket 0057's second half turns the
+  # note's body from a Markdown `TextField` into a document the reader formats,
+  # while `notes.body` stays the canonical Markdown string (decision D1-B: no
+  # new column, no schema bump, no migration).
+  #
+  # Approved by the owner **conditionally**: decision Q3/D2 answered "yes, and
+  # only after a spike proves it", and ticket 0055 is that spike. Its Q1 says
+  # 11.6.0 resolves against this lock file, and it brings exactly what it says:
+  # `quill_native_bridge*`, `url_launcher` and `markdown`.
+  #
+  # Chosen over the alternatives rather than by default:
+  #
+  #  * The brief's formatting checklist (0052, Q14) is bold, italic, inline
+  #    code, headings, lists and inline images. `TextField` cannot hold any of
+  #    them — it is one string with one style — so D1-A cannot satisfy the
+  #    brief, and the only hand-rolled option is a second text model beside the
+  #    one the framework already ships.
+  #  * It is the package the spike measured, and its document model is
+  #    Delta/JSON, which is serialisable, so the in-memory-only rule is a
+  #    property this app can keep tests about rather than a hope.
+  #
+  # What it costs, measured rather than assumed, before the editor was wired:
+  #
+  #  * Its own Markdown converters are **not** used. `MarkdownToDelta` never
+  #    returns for `Some **bold** and *italic* text.` (a 240 s wrapped run was
+  #    killed at exit 137), and `DeltaToMarkdown` escapes every `.` and `-` and
+  #    doubles every blank line — a rewrite of a note nobody edited. The body
+  #    bridge (`lib/core/note_body_projection.dart`) builds the document from
+  #    the projection's own blocks instead, which is what keeps a clean block
+  #    character for character.
+  #  * `QuillEditor.basic` is a factory that writes
+  #    `scrollController ?? ScrollController()` and `focusNode ?? FocusNode()`,
+  #    so it must not be built on a rebuild path; the screen owns one of each in
+  #    `State` and disposes them.
+  #
+  # Nothing above the editor screen depends on it: the bridge is the boundary,
+  # and the save path still writes the Markdown string it always wrote.
+  flutter_quill: 11.6.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

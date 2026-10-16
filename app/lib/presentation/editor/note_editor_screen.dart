@@ -5,10 +5,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/destinations.dart';
+import '../../core/note_body_projection.dart';
 import '../../core/failure.dart';
 import '../../design/design.dart';
 import '../../domain/entities.dart';
@@ -49,7 +51,10 @@ enum _LoadState { loading, ready, missing, failed }
 
 class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   late final TextEditingController _title;
-  late final TextEditingController _body;
+  final TextEditingController _body = TextEditingController();
+
+  EditorBody? _editorBody;
+
   Timer? _debounce;
   Note? _note;
   _LoadState _state = _LoadState.loading;
@@ -63,7 +68,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   void initState() {
     super.initState();
     _title = TextEditingController();
-    _body = TextEditingController();
     _title.addListener(_scheduleSave);
     _body.addListener(_scheduleSave);
     unawaited(_load());
@@ -74,6 +78,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _debounce?.cancel();
     _title.dispose();
     _body.dispose();
+    _editorBody?.dispose();
     super.dispose();
   }
 
@@ -143,15 +148,34 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   void _adopt(Note note) {
     _note = note;
     _title.text = note.title;
+    _editorBody?.dispose();
+    _editorBody = EditorBody.open(note.body);
     _body.text = note.body;
     _selectCitedSpan();
     setState(() => _state = _LoadState.ready);
   }
 
+  String get _bodyText => switch (_editorBody) {
+    RichTextBody(:final controller) => controller.plainTextEditingValue.text,
+    _ => _body.text,
+  };
+
   void _selectCitedSpan() {
     final start = widget.highlightStart;
     final end = widget.highlightEnd;
     if (start == null || end == null) return;
+    final editorBody = _editorBody;
+    if (editorBody is RichTextBody) {
+      final length = editorBody.controller.document.length - 1;
+      editorBody.controller.updateSelection(
+        TextSelection(
+          baseOffset: start.clamp(0, length),
+          extentOffset: end.clamp(0, length),
+        ),
+        quill.ChangeSource.local,
+      );
+      return;
+    }
     final length = _body.text.length;
     _body.selection = TextSelection(
       baseOffset: start.clamp(0, length),
@@ -187,13 +211,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final note = _note;
     if (note == null) return;
 
-    if (note.title == _title.text && note.body == _body.text) return;
+    final body = _bodyText;
+    if (note.title == _title.text && note.body == body) return;
 
     final container = ref.container;
     final updated = Note(
       id: note.id,
       title: _title.text,
-      body: _body.text,
+      body: body,
       updatedAt: DateTime.now(),
       createdAt: note.createdAt,
     );
@@ -291,6 +316,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           noteId: widget.noteId,
           title: _title,
           body: _body,
+          editorBody: _editorBody,
           highlightStart: widget.highlightStart,
           reading: _reading,
           showsEscapingHint: _showsEscapingHint,
@@ -307,6 +333,7 @@ class _EditorBody extends StatefulWidget {
     required this.noteId,
     required this.title,
     required this.body,
+    this.editorBody,
     this.highlightStart,
     this.reading = false,
     this.showsEscapingHint = false,
@@ -317,6 +344,8 @@ class _EditorBody extends StatefulWidget {
 
   final TextEditingController title;
   final TextEditingController body;
+
+  final EditorBody? editorBody;
 
   final bool reading;
 
@@ -335,6 +364,8 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
 
   final FocusNode _bodyFocus = FocusNode();
 
+  final ScrollController _editorScroll = ScrollController();
+
   double _lastInset = 0;
 
   double? _pageBeforeKeyboard;
@@ -349,6 +380,7 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _bodyFocus.dispose();
+    _editorScroll.dispose();
     super.dispose();
   }
 
@@ -390,6 +422,7 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
   String get noteId => widget.noteId;
   TextEditingController get title => widget.title;
   TextEditingController get body => widget.body;
+  EditorBody? get editorBody => widget.editorBody;
   bool get reading => widget.reading;
   bool get showsEscapingHint => widget.showsEscapingHint;
   VoidCallback? get onDismissEscapingHint => widget.onDismissEscapingHint;
@@ -422,6 +455,22 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
   }
 
   double? _caretBottom() {
+    final body = editorBody;
+    if (body is RichTextBody) {
+      final context = _noteKey.currentContext;
+      if (context == null) return null;
+      final state = context.findAncestorStateOfType<quill.EditorState>();
+      final render = state?.renderEditor;
+      if (render == null) return null;
+      final selection = body.controller.selection;
+      if (!selection.isValid) return null;
+      final local = render.getLocalRectForCaret(selection.extent);
+
+      final box = context.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) return null;
+      return box.localToGlobal(local.topLeft).dy + local.height;
+    }
+
     final root = _noteKey.currentContext?.findRenderObject();
     if (root == null) return null;
     RenderEditable? found;
@@ -455,6 +504,10 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
     final reading = this.reading;
     final theme = Theme.of(context);
     final colors = context.synapseColors;
+
+    final bodyStyle = theme.textTheme.bodyLarge?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.lg),
       child: Column(
@@ -502,23 +555,28 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
             ),
             child: reading
                 ? _RenderedNote(body: body.text)
-                : TextField(
-                    key: noteBodyField,
-                    controller: body,
-                    focusNode: _bodyFocus,
-
-                    maxLines: null,
-                    keyboardType: TextInputType.multiline,
-                    decoration: const InputDecoration(
-                      hintText: 'Write a note…',
-                      labelText: 'Note body',
-                      border: InputBorder.none,
+                : switch (editorBody) {
+                    RichTextBody(:final controller) => _RichBodyEditor(
+                      controller: controller,
+                      focusNode: _bodyFocus,
+                      scrollController: _editorScroll,
+                      style: bodyStyle,
                     ),
 
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: colors.onSurfaceVariant,
+                    _ => TextField(
+                      key: noteBodyField,
+                      controller: body,
+                      focusNode: _bodyFocus,
+                      maxLines: null,
+                      keyboardType: TextInputType.multiline,
+                      decoration: const InputDecoration(
+                        hintText: 'Write a note…',
+                        labelText: 'Note body',
+                        border: InputBorder.none,
+                      ),
+                      style: bodyStyle,
                     ),
-                  ),
+                  },
           ),
           const SizedBox(height: SynapseSpacing.md),
 
@@ -539,6 +597,48 @@ class _EditorBodyState extends State<_EditorBody> with WidgetsBindingObserver {
 
   TextStyle? _titleStyle(ThemeData theme) =>
       theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700);
+}
+
+class _RichBodyEditor extends StatelessWidget {
+  const _RichBodyEditor({
+    required this.controller,
+    required this.focusNode,
+    required this.scrollController,
+    this.style,
+  });
+
+  final quill.QuillController controller;
+
+  final FocusNode focusNode;
+
+  final ScrollController scrollController;
+
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    return quill.QuillEditor.basic(
+      key: noteBodyField,
+      controller: controller,
+      focusNode: focusNode,
+      scrollController: scrollController,
+      config: quill.QuillEditorConfig(
+        scrollable: false,
+        expands: false,
+        placeholder: 'Write a note…',
+        padding: EdgeInsets.zero,
+        customStyles: quill.DefaultStyles(
+          paragraph: quill.DefaultTextBlockStyle(
+            style ?? const TextStyle(),
+            const quill.HorizontalSpacing(0, 0),
+            const quill.VerticalSpacing(0, 0),
+            const quill.VerticalSpacing(0, 0),
+            null,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _RenderedNote extends StatelessWidget {

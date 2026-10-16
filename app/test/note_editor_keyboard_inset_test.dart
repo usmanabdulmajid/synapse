@@ -1,7 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/design/design.dart';
 
@@ -38,58 +38,57 @@ Rect bodyFieldRect(WidgetTester tester) => tester.getRect(editorBodyField());
 ScrollPosition pagePosition(WidgetTester tester) =>
     Scrollable.of(tester.element(editorBodyField())).position;
 
-EditableText bodyEditable(WidgetTester tester) => tester.widget<EditableText>(
-  find.descendant(of: editorBodyField(), matching: find.byType(EditableText)),
-);
+quill.QuillEditor bodyEditor(WidgetTester tester) =>
+    tester.widget<quill.QuillEditor>(editorBodyField());
 
-TextEditingController bodyController(WidgetTester tester) =>
-    bodyEditable(tester).controller;
+quill.EditorState bodyEditorState(WidgetTester tester) =>
+    tester.state<quill.EditorState>(
+      find.descendant(
+        of: editorBodyField(),
+        matching: find.byType(quill.QuillRawEditor),
+      ),
+    );
+
+quill.QuillController bodyController(WidgetTester tester) =>
+    bodyEditor(tester).controller;
 
 Rect caretRect(WidgetTester tester) {
-  final editable = bodyRenderEditable(tester);
-  final selection = editable.selection;
-  if (selection == null) {
+  final state = bodyEditorState(tester);
+  final selection = bodyController(tester).selection;
+  if (!selection.isValid) {
     throw StateError('the body field holds no selection to draw a caret for');
   }
-  final local = editable.getLocalRectForCaret(selection.extent);
-  return MatrixUtils.transformRect(editable.getTransformTo(null), local);
-}
+  final render = state.renderEditor;
+  final local = render.getLocalRectForCaret(selection.extent);
 
-RenderEditable bodyRenderEditable(WidgetTester tester) {
-  final root = tester.renderObject(
-    find.descendant(of: editorBodyField(), matching: find.byType(EditableText)),
+  final origin = tester.getTopLeft(find.byType(quill.QuillRawEditor));
+  return MatrixUtils.transformRect(
+    Matrix4.translationValues(origin.dx, origin.dy, 0),
+    local,
   );
-  RenderEditable? found;
-  void visit(RenderObject node) {
-    if (found != null) return;
-    if (node is RenderEditable) {
-      found = node;
-      return;
-    }
-    node.visitChildren(visit);
-  }
-
-  if (root is RenderEditable) return root;
-  root.visitChildren(visit);
-  if (found == null) {
-    throw StateError('no RenderEditable under the note body was found');
-  }
-  return found!;
 }
 
 Future<void> focusBodyAtEnd(WidgetTester tester, String body) async {
-  await tester.showKeyboard(editorBodyField());
-  await tester.pump();
-  bodyController(tester).selection = TextSelection.collapsed(
-    offset: body.length,
+  await focusBody(tester);
+  final controller = bodyController(tester);
+  controller.updateSelection(
+    TextSelection.collapsed(offset: controller.document.length - 1),
+    quill.ChangeSource.local,
   );
+  await tester.pump();
+}
+
+Future<void> focusBody(WidgetTester tester) async {
+  bodyEditor(tester).focusNode.requestFocus();
   await tester.pump();
 }
 
 Future<void> focusBodyAtStart(WidgetTester tester) async {
-  await tester.showKeyboard(editorBodyField());
-  await tester.pump();
-  bodyController(tester).selection = const TextSelection.collapsed(offset: 0);
+  await focusBody(tester);
+  bodyController(tester).updateSelection(
+    const TextSelection.collapsed(offset: 0),
+    quill.ChangeSource.local,
+  );
   await tester.pump();
 }
 
