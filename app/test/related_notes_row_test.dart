@@ -279,7 +279,7 @@ void main() {
       expect(
         size.width,
         lessThanOrEqualTo(tester.getSize(editorBodyField()).width),
-        reason: 'the button is wider than the page it sits on',
+        reason: 'the button is wider than the surface it sits on',
       );
       handle.dispose();
     });

@@ -386,7 +386,11 @@ void main() {
         expect(indicator, findsNothing);
 
         final count = find.text('2 tags');
-        await tester.ensureVisible(count);
+        expect(
+          find.ancestor(of: count, matching: find.byKey(noteEditorBottomStrip)),
+          findsOneWidget,
+          reason: 'the count at 3.2× is not in the editor\'s bottom strip',
+        );
         await tester.pumpAndSettle();
 
         final countRect = tester.getRect(count);

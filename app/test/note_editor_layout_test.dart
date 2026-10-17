@@ -328,6 +328,9 @@ void main() {
         )
         .first;
 
+    Finder strip() => find.byKey(noteEditorBottomStrip);
+    Finder row() => find.byKey(noteEditorBottomStripRow);
+
     Future<void> seedWithBoth(WidgetTester tester, AppDatabase database) async {
       final container = createTestContainer(database);
       await seedNote(database, id: readId, title: readTitle, body: readBody);
@@ -339,6 +342,64 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    void expectSideBySide(
+      Rect countRect,
+      Rect buttonRect,
+      Rect band, {
+      required String where,
+    }) {
+      for (final entry in [('count', countRect), ('button', buttonRect)]) {
+        final (name, rect) = entry;
+        expect(
+          rect.top,
+          greaterThanOrEqualTo(band.top),
+          reason: 'the $name starts at ${rect.top} with $where at ${band.top}',
+        );
+        expect(
+          rect.bottom,
+          lessThanOrEqualTo(band.bottom),
+          reason:
+              'the $name ends at ${rect.bottom}, below $where at '
+              '${band.bottom}',
+        );
+        expect(
+          rect.left,
+          greaterThanOrEqualTo(band.left),
+          reason:
+              'the $name starts at ${rect.left}, left of $where at '
+              '${band.left}',
+        );
+        expect(
+          rect.right,
+          lessThanOrEqualTo(band.right),
+          reason:
+              'the $name ends at ${rect.right}, right of $where at '
+              '${band.right}',
+        );
+      }
+      expect(
+        countRect.right,
+        lessThanOrEqualTo(buttonRect.left),
+        reason:
+            'the count ends at ${countRect.right} and the button starts at '
+            '${buttonRect.left}: they are not side by side in that order',
+      );
+      expect(
+        countRect.top,
+        lessThan(buttonRect.bottom),
+        reason:
+            'the count starts at ${countRect.top}, below the button\'s end at '
+            '${buttonRect.bottom}: the two are stacked',
+      );
+      expect(
+        buttonRect.top,
+        lessThan(countRect.bottom),
+        reason:
+            'the button starts at ${buttonRect.top}, below the count\'s end at '
+            '${countRect.bottom}: the two are stacked',
+      );
+    }
+
     testWidgets(
       'with the keyboard up the count and button are above the bar, in order',
       (tester) async {
@@ -347,14 +408,25 @@ void main() {
         addTearDown(database.close);
         await seedWithBoth(tester, database);
 
-        expect(find.byKey(noteEditorBottomStrip), findsNothing);
-
         final bodyTopBefore = tester.getRect(editorBodyField()).top;
 
         await focusAndRaiseKeyboard(tester);
 
-        final strip = find.byKey(noteEditorBottomStrip);
-        expect(strip, findsOneWidget, reason: 'the strip is not drawn at all');
+        expect(
+          strip(),
+          findsOneWidget,
+          reason: 'the strip is not drawn at all',
+        );
+        expect(
+          row(),
+          findsOneWidget,
+          reason: 'the two pieces are not in one row',
+        );
+        expect(
+          find.descendant(of: strip(), matching: find.byType(Wrap)),
+          findsNothing,
+          reason: 'a `Wrap` is the arrangement that lets them stack',
+        );
         final count = find.text('2 tags');
         final button = find.byKey(seeRelatedNotesButton);
         final bar = find.byKey(noteEditingToolbar);
@@ -362,7 +434,7 @@ void main() {
         expect(button, findsOneWidget);
         expect(bar, findsOneWidget, reason: 'there is no bar to sit above');
 
-        final stripRect = tester.getRect(strip);
+        final stripRect = tester.getRect(strip());
         final countRect = tester.getRect(count);
         final buttonRect = tester.getRect(button);
         final barRect = tester.getRect(bar);
@@ -407,62 +479,24 @@ void main() {
               'starts at ${bodyRect.top} with it up',
         );
 
+        expectSideBySide(countRect, buttonRect, stripRect, where: 'the strip');
+
         expect(
-          countRect.top,
-          greaterThanOrEqualTo(stripRect.top),
-          reason: 'the count starts at ${countRect.top}, above the strip',
+          find.descendant(of: page(), matching: count),
+          findsNothing,
+          reason: 'the tag count is drawn twice, once in the page',
         );
         expect(
-          countRect.bottom,
-          lessThanOrEqualTo(stripRect.bottom),
-          reason: 'the count ends at ${countRect.bottom}, below the strip',
-        );
-        expect(
-          buttonRect.top,
-          greaterThanOrEqualTo(stripRect.top),
-          reason: 'the button starts at ${buttonRect.top}, above the strip',
-        );
-        expect(
-          buttonRect.bottom,
-          lessThanOrEqualTo(stripRect.bottom),
-          reason: 'the button ends at ${buttonRect.bottom}, below the strip',
-        );
-        expect(
-          countRect.top,
-          greaterThanOrEqualTo(bodyRect.bottom),
-          reason:
-              'the count starts at ${countRect.top}, above the body\'s end at '
-              '${bodyRect.bottom}',
-        );
-        expect(
-          buttonRect.top,
-          greaterThanOrEqualTo(bodyRect.bottom),
-          reason:
-              'the button starts at ${buttonRect.top}, above the body\'s end '
-              'at ${bodyRect.bottom}',
-        );
-        expect(
-          countRect.left,
-          lessThan(buttonRect.left),
-          reason:
-              'the button (${buttonRect.left}) is drawn before the tag count '
-              '(${countRect.left}); the strip must keep the page\'s order',
-        );
-        expect(
-          countRect.bottom,
-          lessThanOrEqualTo(barRect.top),
-          reason: 'the count reaches into the bar',
-        );
-        expect(
-          buttonRect.bottom,
-          lessThanOrEqualTo(barRect.top),
-          reason: 'the button reaches into the bar',
+          find.descendant(of: page(), matching: button),
+          findsNothing,
+          reason: 'the button is drawn twice, once in the page',
         );
       },
     );
 
     testWidgets(
-      'with the keyboard down they are in the page and no gap is reserved',
+      'with the keyboard down the count and button are at the bottom, out of '
+      'the page',
       (tester) async {
         usePhoneScreen(tester);
         final database = createTestDatabase();
@@ -470,9 +504,15 @@ void main() {
         await seedWithBoth(tester, database);
 
         expect(
-          find.byKey(noteEditorBottomStrip),
+          strip(),
+          findsOneWidget,
+          reason: 'the strip left the tree with the keyboard down',
+        );
+        expect(row(), findsOneWidget);
+        expect(
+          find.descendant(of: strip(), matching: find.byType(Wrap)),
           findsNothing,
-          reason: 'the strip is still in the tree with the keyboard down',
+          reason: 'a `Wrap` is the arrangement that lets them stack',
         );
 
         final count = find.text('2 tags');
@@ -484,37 +524,172 @@ void main() {
         final buttonRect = tester.getRect(button);
         final bodyRect = tester.getRect(editorBodyField());
         final pageRect = tester.getRect(page());
+        final stripRect = tester.getRect(strip());
         final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
 
         expect(
-          pageRect.bottom,
+          find.byKey(noteEditingToolbar),
+          findsNothing,
+          reason: 'the toolbar is drawn with the keyboard down',
+        );
+        expect(
+          stripRect.bottom,
           screen.height,
           reason:
-              'the page ends at ${pageRect.bottom} on a ${screen.height}-pixel '
-              'screen: a band is being reserved below it',
+              'the strip ends at ${stripRect.bottom} on a '
+              '${screen.height}-pixel screen rather than at its bottom',
+        );
+        expect(
+          pageRect.bottom,
+          stripRect.top,
+          reason:
+              'the page ends at ${pageRect.bottom} but the strip starts at '
+              '${stripRect.top}: the page is obscured or a gap was reserved',
+        );
+        expect(
+          bodyRect.bottom,
+          lessThanOrEqualTo(stripRect.top),
+          reason:
+              'the body ends at ${bodyRect.bottom}, below the strip\'s top at '
+              '${stripRect.top}',
         );
 
+        expectSideBySide(countRect, buttonRect, stripRect, where: 'the strip');
         expect(
-          countRect.top,
-          greaterThan(bodyRect.bottom),
-          reason:
-              'the count starts at ${countRect.top}, above the body\'s end at '
-              '${bodyRect.bottom}',
+          find.descendant(of: page(), matching: count),
+          findsNothing,
+          reason: 'the tag count is still drawn in the page',
         );
         expect(
-          buttonRect.top,
-          greaterThan(countRect.bottom),
-          reason:
-              'the button starts at ${buttonRect.top}, above the count\'s end '
-              'at ${countRect.bottom}',
-        );
-        expect(
-          buttonRect.bottom,
-          lessThanOrEqualTo(pageRect.bottom),
-          reason: 'the button is drawn outside the page',
+          find.descendant(of: page(), matching: button),
+          findsNothing,
+          reason: 'the button is still drawn in the page',
         );
       },
     );
+
+    testWidgets('nothing to draw: the strip measures zero height', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
+      await seedNote(
+        database,
+        id: 'bare',
+        title: 'No tags, no neighbours',
+        body: 'A note with nothing to say about tags or related notes.',
+      );
+
+      await pumpApp(tester, database, initialLocation: '/notes/bare');
+      await tester.pumpAndSettle();
+
+      expect(find.text('0 tags'), findsNothing);
+      expect(find.byKey(seeRelatedNotesButton), findsNothing);
+
+      expect(strip(), findsOneWidget);
+      expect(
+        tester.getRect(strip()).height,
+        0,
+        reason:
+            'an empty strip took ${tester.getRect(strip()).height} pixels: it '
+            'is an empty bar, not nothing',
+      );
+      expect(
+        find.descendant(of: strip(), matching: find.byType(Row)),
+        findsNothing,
+        reason: 'an empty strip still lays out a row',
+      );
+      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+      expect(
+        tester.getRect(page()).bottom,
+        screen.height,
+        reason:
+            'the page ends at ${tester.getRect(page()).bottom} on a '
+            '${screen.height}-pixel screen: the empty strip reserved a band',
+      );
+
+      await focusAndRaiseKeyboard(tester);
+      expect(tester.getRect(strip()).height, 0);
+      final pageBottom = tester.getRect(page()).bottom;
+      final barTop = tester.getRect(find.byKey(noteEditingToolbar)).top;
+      expect(
+        pageBottom,
+        barTop,
+        reason:
+            'the page ends at $pageBottom but the bar starts at $barTop: the '
+            'empty strip took a band between them',
+      );
+    });
+
+    for (final scale in const [2.0, 3.2]) {
+      testWidgets(
+        'at $scale× the row does not overflow and both pieces stay on screen',
+        (tester) async {
+          usePhoneScreen(tester);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final database = createTestDatabase();
+          addTearDown(database.close);
+          await seedWithBoth(tester, database);
+
+          final overflow = tester.takeException();
+
+          final stripRect = tester.getRect(strip());
+          final countRect = tester.getRect(find.text('2 tags'));
+          final buttonRect = tester.getRect(find.byKey(seeRelatedNotesButton));
+          final screen =
+              tester.view.physicalSize / tester.view.devicePixelRatio;
+
+          expect(
+            overflow,
+            isNull,
+            reason: 'the strip\'s row overflowed at $scale×: $overflow',
+          );
+          expect(row(), findsOneWidget);
+          expect(
+            find.descendant(of: strip(), matching: find.byType(Wrap)),
+            findsNothing,
+            reason: 'the pieces were allowed to stack at $scale×',
+          );
+
+          expectSideBySide(
+            countRect,
+            buttonRect,
+            stripRect,
+            where: 'the strip',
+          );
+          for (final entry in [('count', countRect), ('button', buttonRect)]) {
+            final (name, rect) = entry;
+            expect(
+              rect.left,
+              greaterThanOrEqualTo(0),
+              reason: 'the $name starts at ${rect.left} at $scale×',
+            );
+            expect(
+              rect.right,
+              lessThanOrEqualTo(screen.width),
+              reason:
+                  'the $name ends at ${rect.right} on a '
+                  '${screen.width}-pixel screen at $scale×',
+            );
+            expect(
+              rect.top,
+              greaterThanOrEqualTo(0),
+              reason: 'the $name starts at ${rect.top} at $scale×',
+            );
+            expect(
+              rect.bottom,
+              lessThanOrEqualTo(screen.height),
+              reason:
+                  'the $name ends at ${rect.bottom} on a '
+                  '${screen.height}-pixel screen at $scale×',
+            );
+          }
+        },
+      );
+    }
 
     testWidgets('a long note still scrolls with the strip and the bar up', (
       tester,
