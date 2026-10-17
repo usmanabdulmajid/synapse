@@ -52,17 +52,32 @@
 // image itself. `--check` therefore compares **each capture against its own
 // committed image** and exits non-zero when either differs, which turns "this
 // screenshot is stale" into something a command says rather than something a
-// reader finds. It is deliberately not wired into a gate: a browser's PNG
-// encoder is not promised to be byte-stable across versions, and a gate that
-// fails for that reason teaches people to ignore gates.
+// reader finds.
+//
+// The regression gate runs `--check` straight after its browser step, and points
+// both output paths at the branch under test: the gate invokes *this checkout's*
+// copy of the harness while the branch supplies the build, so the defaults would
+// compare main's images against main's build and pass on every branch forever.
+// The gate never runs this file without `--check`; a gate whose check can rewrite
+// the artifact it judges is a gate that passes forever.
+//
+// The risk that accepts is worth naming, because it is the reason this file once
+// said it was deliberately not gated: a browser's PNG encoder is not promised to
+// be byte-stable across versions, so a Chrome update can fail the gate on a tree
+// whose app did not change. That failure is loud — it names the image and both
+// byte counts — and the fix is to re-run the capture and commit it. Ticket 0072
+// took that trade: a committed screenshot that no longer shows the app is worse
+// than a missing one, and the byte-stability risk is a false failure rather than
+// a false pass.
 //
 // It needs Node 22+ (built-in `fetch` and `WebSocket`), a `flutter build web` in
 // [buildDir], and Google Chrome at the usual macOS path or wherever `CHROME_PATH`
 // points. It serves the build itself because the app is a single-page route set
 // and a file server would 404 its deep links.
 //
-// It uses its own ports (8902 and debug 9335) rather than the harnesses' — those
-// are fixed, and the fix for two of them sharing one is separate ports.
+// It serves on its own port (8902) rather than the harnesses'. The browser's
+// DevTools port is not fixed at all: it takes one the browser chooses itself,
+// because a fixed one survives the run that chose it — see `debugPort`.
 //
 // It also takes the **same machine-wide lock** `tool/verify_web.sh` takes, and
 // for the same reason: a second browser run on this machine can attach to the
@@ -93,7 +108,20 @@ const EDITOR_ROUTE = '/notes/demo-coffee';
 const CHROME =
   process.env.CHROME_PATH ??
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const DEBUG_PORT = 9335;
+/// The browser's DevTools port, taken from the browser this run starts rather
+/// than fixed in advance.
+///
+/// A fixed debug port is not merely a collision risk: a headless Chrome left
+/// behind by an earlier run keeps listening on it, and a harness that assumes the
+/// port then attaches to *that* browser and reports on a page it never loaded —
+/// which is worse than failing, because it looks like a measurement. Ticket 0048
+/// found exactly that in the lens harness, where a stale browser had held a fixed
+/// port for over a day. This harness is in the regression gate now, so the same
+/// trap would put a comparison against some other build's screen on every merge:
+/// a false failure at best and a false pass at worst, on the step whose whole job
+/// is to stop false passes. `--remote-debugging-port=0` makes Chrome choose, and
+/// the connection is to the URL it prints on its own stderr.
+let debugPort = null;
 
 /// The lock `tool/verify_web.sh` also takes. Same directory, same name: the
 /// collision it prevents is between processes, not between scripts.
@@ -228,7 +256,7 @@ async function connect(wsUrlIn) {
 async function open(url) {
   const target = await (
     await fetch(
-      `http://127.0.0.1:${DEBUG_PORT}/json/new?${encodeURIComponent(url)}`,
+      `http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(url)}`,
       { method: 'PUT' },
     )
   ).json();
@@ -366,6 +394,15 @@ const releaseLock = () => {
   }
 };
 
+// The `finally` below covers a failed check and a thrown error, but not the
+// `process.exit(2)` on "chrome did not start", which terminates without running
+// it. A lock left by that path is worse than the failure that made it: the next
+// run — and now, on every merge, the regression gate's browser step — waits five
+// minutes for a lock nobody holds and then fails for that reason instead. The
+// exit handler runs on `process.exit()` too, and `rmdirSync` is synchronous, so
+// it is allowed there.
+process.on('exit', releaseLock);
+
 let holdsLock = false;
 for (let i = 0; i < 150 && !holdsLock; i++) {
   try {
@@ -395,7 +432,7 @@ const chrome = spawn(
   CHROME,
   [
     '--headless=new',
-    `--remote-debugging-port=${DEBUG_PORT}`,
+    '--remote-debugging-port=0',
     `--user-data-dir=${userDataDir}`,
     '--no-first-run',
     '--no-default-browser-check',
@@ -442,11 +479,16 @@ let page = null;
 try {
   let version = null;
   for (let i = 0; i < 60 && !version; i++) {
+    // Chrome prints the port it chose on its own stderr, because
+    // `--remote-debugging-port=0` means it chose.
+    const found = chromeErr.match(/ws:\/\/127\.0\.0\.1:(\d+)\//);
+    if (found) debugPort = Number(found[1]);
     try {
       version = await (
-        await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`)
+        await fetch(`http://127.0.0.1:${debugPort}/json/version`)
       ).json();
     } catch {
+      version = null;
       await sleep(250);
     }
   }
@@ -454,7 +496,7 @@ try {
     console.error('chrome did not start:\n' + chromeErr);
     process.exit(2);
   }
-  console.log(`chrome: ${version.Browser}`);
+  console.log(`chrome: ${version.Browser} on debug port ${debugPort}`);
   console.log(`serving: ${buildDir} at ${siteUrl('/notes')}`);
 
   // ------------------------------------------------------- 1. the notes list
@@ -573,7 +615,7 @@ try {
           ? `${out} does not exist`
           : same
             ? `identical, byte for byte (${shot.length} bytes)`
-            : `the committed image is ${committed.length} bytes and a fresh capture is ` +
+            : `${out} is ${committed.length} bytes and a fresh capture is ` +
               `${shot.length} — run without --check to refresh it`,
       );
     } else {
@@ -593,7 +635,7 @@ try {
   if (page) {
     page.ws.close();
     await fetch(
-      `http://127.0.0.1:${DEBUG_PORT}/json/close/${page.targetId}`,
+      `http://127.0.0.1:${debugPort}/json/close/${page.targetId}`,
     ).catch(() => {});
   }
   chrome.kill('SIGKILL');
