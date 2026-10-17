@@ -132,7 +132,8 @@ final class RichTextBody extends EditorBody {
 
     final lines = documentLines(controller.document);
     if (current.length != _blocks.length ||
-        decoded.linesUsed != _contentLineCount(lines)) {
+        decoded.linesUsed + decoded.linesContinued !=
+            _contentLineCount(lines)) {
       return documentAsMarkdown();
     }
     final out = StringBuffer();
@@ -359,7 +360,7 @@ String _imageId(ProjectedBlock block) {
 String _imageKey(ProjectedBlock block) =>
     '![image](synapse-attachment:${_imageId(block)})';
 
-({List<BlockToken> tokens, int linesUsed}) decode(
+({List<BlockToken> tokens, int linesUsed, int linesContinued}) decode(
   quill.Document document,
   List<ProjectedBlock> blocks,
 ) {
@@ -368,6 +369,7 @@ String _imageKey(ProjectedBlock block) =>
   final pending = <String>[];
   var cursor = 0;
   var used = 0;
+  var continued = 0;
   for (var index = 0; index < blocks.length; index++) {
     final block = blocks[index];
 
@@ -378,6 +380,7 @@ String _imageKey(ProjectedBlock block) =>
       ..addAll(decoded.pending);
     cursor = decoded.cursor;
     used += decoded.used;
+    continued += decoded.continued;
     out.add(decoded.token);
   }
 
@@ -390,17 +393,25 @@ String _imageKey(ProjectedBlock block) =>
       ], headingLevel: last.headingLevel),
     );
   }
-  return (tokens: out, linesUsed: used);
+  return (tokens: out, linesUsed: used, linesContinued: continued);
 }
 
 final class _DecodedBlock {
-  const _DecodedBlock(this.token, this.cursor, this.used, this.pending);
+  const _DecodedBlock(
+    this.token,
+    this.cursor,
+    this.used,
+    this.pending, {
+    this.continued = 0,
+  });
 
   final BlockToken token;
 
   final int cursor;
 
   final int used;
+
+  final int continued;
 
   final List<String> pending;
 }
@@ -416,43 +427,72 @@ _DecodedBlock _decodeBlock(
     case 'blank':
       return _DecodedBlock(BlockToken(const []), cursor, 0, pending);
     case 'paragraph':
-      final count = block.text.isEmpty ? 1 : block.text.split('\n').length;
+      final expected = block.text.isEmpty
+          ? const <String>['']
+          : block.text.split('\n');
       final tokens = <BlockLine>[];
       final leftovers = <String>[];
       var used = 0;
+      var continued = 0;
       int? level;
       bool? checked;
-      for (var index = 0; index < count; index++) {
+      var index = 0;
+      while (index < expected.length) {
         if (cursor >= lines.length) {
           tokens.add(const BlockLine.text(''));
+          index++;
           continue;
         }
         final line = lines[cursor];
+        if (_isMarkerLine(line)) {
+          break;
+        }
         level ??= _headerOf(line);
 
         checked ??= listCheckedOf(line);
 
         final head = pending.isEmpty ? _headMarkersOf(line) : const <String>[];
-        final words = _strip(markdownInline(line));
-        if (head.isNotEmpty) {
-          if (head.isNotEmpty) {
-            for (final marker in head) {
-              tokens.add(BlockLine.marker(marker, shared: true));
-            }
-            tokens.add(BlockLine.text(words));
-          } else {
-            cursor++;
-            used += _claimed(lines, cursor - 1);
-            break;
-          }
-        } else {
-          tokens.add(BlockLine.text(words));
-          for (final marker in _tailMarkersOf(line)) {
-            tokens.add(BlockLine.marker(marker, shared: true));
-          }
+
+        for (final marker in head) {
+          tokens.add(BlockLine.marker(marker, shared: true));
+        }
+        var words = _strip(markdownInline(line));
+        tokens.add(BlockLine.text(words));
+        for (final marker in _tailMarkersOf(line)) {
+          tokens.add(BlockLine.marker(marker, shared: true));
         }
         cursor++;
         used += _claimed(lines, cursor - 1);
+
+        while (cursor < lines.length &&
+            _isMarkerLine(lines[cursor]) &&
+            _continuesExpectedLine(lines, cursor, expected[index], words)) {
+          while (cursor < lines.length && _isMarkerLine(lines[cursor])) {
+            final markerLine = lines[cursor];
+            for (final marker in _headMarkersOf(markerLine)) {
+              tokens.add(BlockLine.marker(marker, shared: true));
+            }
+            for (final marker in _tailMarkersOf(markerLine)) {
+              tokens.add(BlockLine.marker(marker, shared: true));
+            }
+            cursor++;
+            used += _claimed(lines, cursor - 1);
+          }
+          if (cursor >= lines.length) break;
+          final rest = lines[cursor];
+          for (final marker in _headMarkersOf(rest)) {
+            tokens.add(BlockLine.marker(marker, shared: true));
+          }
+          words = _strip(markdownInline(rest));
+          tokens.add(BlockLine.text(words));
+          for (final marker in _tailMarkersOf(rest)) {
+            tokens.add(BlockLine.marker(marker, shared: true));
+          }
+          cursor++;
+
+          continued += _claimed(lines, cursor - 1);
+        }
+        index++;
       }
 
       final nextIsImage = nextKind == 'image';
@@ -474,6 +514,7 @@ _DecodedBlock _decodeBlock(
         cursor,
         used,
         leftovers,
+        continued: continued,
       );
     case 'heading':
     case 'bullet':
@@ -531,6 +572,24 @@ bool _isMarkerLine(quill.Line line) =>
     line.children.isNotEmpty &&
     line.children.every((c) => c is quill.Embed) &&
     _strip(markdownInline(line)).isEmpty;
+
+bool _continuesExpectedLine(
+  List<quill.Line> lines,
+  int markerCursor,
+  String expectedLine,
+  String words,
+) {
+  if (words.isEmpty || words.length >= expectedLine.length) return false;
+  if (!expectedLine.startsWith(words)) return false;
+  var cursor = markerCursor;
+  while (cursor < lines.length && _isMarkerLine(lines[cursor])) {
+    cursor++;
+  }
+  if (cursor >= lines.length) return false;
+  final rest = _strip(markdownInline(lines[cursor]));
+  if (rest.isEmpty) return false;
+  return expectedLine.startsWith('$words$rest');
+}
 
 List<String> _headMarkersOf(quill.Line line) {
   final found = <String>[];
