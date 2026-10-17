@@ -62,11 +62,14 @@ final class RichTextBody extends EditorBody {
     final texts = <String>[];
     for (final line in documentLines(controller.document)) {
       final kind = listKindOf(line);
-      final marker = switch (kind) {
-        'bullet' => '- ',
-        'ordered' => '${++ordered}. ',
-        _ => null,
-      };
+      final checked = listCheckedOf(line);
+      final marker = checked != null
+          ? _checklistPrefix(checked)
+          : switch (kind) {
+              'bullet' => '- ',
+              'ordered' => '${++ordered}. ',
+              _ => null,
+            };
       if (marker == null) ordered = 0;
       final text = _documentLineAsMarkdown(line);
       texts.add(marker == null ? text : '$marker$text');
