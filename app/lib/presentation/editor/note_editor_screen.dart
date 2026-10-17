@@ -392,30 +392,42 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(LucideIcons.arrow_left),
-          tooltip: 'Close note',
-          onPressed: _saveAndClose,
+        leading: Center(
+          child: SizedBox(
+            width: SynapseSizing.tapTargetMin,
+            height: SynapseSizing.tapTargetMin,
+            child: IconButton(
+              icon: const Icon(LucideIcons.arrow_left),
+              tooltip: 'Close note',
+              onPressed: _saveAndClose,
+            ),
+          ),
         ),
 
         actions: [
           if (_state == _LoadState.ready)
-            PopupMenuButton<_NoteMenuAction>(
-              icon: const Icon(LucideIcons.ellipsis_vertical),
+            SizedBox(
+              width: SynapseSizing.tapTargetMin,
+              height: SynapseSizing.tapTargetMin,
+              child: PopupMenuButton<_NoteMenuAction>(
+                icon: const Icon(LucideIcons.ellipsis_vertical),
 
-              tooltip: 'More note actions',
-              onSelected: _onMenuAction,
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: _reading ? _NoteMenuAction.edit : _NoteMenuAction.read,
-                  child: Text(_reading ? 'Edit note' : 'Read note'),
-                ),
+                tooltip: 'More note actions',
+                onSelected: _onMenuAction,
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: _reading
+                        ? _NoteMenuAction.edit
+                        : _NoteMenuAction.read,
+                    child: Text(_reading ? 'Edit note' : 'Read note'),
+                  ),
 
-                const PopupMenuItem(
-                  value: _NoteMenuAction.delete,
-                  child: Text('Delete note'),
-                ),
-              ],
+                  const PopupMenuItem(
+                    value: _NoteMenuAction.delete,
+                    child: Text('Delete note'),
+                  ),
+                ],
+              ),
             ),
         ],
       ),
@@ -1254,10 +1266,16 @@ class _NoteMetadataRowState extends ConsumerState<_NoteMetadataRow> {
           ),
           child: Row(
             children: [
-              TextButton.icon(
-                onPressed: () => setState(() => _tagsExpanded = !_tagsExpanded),
-                icon: const Icon(LucideIcons.tag),
-                label: Text(label),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: SynapseSizing.tapTargetMin,
+                ),
+                child: TextButton.icon(
+                  onPressed: () =>
+                      setState(() => _tagsExpanded = !_tagsExpanded),
+                  icon: const Icon(LucideIcons.tag),
+                  label: Text(label),
+                ),
               ),
               const SizedBox(width: SynapseSpacing.sm),
               _ImageCount(noteId: widget.noteId),
@@ -1342,12 +1360,18 @@ class _RelatedNotesExpanderState extends State<_RelatedNotesExpander> {
       children: [
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            onPressed: () => setState(() => _expanded = !_expanded),
-            icon: Icon(
-              _expanded ? LucideIcons.chevron_up : LucideIcons.chevron_down,
+
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: SynapseSizing.tapTargetMin,
             ),
-            label: const Text('Related notes'),
+            child: TextButton.icon(
+              onPressed: () => setState(() => _expanded = !_expanded),
+              icon: Icon(
+                _expanded ? LucideIcons.chevron_up : LucideIcons.chevron_down,
+              ),
+              label: const Text('Related notes'),
+            ),
           ),
         ),
         if (_expanded) RelatedNotesRegion(noteId: widget.noteId),

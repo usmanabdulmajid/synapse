@@ -58,11 +58,17 @@ class _NoteLibraryRegionState extends ConsumerState<NoteLibraryRegion> {
         for (final tag in tagList)
           Semantics(
             selected: true,
-            child: FilterChip(
-              label: Text('#${tag.name}'),
-              selected: true,
-              onSelected: (_) => _removeTag(tag),
-              tooltip: 'Remove the tag ${tag.name}',
+
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: SynapseSizing.tapTargetMin,
+              ),
+              child: FilterChip(
+                label: Text('#${tag.name}'),
+                selected: true,
+                onSelected: (_) => _removeTag(tag),
+                tooltip: 'Remove the tag ${tag.name}',
+              ),
             ),
           ),
 
