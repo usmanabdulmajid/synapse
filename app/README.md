@@ -810,3 +810,17 @@ build/web-root 8898 /` is the same root check for the rewriting server. What the
 deploy still leaves to a real Pages run — that Pages serves `404.html` at all, and
 that the workflow has produced a URL — is unverified until the repository is
 public.
+
+## The gate checks the committed captures
+
+`docs/demo-notebook.png` and `docs/demo-editor.png` are evidence, so the regression gate runs
+`node tool/capture_demo_shot.mjs --check` on every merge and **fails when either image no longer matches the
+app** (it is the `captures` step). That means a change to the editor's or the list's appearance has to
+refresh the capture it invalidates:
+
+    cd app && node tool/capture_demo_shot.mjs            # rewrites both, from build/web
+    cd app && node tool/capture_demo_shot.mjs --check    # proves both match, byte for byte
+
+The first branch to meet this was the row simplification (0073): its own gate was green, and the committed
+editor capture was 46049 bytes against a fresh 39961. The gate refused the merge, which is the whole point —
+an artifact that no longer matches the app shows a reader a screen the code does not produce.
