@@ -59,7 +59,7 @@ Future<void> expectControl(
   );
 }
 
-List<SemanticsNode> tappableNodes(WidgetTester tester) {
+List<SemanticsNode> semanticsNodes(WidgetTester tester) {
   SemanticsNode? root;
   for (final view in tester.binding.renderViews) {
     root = view.owner?.semanticsOwner?.rootSemanticsNode;
@@ -68,9 +68,7 @@ List<SemanticsNode> tappableNodes(WidgetTester tester) {
   expect(root, isNotNull, reason: 'there is no semantics tree to read');
   final found = <SemanticsNode>[];
   void visit(SemanticsNode node) {
-    if (node.getSemanticsData().hasAction(SemanticsAction.tap)) {
-      found.add(node);
-    }
+    found.add(node);
     node.visitChildren((child) {
       visit(child);
       return true;
@@ -123,7 +121,15 @@ void main() {
         ),
       );
 
-      await expectControl(tester, tagRowControl('2 tags'), '2 tags');
+      expect(find.text('2 tags'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text('2 tags'),
+          matching: find.byType(TextButton),
+        ),
+        findsNothing,
+        reason: 'the tag summary is a count, not an add control',
+      );
 
       await expectControl(
         tester,
@@ -131,18 +137,18 @@ void main() {
         'Related notes',
       );
 
-      await tester.tap(tagRowControl('2 tags'));
-      await tester.pumpAndSettle();
-      await expectControl(tester, tagRowControl('Add'), 'Add');
-      await expectControl(
-        tester,
-        find.widgetWithText(FilterChip, '#kitchen'),
-        '#kitchen',
-      );
+      await focusAndRaiseKeyboard(tester);
+      for (final name in const [
+        'Checklist',
+        'Bulleted list',
+        'Image',
+        'Tags',
+        'More formatting',
+      ]) {
+        await expectControl(tester, toolbarKey(name), name, reachable: false);
+      }
 
-      await expectControl(tester, tagRowControl('Add image'), 'Add image');
-
-      await tester.tap(tagRowControl('Add'));
+      await tester.tap(toolbarKey('Tags'));
       await tester.pumpAndSettle();
       expect(find.byType(NoteTagPickerSheet), findsOneWidget);
       await expectControl(
@@ -155,20 +161,8 @@ void main() {
         find.widgetWithText(CheckboxListTile, '#kitchen'),
         '#kitchen',
       );
-
       await tester.tap(find.byTooltip('Close the tag picker'));
       await tester.pumpAndSettle();
-
-      await focusAndRaiseKeyboard(tester);
-      for (final name in const [
-        'Checklist',
-        'Bulleted list',
-        'Image',
-        'Tags',
-        'More formatting',
-      ]) {
-        await expectControl(tester, toolbarKey(name), name, reachable: false);
-      }
 
       semantics.dispose();
     });
@@ -187,10 +181,11 @@ void main() {
 
       final close = tester.getSemantics(find.byTooltip('Close note'));
       final overflow = tester.getSemantics(find.byTooltip('More note actions'));
-      final tag = tester.getSemantics(tagRowControl('1 tag'));
+
+      final tag = tester.getSemantics(find.text('1 tag'));
       final related = tester.getSemantics(tagRowControl('Related notes'));
 
-      final order = tappableNodes(tester);
+      final order = semanticsNodes(tester);
       int position(SemanticsNode node) =>
           order.indexWhere((candidate) => candidate.id == node.id);
       final closeAt = position(close);
@@ -201,7 +196,7 @@ void main() {
         [closeAt, overflowAt, tagAt, relatedAt],
         isNot(contains(-1)),
         reason:
-            'a control drawn on the page is not in the semantics tree at all, '
+            'something drawn on the page is not in the semantics tree at all, '
             'so a reader cannot reach it: positions '
             '[$closeAt, $overflowAt, $tagAt, $relatedAt] in a tree of '
             '${order.length} tappable nodes',
@@ -216,7 +211,8 @@ void main() {
         tagAt,
         lessThan(relatedAt),
         reason:
-            'the page offers `Related notes` before the metadata row above it',
+            'the page offers the metadata row\'s count before `Related notes` '
+            'below it',
       );
 
       expect(
@@ -298,19 +294,20 @@ void main() {
         findsOneWidget,
         reason: 'the tag summary still says how many tags there are at 2×',
       );
+
       expect(
-        find.text('No images'),
-        findsOneWidget,
-        reason: 'the image count still says how many images there are at 2×',
+        find.textContaining(RegExp(r'^\d+ images?$')),
+        findsNothing,
+        reason: 'the image count is gone at every scale, 2× included',
       );
 
       expect(
         overflow,
         isNull,
         reason:
-            'the metadata row overflowed at 2×: $overflow. The row is arranged '
-            'so that the summary and the count stack rather than the indicator '
-            'being pushed off the edge',
+            'the metadata row overflowed at 2×: $overflow. The two children fit '
+            'on one line at this scale, and only wrap above the measured '
+            'boundary',
       );
 
       expect(
@@ -346,6 +343,42 @@ void main() {
             '${screen.height}-pixel screen',
       );
     });
+
+    testWidgets(
+      'above the measured boundary the count wraps, not the indicator',
+      (tester) async {
+        usePhoneScreen(tester);
+
+        tester.platformDispatcher.textScaleFactorTestValue = 11;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        final database = createTestDatabase();
+        addTearDown(database.close);
+        await seedTagged(database, 'probe', const ['kitchen', 'home']);
+
+        await pumpApp(tester, database, initialLocation: '/notes/probe');
+        await tester.pumpAndSettle();
+
+        final overflow = tester.takeException();
+        expect(
+          overflow,
+          isNull,
+          reason: 'the row overflowed above the measured boundary: $overflow',
+        );
+        expect(find.text('2 tags'), findsOneWidget);
+        expect(indicator, findsOneWidget);
+
+        final indicatorRect = tester.getRect(indicator);
+        final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+        expect(
+          indicatorRect.right,
+          lessThanOrEqualTo(screen.width),
+          reason:
+              'the indicator ends at ${indicatorRect.right} on a '
+              '${screen.width}-pixel screen, so the stack did not keep it on it',
+        );
+      },
+    );
   });
 
   group('open and close', () {

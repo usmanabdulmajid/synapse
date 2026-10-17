@@ -10,6 +10,7 @@ import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
 import 'package:synapse_app/presentation/editor/note_inline_image.dart';
+import 'package:synapse_app/presentation/notebook/note_attachments.dart';
 
 import 'note_editor_keyboard_inset_test.dart' show usePhoneScreen;
 import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbar;
@@ -221,9 +222,9 @@ void main() {
       );
 
       expect(
-        find.text('1 image'),
+        find.byType(AttachmentThumbnail),
         findsOneWidget,
-        reason: 'the note\'s own row no longer counts the attachment it keeps',
+        reason: 'the images region no longer lists the attachment it keeps',
       );
     });
 

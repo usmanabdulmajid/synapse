@@ -10,8 +10,9 @@ import 'package:synapse_app/data/note_repository_impl.dart';
 import 'package:synapse_app/data/providers.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
 import 'package:synapse_app/domain/entities.dart';
-import 'package:synapse_app/presentation/notebook/note_attachments.dart';
+import 'package:synapse_app/presentation/editor/note_inline_image.dart';
 
+import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbarKey;
 import 'support/fake_image_picker.dart';
 import 'support/note_body.dart';
 import 'support/test_harness.dart';
@@ -190,11 +191,13 @@ void main() {
         imagePicker: FakeImagePicker(const ImagePickResult.denied(denial)),
       );
 
-      await tester.tap(find.text('Add image'));
+      addTearDown(tester.view.reset);
+      await focusAndRaiseKeyboard(tester);
+      await tester.tap(toolbarKey('Image'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      final notice = find.byKey(attachmentFailureNotice);
+      final notice = find.byKey(inlineImageFailureNotice);
       expect(
         notice,
         findsOneWidget,

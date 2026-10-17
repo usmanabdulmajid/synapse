@@ -15,8 +15,10 @@ import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/passage_search.dart';
 import 'package:synapse_app/domain/library.dart';
 import 'package:synapse_app/domain/repositories.dart';
+import 'package:synapse_app/presentation/editor/note_inline_image.dart';
 import 'package:synapse_app/presentation/notebook/note_attachments.dart';
 
+import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbarKey;
 import 'support/accessibility.dart';
 import 'support/fake_image_picker.dart';
 import 'support/image_bytes.dart';
@@ -126,7 +128,9 @@ Future<void> pumpEditor(
 }
 
 Future<void> attachThroughTheScreen(WidgetTester tester) async {
-  final button = find.text('Add image');
+  addTearDown(tester.view.reset);
+  await focusAndRaiseKeyboard(tester);
+  final button = toolbarKey('Image');
   await tester.ensureVisible(button);
   await tester.tap(button);
   await tester.pump();
@@ -153,13 +157,18 @@ void main() {
       picker: picker,
     );
     expect(theImage, findsNothing, reason: 'nothing is attached yet');
-    expect(find.text('No images on this note yet.'), findsOneWidget);
+
+    expect(find.text('No images on this note yet.'), findsNothing);
 
     await attachThroughTheScreen(tester);
 
     expect(picker.calls, 1, reason: 'the port is what the screen goes through');
     expect(theImage, findsOneWidget);
-    expect(find.byType(Image), findsOneWidget);
+
+    expect(
+      find.descendant(of: theImage, matching: find.byType(Image)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an attachment that cannot be decoded states it on the note', (
@@ -316,7 +325,7 @@ void main() {
         picker: FakeImagePicker(ImagePickResult.picked(tinyPng())),
       );
 
-      expect(find.text('Add image'), findsOneWidget);
+      expect(find.text('Add image'), findsNothing);
       expect(find.widgetWithText(TextField, 'Image description'), findsNothing);
       expect(find.text('Describe the image…'), findsNothing);
     });
@@ -467,7 +476,7 @@ void main() {
     expect(theImage, findsNothing);
 
     expect(
-      find.byKey(attachmentFailureNotice),
+      find.byKey(inlineImageFailureNotice),
       findsNothing,
       reason: 'the user changing their mind is not a failure to report',
     );

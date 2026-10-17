@@ -8,8 +8,10 @@ import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/notebook_file_store.dart';
+import 'package:synapse_app/presentation/notebook/note_attachments.dart';
 import 'package:synapse_core/synapse_core.dart';
 
+import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbarKey;
 import 'support/fake_image_picker.dart';
 import 'support/file_store_fake.dart';
 import 'support/image_bytes.dart';
@@ -208,12 +210,15 @@ void main() {
       imagePicker: picker,
     );
 
-    final addImage = find.text('Add image');
+    addTearDown(tester.view.reset);
+    await focusAndRaiseKeyboard(tester);
+    final addImage = toolbarKey('Image');
     await tester.ensureVisible(addImage);
     await tester.tap(addImage);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(Image), findsOneWidget);
+
+    expect(find.byType(AttachmentThumbnail), findsOneWidget);
 
     final remove = find.textContaining('Remove image');
     await tester.ensureVisible(remove);
@@ -222,12 +227,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(
-      find.byType(Image),
+      find.byType(AttachmentThumbnail),
       findsNothing,
       reason:
           'the deleted image is still on the note, which is the same staleness '
           'one screen along',
     );
-    expect(find.text('No images on this note yet.'), findsOneWidget);
+    expect(find.text('No images on this note yet.'), findsNothing);
   });
 }

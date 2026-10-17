@@ -1,7 +1,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/core/failure.dart';
@@ -24,19 +23,13 @@ Finder searchField() => find.byWidgetPredicate(
       widget.decoration?.labelText == 'Search or create a tag',
 );
 
-Finder rowAdd() => find.widgetWithText(TextButton, 'Add');
-
 Finder inSheet(Finder matching) =>
     find.descendant(of: find.byType(NoteTagPickerSheet), matching: matching);
 
-Future<void> revealTags(WidgetTester tester) async {
-  await tester.tap(find.widgetWithIcon(TextButton, LucideIcons.tag));
-  await tester.pumpAndSettle();
-}
-
-Future<void> openFromRow(WidgetTester tester) async {
-  await revealTags(tester);
-  await tester.tap(rowAdd());
+Future<void> openFromToolbar(WidgetTester tester) async {
+  addTearDown(tester.view.reset);
+  await focusAndRaiseKeyboard(tester);
+  await tester.tap(toolbarKey('Tags'));
   await tester.pumpAndSettle();
 }
 
@@ -85,9 +78,10 @@ class _FailingActions extends LibraryActions {
 
 void main() {
   group('one surface, two ways in', () {
-    testWidgets('the metadata row opens the picker, and dismisses it', (
+    testWidgets('the toolbar Tags key opens the picker, and dismisses it', (
       tester,
     ) async {
+      usePhoneScreen(tester);
       final database = createTestDatabase();
       addTearDown(database.close);
       await seedNote(
@@ -99,13 +93,10 @@ void main() {
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
 
-      expect(find.text('Add tags'), findsOneWidget);
-      await revealTags(tester);
-      expect(rowAdd(), findsOneWidget);
+      expect(find.text('Add tags'), findsNothing);
+      expect(find.widgetWithText(TextButton, 'Add'), findsNothing);
 
-      expect(find.byType(NoteTagPickerSheet), findsNothing);
-      await tester.tap(rowAdd());
-      await tester.pumpAndSettle();
+      await openFromToolbar(tester);
       expect(find.byType(NoteTagPickerSheet), findsOneWidget);
 
       await tester.tap(find.byTooltip('Close the tag picker'));
@@ -149,7 +140,7 @@ void main() {
       await seedPair(database);
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
-      await openFromRow(tester);
+      await openFromToolbar(tester);
 
       expect(await storedTags(database, 'probe'), isEmpty);
       await tester.tap(inSheet(find.text('#kitchen')));
@@ -182,7 +173,7 @@ void main() {
       }
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
-      await openFromRow(tester);
+      await openFromToolbar(tester);
 
       expect(titles(tester), ['#garage', '#garden', '#kitchen']);
 
@@ -208,7 +199,7 @@ void main() {
       await seedNote(database, id: 'probe', title: 'Probe', body: 'A note.');
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
-      await openFromRow(tester);
+      await openFromToolbar(tester);
 
       await tester.enterText(searchField(), ' Tea ');
       await tester.pumpAndSettle();
@@ -234,7 +225,7 @@ void main() {
       expect(await storedCollection(database), isEmpty);
     });
 
-    testWidgets('the inline chips detach without deleting the tag', (
+    testWidgets('unticking detaches the tag without deleting it', (
       tester,
     ) async {
       final database = createTestDatabase();
@@ -243,10 +234,11 @@ void main() {
       await seedTags(database, 'probe', ['kitchen']);
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
-      await revealTags(tester);
-      expect(find.widgetWithText(FilterChip, '#kitchen'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilterChip, '#kitchen'));
+      await openFromToolbar(tester);
+      expect(inSheet(find.text('#kitchen')), findsOneWidget);
+
+      await tester.tap(inSheet(find.text('#kitchen')));
       await settleWrite(tester);
 
       expect(await storedTags(database, 'probe'), isEmpty);
@@ -265,7 +257,7 @@ void main() {
       await seedNote(database, id: 'probe', title: 'Probe', body: 'A note.');
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
-      await openFromRow(tester);
+      await openFromToolbar(tester);
 
       expect(find.byType(CheckboxListTile), findsNothing);
       expect(
@@ -351,13 +343,12 @@ void main() {
       await seedPair(database);
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
-      await revealTags(tester);
+      await focusAndRaiseKeyboard(tester);
 
-      expectAnnounced(tester, rowAdd(), 'Add');
-      expectMinimumTarget(tester, rowAdd());
-      await expectFocusable(tester, rowAdd());
+      expectAnnounced(tester, toolbarKey('Tags'), 'Tags');
+      expectMinimumTarget(tester, toolbarKey('Tags'));
 
-      await tester.tap(rowAdd());
+      await tester.tap(toolbarKey('Tags'));
       await tester.pumpAndSettle();
 
       final close = find.byTooltip('Close the tag picker');

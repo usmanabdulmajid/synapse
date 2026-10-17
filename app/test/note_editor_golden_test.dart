@@ -9,6 +9,7 @@ import 'package:synapse_app/main.dart';
 import 'package:synapse_app/presentation/editor/note_editing_toolbar.dart';
 import 'package:synapse_app/presentation/notebook/note_tag_picker.dart';
 
+import 'note_editor_toolbar_test.dart' show toolbarKey;
 import 'notes_flow_test.dart' show seedNote;
 import 'support/golden_support.dart';
 import 'support/image_bytes.dart';
@@ -129,30 +130,6 @@ void main() {
     await record(tester, 'note_editor_metadata_collapsed.png');
   });
 
-  testWidgets('the metadata row expanded: what was behind the summary', (
-    tester,
-  ) async {
-    useGoldenPhone(tester);
-    final database = createTestDatabase();
-    addTearDown(database.close);
-    await seedNote(
-      database,
-      id: 'rows',
-      title: 'Move-in day',
-      body: 'The keys are in the third drawer of the kitchen dresser.',
-    );
-    await repositoryOf(createTestContainer(database))
-        .setTagsOn('rows', const ['kitchen', 'home']);
-
-    await openNote(tester, database, 'rows');
-    await tester.tap(find.text('2 tags'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('#kitchen'), findsOneWidget);
-    expect(find.text('Add'), findsOneWidget);
-    await record(tester, 'note_editor_metadata_expanded.png');
-  });
-
   testWidgets('the tag picker open over the editor', (tester) async {
     useGoldenPhone(tester);
     final database = createTestDatabase();
@@ -167,9 +144,9 @@ void main() {
         .setTagsOn('rows', const ['kitchen', 'home']);
 
     await openNote(tester, database, 'rows');
-    await tester.tap(find.text('2 tags'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Add'));
+
+    await focusAndRaiseInset(tester);
+    await tester.tap(toolbarKey('Tags'));
     await tester.pumpAndSettle();
 
     expect(find.byType(NoteTagPickerSheet), findsOneWidget);
@@ -255,7 +232,7 @@ void main() {
     await openNote(tester, database, 'rows');
 
     expect(find.text('2 tags'), findsOneWidget);
-    expect(find.text('No images'), findsOneWidget);
+    expect(find.text('No images'), findsNothing);
 
     final indicator = find.byWidgetPredicate(
       (widget) =>

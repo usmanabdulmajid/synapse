@@ -10,6 +10,7 @@ import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/injection.dart';
 import 'package:synapse_app/presentation/notebook/note_attachments.dart';
 
+import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbarKey;
 import 'support/image_bytes.dart';
 import 'support/test_harness.dart';
 
@@ -167,7 +168,10 @@ void main() {
 
       expect(find.byKey(attachmentNativeOnlyNotice), findsNothing);
       expect(find.text(imageTextNativeOnlyNotice), findsNothing);
-      expect(find.text('Add image'), findsOneWidget);
+
+      addTearDown(tester.view.reset);
+      await focusAndRaiseKeyboard(tester);
+      expect(toolbarKey('Image'), findsOneWidget);
     });
   });
 }

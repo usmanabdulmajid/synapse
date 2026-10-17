@@ -53,16 +53,17 @@ under `test/goldens/`.
 was the gap every ticket in this programme reported: the component goldens next
 door record a card, a chip and the answer panel, and the bar's golden records a
 surface, so a change to the editor's typography, its metadata row or its toolbar
-layout moved every pixel of it and failed nothing. Seven images, each named for
-the state it is the evidence for:
+layout moved every pixel of it and failed nothing. Six images, each named for
+the state it is the evidence for. The seventh, `note_editor_metadata_expanded.png`,
+was retired with the row's expander in ticket 0073 — there is no expanded state
+to record.
 
 | Golden | What it shows |
 |---|---|
-| `note_editor_rest_light.png` | the editor at rest, keyboard down, light: the close control and the overflow, the title, the body, the collapsed metadata row, the related-notes expander |
+| `note_editor_rest_light.png` | the editor at rest, keyboard down, light: the close control and the overflow, the title, the body, the metadata row, the related-notes expander |
 | `note_editor_rest_dark.png` | the same screen and the same note in the dark theme |
-| `note_editor_metadata_collapsed.png` | a note that **has** tags, row collapsed: the summary reads `2 tags` |
-| `note_editor_metadata_expanded.png` | the same note, row expanded: the tag chips, their remove affordance and the `Add` control that opens the picker |
-| `note_editor_tag_picker_open.png` | the tag picker sheet open over the editor |
+| `note_editor_metadata_collapsed.png` | a note that **has** tags: the count reads `2 tags` |
+| `note_editor_tag_picker_open.png` | the tag picker sheet open over the editor, reached from the keyboard toolbar's `Tags` key |
 | `note_editor_inline_image.png` | a note whose body carries an inline image, with the attachment stored: the picture is drawn in the note where it sits |
 | `note_editor_toolbar_simulated_keyboard.png` | the editing toolbar up over a **simulated** 300-pixel inset |
 

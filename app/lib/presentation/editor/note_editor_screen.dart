@@ -18,7 +18,6 @@ import '../../injection.dart';
 import '../notebook/indexing_providers.dart';
 import '../notebook/library_providers.dart';
 import '../notebook/note_attachments.dart';
-import '../notebook/note_library.dart';
 import '../notebook/note_tag_picker.dart';
 import '../notebook/notes_providers.dart';
 import '../notebook/save_failure_notice.dart';
@@ -29,7 +28,7 @@ import 'note_inline_image.dart';
 
 const Key noteBodyField = Key('note-body');
 
-const double _stackBelowScale = 1.3;
+const double _stackBelowScale = 10.3;
 
 const Key saveStatusNotice = Key('note-save-status');
 
@@ -875,7 +874,8 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
           const SizedBox(height: SynapseSpacing.md),
 
           _NoteMetadataRow(noteId: widget.noteId),
-          const SizedBox(height: SynapseSpacing.md),
+
+          const SizedBox(height: SynapseSpacing.sm),
 
           NoteAttachmentsRegion(
             noteId: widget.noteId,
@@ -1265,55 +1265,42 @@ class _EditorMessage extends StatelessWidget {
   }
 }
 
-class _NoteMetadataRow extends ConsumerStatefulWidget {
+class _NoteMetadataRow extends ConsumerWidget {
   const _NoteMetadataRow({required this.noteId});
 
   final String noteId;
 
-  @override
-  ConsumerState<_NoteMetadataRow> createState() => _NoteMetadataRowState();
-}
-
-class _NoteMetadataRowState extends ConsumerState<_NoteMetadataRow> {
-  bool _tagsExpanded = false;
-
-  Widget _tagSummary(String label) => ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: SynapseSizing.tapTargetMin),
-    child: TextButton.icon(
-      onPressed: () => setState(() => _tagsExpanded = !_tagsExpanded),
-      icon: const Icon(LucideIcons.tag),
-      label: Text(label),
-    ),
-  );
-
-  Widget get _imageCount => _ImageCount(noteId: widget.noteId);
+  Widget _tagCount(BuildContext context, int count) {
+    if (count == 0) return const SizedBox.shrink();
+    return Text(
+      '$count tag${count == 1 ? '' : 's'}',
+      style: Theme.of(context).textTheme.labelSmall,
+    );
+  }
 
   Widget get _indicator => const _IndexIndicator();
 
   static bool _fitsOnOneLine(TextScaler scaler) =>
       scaler.scale(1) < _stackBelowScale;
 
-  Widget _singleLine(String label) => Row(
+  Widget _singleLine(BuildContext context, int count) => Row(
     children: [
-      _tagSummary(label),
-      const SizedBox(width: SynapseSpacing.sm),
-      _imageCount,
+      if (count > 0) ...[
+        _tagCount(context, count),
+        const SizedBox(width: SynapseSpacing.sm),
+      ],
       const Spacer(),
       _indicator,
     ],
   );
 
-  Widget _stacked(String label) => Row(
+  Widget _stacked(BuildContext context, int count) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _tagSummary(label),
-            const SizedBox(height: SynapseSpacing.sm),
-            _imageCount,
-          ],
+          children: [if (count > 0) _tagCount(context, count)],
         ),
       ),
       const SizedBox(width: SynapseSpacing.sm),
@@ -1322,49 +1309,17 @@ class _NoteMetadataRowState extends ConsumerState<_NoteMetadataRow> {
   );
 
   @override
-  Widget build(BuildContext context) {
-    final tags = ref.watch(tagsOnNoteProvider(widget.noteId));
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tags = ref.watch(tagsOnNoteProvider(noteId));
     final count = tags.value?.length ?? 0;
-    final label = count == 0
-        ? 'Add tags'
-        : '$count tag${count == 1 ? '' : 's'}';
 
     final scaler = MediaQuery.textScalerOf(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: SynapseSizing.tapTargetMin,
-          ),
-          child: _fitsOnOneLine(scaler) ? _singleLine(label) : _stacked(label),
-        ),
-        if (_tagsExpanded) ...[
-          const SizedBox(height: SynapseSpacing.sm),
-          NoteLibraryRegion(noteId: widget.noteId),
-        ],
-      ],
-    );
-  }
-}
-
-class _ImageCount extends ConsumerWidget {
-  const _ImageCount({required this.noteId});
-
-  final String noteId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final attachments = ref.watch(attachmentsOnNoteProvider(noteId));
-    final theme = Theme.of(context);
-    final count = attachments.value?.summary.total ?? 0;
-    if (count == 0) {
-      return Text('No images', style: theme.textTheme.labelSmall);
-    }
-    return Text(
-      '$count image${count == 1 ? '' : 's'}',
-      style: theme.textTheme.labelSmall,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: SynapseSizing.tapTargetMin),
+      child: _fitsOnOneLine(scaler)
+          ? _singleLine(context, count)
+          : _stacked(context, count),
     );
   }
 }

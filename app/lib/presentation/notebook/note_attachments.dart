@@ -13,8 +13,6 @@ import 'attachment_recognition.dart';
 import 'indexing_providers.dart';
 import 'notes_providers.dart';
 
-const Key attachmentFailureNotice = Key('attachment-failure');
-
 const Key attachmentRemoveControl = Key('attachment-remove');
 
 const Key attachmentNativeOnlyNotice = Key('attachment-native-only');
@@ -129,27 +127,7 @@ class NoteAttachmentsRegion extends ConsumerStatefulWidget {
 }
 
 class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
-  bool _attaching = false;
-
   bool _removing = false;
-
-  Failure? _failure;
-
-  Future<void> _attach() async {
-    if (_attaching) return;
-    setState(() {
-      _attaching = true;
-      _failure = null;
-    });
-    final outcome = await ref
-        .read(attachmentActionsProvider)
-        .attach(widget.noteId);
-    if (!mounted) return;
-    setState(() {
-      _attaching = false;
-      _failure = outcome.failure;
-    });
-  }
 
   Future<void> _remove(ImageAttachment attachment) async {
     if (_removing) return;
@@ -161,44 +139,63 @@ class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final attachments = ref.watch(attachmentsOnNoteProvider(widget.noteId));
     final reading = ref.watch(recognitionJobsProvider).contains(widget.noteId);
 
     final status = <Widget>[
-      if (reading) ...[
-        const RecognitionProgress(),
-        const SizedBox(height: SynapseSpacing.sm),
-      ],
-      if (!ref.watch(imageTextRecognitionAvailableProvider)) ...[
+      if (reading) const RecognitionProgress(),
+      if (!ref.watch(imageTextRecognitionAvailableProvider))
         const InlineNotice(
           key: attachmentNativeOnlyNotice,
           message: imageTextNativeOnlyNotice,
         ),
-        const SizedBox(height: SynapseSpacing.sm),
-      ],
     ];
 
     if (attachments.hasError) {
+      final children = <Widget>[
+        InlineNotice(
+          tone: NoticeTone.error,
+          message: 'Your images could not be read: ${attachments.error}',
+        ),
+      ];
+      for (final fact in status) {
+        children.add(const SizedBox(height: SynapseSpacing.sm));
+        children.add(fact);
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InlineNotice(
-            tone: NoticeTone.error,
-            message: 'Your images could not be read: ${attachments.error}',
-          ),
-          const SizedBox(height: SynapseSpacing.sm),
-          ...status,
-          _AttachControls(busy: _attaching || _removing, onAttach: _attach),
-        ],
+        children: children,
       );
     }
 
     final loaded = attachments.value ?? NoteAttachments.none;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    final images = <Widget>[];
+    void addImage(Widget child) {
+      if (images.isNotEmpty) {
+        images.add(const SizedBox(height: SynapseSpacing.sm));
+      }
+      images.add(child);
+    }
+
+    for (final failure in loaded.unreadable) {
+      addImage(InlineNotice(tone: NoticeTone.error, message: failure.reason));
+    }
+    for (final attachment in loaded.showable) {
+      addImage(
+        AttachmentThumbnail(
+          attachment: attachment,
+          noteTitle: widget.noteTitle,
+
+          onRemove: _removing ? null : () => _remove(attachment),
+        ),
+      );
+    }
+
+    if (images.isEmpty && status.isEmpty) return const SizedBox.shrink();
+
+    final children = <Widget>[
+      if (images.isNotEmpty)
         ConstrainedBox(
           constraints: const BoxConstraints(
             maxHeight: SynapseSizing.controlLg * 2,
@@ -206,66 +203,20 @@ class _NoteAttachmentsRegionState extends ConsumerState<NoteAttachmentsRegion> {
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final failure in loaded.unreadable) ...[
-                  InlineNotice(tone: NoticeTone.error, message: failure.reason),
-                  const SizedBox(height: SynapseSpacing.sm),
-                ],
-                if (_failure case final failure?) ...[
-                  InlineNotice(
-                    key: attachmentFailureNotice,
-                    tone: NoticeTone.error,
-                    message: failure.userMessage,
-                  ),
-                  const SizedBox(height: SynapseSpacing.sm),
-                ],
-                for (final attachment in loaded.showable) ...[
-                  AttachmentThumbnail(
-                    attachment: attachment,
-                    noteTitle: widget.noteTitle,
-
-                    onRemove: _removing ? null : () => _remove(attachment),
-                  ),
-                  const SizedBox(height: SynapseSpacing.sm),
-                ],
-                if (loaded.summary.isEmpty)
-                  Text(
-                    'No images on this note yet.',
-                    style: theme.textTheme.labelSmall,
-                  ),
-              ],
+              children: images,
             ),
           ),
         ),
-        const SizedBox(height: SynapseSpacing.xs),
-        ...status,
-        _AttachControls(busy: _attaching || _removing, onAttach: _attach),
-      ],
-    );
-  }
-}
-
-class _AttachControls extends StatelessWidget {
-  const _AttachControls({required this.busy, required this.onAttach});
-
-  final bool busy;
-  final VoidCallback onAttach;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: SynapseSizing.tapTargetMin,
-          ),
-          child: TextButton.icon(
-            onPressed: busy ? null : onAttach,
-            icon: const Icon(LucideIcons.image),
-            label: const Text('Add image'),
-          ),
-        ),
-      ],
+    ];
+    for (final fact in status) {
+      if (children.isNotEmpty) {
+        children.add(const SizedBox(height: SynapseSpacing.sm));
+      }
+      children.add(fact);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
     );
   }
 }

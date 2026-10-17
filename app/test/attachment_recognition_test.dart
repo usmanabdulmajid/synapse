@@ -15,9 +15,19 @@ import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/domain/text_extraction.dart';
 import 'package:synapse_app/presentation/notebook/note_attachments.dart';
 
+import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbarKey;
 import 'support/fake_image_picker.dart';
 import 'support/image_bytes.dart';
 import 'support/test_harness.dart';
+
+Future<void> attachThroughToolbar(WidgetTester tester) async {
+  addTearDown(tester.view.reset);
+  await focusAndRaiseKeyboard(tester);
+  final key = toolbarKey('Image');
+  await tester.ensureVisible(key);
+  await tester.tap(key);
+  await tester.pump();
+}
 
 const String recognisedParagraph =
     'The thermostat was replaced during the March service visit.';
@@ -325,12 +335,9 @@ void main() {
         reason: 'nothing has been attached yet',
       );
 
-      expect(find.textContaining('Add image'), findsOneWidget);
+      expect(find.text('Add image'), findsNothing);
 
-      final add = find.text('Add image');
-      await tester.ensureVisible(add);
-      await tester.tap(add);
-      await tester.pump();
+      await attachThroughToolbar(tester);
       await tester.pump();
 
       expect(
@@ -388,10 +395,7 @@ void main() {
         reason: 'the image already on the note is listed',
       );
 
-      final add = find.text('Add image');
-      await tester.ensureVisible(add);
-      await tester.tap(add);
-      await tester.pump();
+      await attachThroughToolbar(tester);
       await tester.pump();
       expect(
         find.byType(RecognitionProgress),
@@ -440,12 +444,13 @@ void main() {
       );
       expect(find.byType(RecognitionProgress), findsNothing);
 
+      expect(find.textContaining('No images'), findsNothing);
       expect(
         find.descendant(
           of: find.byType(NoteAttachmentsRegion),
-          matching: find.textContaining('No images'),
+          matching: find.byType(AttachmentThumbnail),
         ),
-        findsOneWidget,
+        findsNothing,
       );
     });
   });

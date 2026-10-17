@@ -450,10 +450,11 @@ void main() {
               'the two markers are not at the two positions the carets named — '
               'this is the assertion that proves position rather than order',
         );
+
         expect(
-          find.text('2 images'),
-          findsOneWidget,
-          reason: 'the metadata row counts the new image',
+          find.byType(AttachmentThumbnail),
+          findsNWidgets(2),
+          reason: 'the images region does not list the two new images',
         );
       },
     );

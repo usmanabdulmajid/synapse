@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
-import 'package:synapse_app/presentation/notebook/note_library.dart';
+import 'package:synapse_app/presentation/notebook/note_tag_picker.dart';
 import 'package:synapse_app/presentation/notebook/related_notes_region.dart';
 
 import 'notes_flow_test.dart' show editorBodyField, locationOf, seedNote;
@@ -173,7 +173,7 @@ void main() {
   });
 
   group('the metadata row', () {
-    testWidgets('offers Add tags when there are none, and expands', (
+    testWidgets('shows nothing where the tag summary was when there are none', (
       tester,
     ) async {
       final database = createTestDatabase();
@@ -187,28 +187,31 @@ void main() {
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
 
-      expect(find.text('Add tags'), findsOneWidget);
-      expect(find.text('No images'), findsOneWidget);
+      expect(find.text('Add tags'), findsNothing);
+      expect(find.text('No images'), findsNothing);
+      expect(find.textContaining(RegExp(r'^\d+ tags?$')), findsNothing);
       expect(
-        find.byType(NoteLibraryRegion),
+        find.byType(NoteTagPickerSheet),
         findsNothing,
-        reason: 'the tag controls belong behind the row, not under the note',
+        reason: 'the row must not open the tag picker on its own',
       );
 
-      await tester.tap(find.text('Add tags'));
-      await tester.pumpAndSettle();
-      expect(find.byType(NoteLibraryRegion), findsOneWidget);
-
-      await tester.tap(find.text('Add tags'));
-      await tester.pumpAndSettle();
       expect(
-        find.byType(NoteLibraryRegion),
-        findsNothing,
-        reason: 'the row collapses as predictably as it expands',
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Tooltip &&
+              ((widget.message?.contains('searchable by meaning') ?? false) ||
+                  (widget.message?.contains('awaiting embedding') ?? false)),
+        ),
+        findsOneWidget,
+        reason:
+            'the tagging test is otherwise indistinguishable from a blank row',
       );
     });
 
-    testWidgets('shows a count when the note has tags', (tester) async {
+    testWidgets('shows a count when the note has tags, and is not a control', (
+      tester,
+    ) async {
       final database = createTestDatabase();
       addTearDown(database.close);
       await seedNote(
@@ -226,8 +229,27 @@ void main() {
 
       await tester.tap(find.text('2 tags'));
       await tester.pumpAndSettle();
-      expect(find.text('#kitchen'), findsOneWidget);
-      expect(find.text('#home'), findsOneWidget);
+      expect(find.text('#kitchen'), findsNothing);
+      expect(find.text('#home'), findsNothing);
+      expect(find.text('Add'), findsNothing);
+      expect(find.byType(NoteTagPickerSheet), findsNothing);
+    });
+
+    testWidgets('uses the singular for one tag', (tester) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'probe',
+        title: 'Probe note',
+        body: 'A note with one tag.',
+      );
+      await seedTags(database, 'probe', ['kitchen']);
+
+      await pumpApp(tester, database, initialLocation: '/notes/probe');
+
+      expect(find.text('1 tag'), findsOneWidget);
+      expect(find.text('1 tags'), findsNothing);
     });
   });
 

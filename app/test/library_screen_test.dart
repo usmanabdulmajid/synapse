@@ -3,13 +3,13 @@ library;
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/presentation/notebook/note_tag_picker.dart';
 
+import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbarKey;
 import 'support/test_harness.dart';
 
 Finder searchField() => find.byWidgetPredicate(
@@ -18,12 +18,15 @@ Finder searchField() => find.byWidgetPredicate(
       widget.decoration?.labelText == 'Search your notes',
 );
 
-Future<void> revealTags(WidgetTester tester) async {
-  await tester.tap(find.widgetWithIcon(TextButton, LucideIcons.tag));
+Future<void> openTagPicker(WidgetTester tester) async {
+  addTearDown(tester.view.reset);
+  await focusAndRaiseKeyboard(tester);
+  await tester.tap(toolbarKey('Tags'));
   await tester.pumpAndSettle();
 }
 
-Finder rowAdd() => find.widgetWithText(TextButton, 'Add');
+Finder inSheet(Finder matching) =>
+    find.descendant(of: find.byType(NoteTagPickerSheet), matching: matching);
 
 Finder tagSearchField() => find.byWidgetPredicate(
   (widget) =>
@@ -125,18 +128,12 @@ void main() {
   });
 
   group('the note page shows and edits its tags', () {
-    testWidgets('a tag can be added, and appears as a selected chip', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
+    testWidgets('a tag can be added, and the row counts it', (tester) async {
       final database = await seedTwo();
 
       await pumpApp(tester, database, initialLocation: '/notes/espresso');
-      await revealTags(tester);
 
-      expect(find.widgetWithText(TextButton, 'Tag'), findsNothing);
-      await tester.tap(rowAdd());
-      await tester.pumpAndSettle();
+      await openTagPicker(tester);
 
       await tester.enterText(tagSearchField(), 'kitchen');
       await tester.pumpAndSettle();
@@ -153,47 +150,34 @@ void main() {
       await tester.tap(find.byTooltip('Close the tag picker'));
       await tester.pumpAndSettle();
 
-      final chip = find.widgetWithText(FilterChip, '#kitchen');
-      expect(chip, findsOneWidget);
-
-      final data = tester.getSemantics(chip).getSemanticsData();
-      expect(data.label, '#kitchen', reason: 'the chip has no accessible name');
-      expect(
-        data.flagsCollection.isSelected,
-        Tristate.isTrue,
-        reason: 'the chip does not announce that this note carries the tag',
-      );
+      expect(find.text('1 tag'), findsOneWidget);
 
       final stored = await repositoryOf(createTestContainer(database))
           .tagsOn('espresso');
       expect(stored.valueOrNull!.map((t) => t.name), ['kitchen']);
 
       expect(find.text('Espresso'), findsWidgets);
-
-      handle.dispose();
     });
 
     testWidgets('a tag can be cleared again', (tester) async {
-      final handle = tester.ensureSemantics();
       final database = await seedTwo();
       await seedTags(database, 'espresso', ['kitchen']);
 
       await pumpApp(tester, database, initialLocation: '/notes/espresso');
-      await revealTags(tester);
+      await openTagPicker(tester);
 
-      final chip = find.widgetWithText(FilterChip, '#kitchen');
-      expect(chip, findsOneWidget);
-
-      await tester.tap(chip);
+      expect(inSheet(find.text('#kitchen')), findsOneWidget);
+      await tester.tap(inSheet(find.text('#kitchen')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.widgetWithText(FilterChip, '#kitchen'), findsNothing);
+      await tester.tap(find.byTooltip('Close the tag picker'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(RegExp(r'^\d+ tags?$')), findsNothing);
       final stored = await repositoryOf(createTestContainer(database))
           .tagsOn('espresso');
       expect(stored.valueOrNull, isEmpty);
-
-      handle.dispose();
     });
   });
 
