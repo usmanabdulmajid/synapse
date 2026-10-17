@@ -314,11 +314,6 @@ enum BlockMarker {
     BlockMarker.bulleted => quill.Attribute.ul,
     BlockMarker.numbered => quill.Attribute.ol,
   };
-
-  String? writtenPrefixIn(String text) => switch (this) {
-    BlockMarker.bulleted => text.startsWith(prefix) ? prefix : null,
-    BlockMarker.numbered => _numberedPrefix.firstMatch(text)?.group(0),
-  };
 }
 
 const String toolbarLabel = 'Editing toolbar';

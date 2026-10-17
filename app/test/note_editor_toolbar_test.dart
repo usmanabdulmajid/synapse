@@ -7,7 +7,6 @@ import 'package:synapse_app/core/note_body_projection.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/presentation/editor/note_editing_toolbar.dart';
-import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'package:synapse_app/presentation/notebook/note_tag_picker.dart';
 
 import 'notes_flow_test.dart' show editorBodyField, seedNote;
@@ -452,9 +451,14 @@ void main() {
       await tester.tap(toolbarKey('Bulleted list'));
       await tester.pump();
       expect(
+        _listAttributeOf(richBodyController(tester)!),
+        'bullet',
+        reason: 'the bulleted-list key sets the line\'s list attribute',
+      );
+      expect(
         richBodyController(tester)!.document.toPlainText(),
-        '- One line.\nSecond line.\n',
-        reason: 'the bulleted-list key writes the projection\'s own bullet',
+        'One line.\nSecond line.\n',
+        reason: 'no `- ` is typed: the marker is structure',
       );
 
       await tester.tap(toolbarKey('Checklist'));
@@ -462,7 +466,7 @@ void main() {
 
       expect(
         richBodyController(tester)!.document.toPlainText(),
-        '- One line.\nSecond line.\n',
+        'One line.\nSecond line.\n',
         reason: 'the checklist key writes structure, not a literal marker',
       );
       expect(
@@ -773,8 +777,8 @@ void main() {
       await tester.pump();
 
       final after = selection(tester);
-      expect(after.baseOffset, 6);
-      expect(after.extentOffset, 10);
+      expect(after.baseOffset, 4);
+      expect(after.extentOffset, 8);
       expect(after.isCollapsed, isFalse);
       expect(
         controller.document.toPlainText().substring(after.start, after.end),
@@ -860,42 +864,12 @@ void main() {
     });
   });
 
-  group('the marker rule', () {
-    test('a marker goes at the line start and the selection moves with it', () {
-      const text = 'alpha\nbeta\ngamma';
-      final change = outlineSelection(
-        text: text,
-        selection: const TextSelection(baseOffset: 7, extentOffset: 9),
-        marker: BlockMarker.bulleted,
+  group('the two list keys are the document\'s attributes', () {
+    test('the keys speak Quill\'s list attribute, not a text marker', () {
+      expect(
+        BlockMarker.values.map((marker) => marker.listAttribute.value).toList(),
+        ['bullet', 'ordered'],
       );
-      final after = text.replaceRange(
-        change.start,
-        change.end,
-        change.replacement,
-      );
-      expect(after, 'alpha\n- beta\ngamma');
-      expect(change.selection.baseOffset, 9);
-      expect(change.selection.extentOffset, 11);
-
-      expect(after.substring(9, 11), 'et');
-      expect(after.substring(7, 9), ' b');
-    });
-
-    test('the checklist is a line attribute, so it has no marker', () {
-      expect(BlockMarker.values.map((marker) => marker.prefix).toList(), [
-        '- ',
-        '1. ',
-      ]);
-    });
-
-    test('a selection spanning lines marks the line it starts on', () {
-      final change = outlineSelection(
-        text: 'alpha\nbeta',
-        selection: const TextSelection(baseOffset: 2, extentOffset: 9),
-        marker: BlockMarker.bulleted,
-      );
-      expect(change.start, 0);
-      expect(change.replacement, '- ');
     });
   });
 
@@ -912,12 +886,10 @@ void main() {
     Future<void> listLightsOnTheSecondLine(
       WidgetTester tester, {
       required String name,
-      required String marker,
+      required String attribute,
       required String id,
       required String body,
       required int caret,
-      required String expected,
-      required String markedLine,
     }) async {
       final database = createTestDatabase();
       addTearDown(database.close);
@@ -934,6 +906,8 @@ void main() {
         isFalse,
         reason: 'nothing is listed before the tap',
       );
+      expect(_listOfLine(lineAt(controller)), isNull);
+      final before = controller.document.toPlainText();
 
       await tester.tap(toolbarKey(name));
       await tester.pump();
@@ -942,25 +916,23 @@ void main() {
         keyActive(tester, name),
         isTrue,
         reason:
-            'the marker the "$name" key wrote on the second line is not '
+            'the attribute the "$name" key set on the second line is not '
             'being read back as active',
       );
       expect(
+        _listOfLine(lineAt(controller)),
+        attribute,
+        reason: 'the key must set the list attribute on the caret\'s line',
+      );
+      expect(
         controller.document.toPlainText(),
-        expected,
-        reason: 'the "$name" key must mark the line and keep its words',
+        before,
+        reason: 'the command must insert no marker text at all',
       );
       expect(
         controller.selection.start,
-        caret + marker.length,
-        reason:
-            'the caret must end up past the marker, or the line lookup '
-            'reads the line above it',
-      );
-      expect(
-        lineAt(controller).toPlainText(),
-        markedLine,
-        reason: 'the state and the command must read the same line',
+        caret,
+        reason: 'an attribute change moves no character, so the caret stays',
       );
 
       controller.updateSelection(
@@ -974,7 +946,7 @@ void main() {
         reason: 'the key claims a list on a line that has none',
       );
       controller.updateSelection(
-        TextSelection.collapsed(offset: caret + marker.length),
+        TextSelection.collapsed(offset: caret),
         quill.ChangeSource.local,
       );
       await tester.pump();
@@ -986,12 +958,10 @@ void main() {
       (tester) => listLightsOnTheSecondLine(
         tester,
         name: 'Bulleted list',
-        marker: '- ',
+        attribute: 'bullet',
         id: 'line-two-bullet',
         body: 'a\nb\n',
         caret: 2,
-        expected: 'a\n- b\n',
-        markedLine: '- b\n',
       ),
     );
 
@@ -1000,12 +970,10 @@ void main() {
       (tester) => listLightsOnTheSecondLine(
         tester,
         name: 'Numbered list',
-        marker: '1. ',
+        attribute: 'ordered',
         id: 'line-two-number',
         body: 'a\nb\n',
         caret: 2,
-        expected: 'a\n1. b\n',
-        markedLine: '1. b\n',
       ),
     );
 
@@ -1014,12 +982,10 @@ void main() {
       (tester) => listLightsOnTheSecondLine(
         tester,
         name: 'Bulleted list',
-        marker: '- ',
+        attribute: 'bullet',
         id: 'line-two-words',
         body: 'First line.\nSecond line.\n',
         caret: 12,
-        expected: 'First line.\n- Second line.\n',
-        markedLine: '- Second line.\n',
       ),
     );
 
@@ -1047,6 +1013,7 @@ void main() {
       await tester.tap(toolbarKey(name));
       await tester.pump();
       expect(keyActive(tester, name), isTrue);
+      expect(_listOfLine(lineAt(controller)), isNotNull);
 
       await tester.tap(toolbarKey(name));
       await tester.pump();
@@ -1056,14 +1023,19 @@ void main() {
         reason: 'the second press must take the list away, and the key out',
       );
       expect(
+        _listOfLine(lineAt(controller)),
+        isNull,
+        reason: 'the second press clears the attribute the first one set',
+      );
+      expect(
         controller.document.toPlainText(),
         'First line.\nSecond line.\n',
-        reason: 'the second press must remove exactly the marker it wrote',
+        reason: 'an attribute change removes no characters',
       );
       expect(
         controller.selection.start,
         12,
-        reason: 'the caret must stay with the word it was on, not the marker',
+        reason: 'the caret must stay with the word it was on',
       );
     }
 
@@ -1273,83 +1245,19 @@ void main() {
 
       await tester.tap(toolbarKey('Bulleted list'));
       await tester.pump();
-      expect(controller.document.toPlainText(), '- \n');
+      expect(
+        controller.document.toPlainText(),
+        '\n',
+        reason: 'a blank line stays blank; the bullet is the attribute',
+      );
+      expect(_listOfLine(lineAt(controller)), 'bullet');
       expect(keyActive(tester, 'Bulleted list'), isTrue);
 
       await tester.tap(toolbarKey('Bulleted list'));
       await tester.pump();
       expect(controller.document.toPlainText(), '\n');
+      expect(_listOfLine(lineAt(controller)), isNull);
       expect(keyActive(tester, 'Bulleted list'), isFalse);
-    });
-  });
-
-  group('the marker rule, removal', () {
-    test('a line\'s own number comes off, not this bar\'s `1. `', () {
-      final change = outlineSelection(
-        text: 'alpha\n3. beta',
-        selection: const TextSelection.collapsed(offset: 9),
-        marker: BlockMarker.numbered,
-      );
-      expect(change.start, 6);
-      expect(change.end, 9);
-      expect(change.replacement, '');
-      expect(change.selection.start, 6);
-    });
-
-    test('a selection spanning lines removes the marker on its first line', () {
-      final change = outlineSelection(
-        text: 'alpha\n- beta',
-        selection: const TextSelection(baseOffset: 8, extentOffset: 12),
-        marker: BlockMarker.bulleted,
-      );
-      expect(change.start, 6);
-      expect(change.end, 8);
-      expect(change.replacement, '');
-      expect(change.selection.start, 6);
-      expect(change.selection.end, 10);
-      final after = 'alpha\n- beta'.replaceRange(
-        change.start,
-        change.end,
-        change.replacement,
-      );
-      expect(
-        after.substring(change.selection.start, change.selection.end),
-        'beta',
-      );
-    });
-
-    test('one prefix is removed, even when the rest begins with `- `', () {
-      final change = outlineSelection(
-        text: '- - beta',
-        selection: const TextSelection.collapsed(offset: 4),
-        marker: BlockMarker.bulleted,
-      );
-      expect(change.start, 0);
-      expect(change.end, 2);
-      final after = '- - beta'.replaceRange(0, change.end, '');
-      expect(after, '- beta');
-    });
-
-    test('a caret inside the marker lands at the line start', () {
-      final change = outlineSelection(
-        text: 'alpha\n- beta',
-        selection: const TextSelection.collapsed(offset: 7),
-        marker: BlockMarker.bulleted,
-      );
-      expect(change.selection.start, 6);
-      expect(change.selection.start, greaterThanOrEqualTo(0));
-    });
-
-    test('the first line of an empty document is line zero', () {
-      final change = outlineSelection(
-        text: '\n',
-        selection: const TextSelection.collapsed(offset: 0),
-        marker: BlockMarker.bulleted,
-      );
-      expect(change.start, 0);
-      expect(change.end, 0);
-      expect(change.replacement, '- ');
-      expect(change.selection.start, 2);
     });
   });
 }

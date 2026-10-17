@@ -880,37 +880,18 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     if (!selection.isValid) return;
     final line = lineAtSelection(controller);
     if (line == null) return;
-    final list = line.style.toJson()?[quill.Attribute.list.key];
-    if (list != null) {
-      final terminator = line.documentOffset + line.length - 1;
-      if (list == marker.listAttribute.value) {
-        controller.formatText(
-          terminator,
-          0,
-          quill.Attribute.clone(marker.listAttribute, null),
-        );
-      } else {
-        controller.formatText(terminator, 0, marker.listAttribute);
-      }
 
-      controller.updateSelection(selection, quill.ChangeSource.local);
-      return;
-    }
-    final change = outlineSelection(
-      text: controller.document.toPlainText(),
-      selection: selection,
-      marker: marker,
+    final terminator = line.documentOffset + line.length - 1;
+    final list = listKindOf(line);
+    controller.formatText(
+      terminator,
+      0,
+      list == marker.listAttribute.value
+          ? quill.Attribute.clone(marker.listAttribute, null)
+          : marker.listAttribute,
     );
-    if (change.replacement.isNotEmpty || change.end > change.start) {
-      controller.replaceText(
-        change.start,
-        change.end - change.start,
-        change.replacement,
-        change.selection,
-      );
-    }
 
-    controller.updateSelection(change.selection, quill.ChangeSource.local);
+    controller.updateSelection(selection, quill.ChangeSource.local);
   }
 
   void _toggleChecklist() {
@@ -1025,67 +1006,6 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
 
     controller.updateSelection(selection, quill.ChangeSource.local);
   }
-}
-
-class OutlineChange {
-  const OutlineChange({
-    required this.start,
-    required this.end,
-    required this.replacement,
-    required this.selection,
-  });
-
-  final int start;
-
-  final int end;
-
-  final String replacement;
-
-  final TextSelection selection;
-}
-
-OutlineChange outlineSelection({
-  required String text,
-  required TextSelection selection,
-  required BlockMarker marker,
-}) {
-  final clampedBase = selection.baseOffset.clamp(0, text.length);
-  final clampedExtent = selection.extentOffset.clamp(0, text.length);
-  final first = clampedBase < clampedExtent ? clampedBase : clampedExtent;
-  final last = clampedBase < clampedExtent ? clampedExtent : clampedBase;
-  final lineStart = first == 0 ? -1 : text.lastIndexOf('\n', first - 1);
-  final start = lineStart == -1 ? 0 : lineStart + 1;
-  final lineEnd = text.indexOf('\n', start);
-  final end = lineEnd == -1 ? text.length : lineEnd;
-  final written = marker.writtenPrefixIn(text.substring(start, end));
-  if (written != null) {
-    final removedEnd = start + written.length;
-
-    int moved(int offset) {
-      if (offset <= start) return offset;
-      if (offset < removedEnd) return start;
-      return offset - written.length;
-    }
-
-    return OutlineChange(
-      start: start,
-      end: removedEnd,
-      replacement: '',
-      selection: TextSelection(
-        baseOffset: moved(first),
-        extentOffset: moved(last),
-      ),
-    );
-  }
-  return OutlineChange(
-    start: start,
-    end: start,
-    replacement: marker.prefix,
-    selection: TextSelection(
-      baseOffset: first + marker.prefix.length,
-      extentOffset: last + marker.prefix.length,
-    ),
-  );
 }
 
 const String _bodyLabel = 'Note body';

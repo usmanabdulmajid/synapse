@@ -58,10 +58,19 @@ final class RichTextBody extends EditorBody {
   final quill.QuillController controller;
 
   String documentAsMarkdown() {
-    final texts = [
-      for (final line in documentLines(controller.document))
-        _documentLineAsMarkdown(line),
-    ];
+    var ordered = 0;
+    final texts = <String>[];
+    for (final line in documentLines(controller.document)) {
+      final kind = listKindOf(line);
+      final marker = switch (kind) {
+        'bullet' => '- ',
+        'ordered' => '${++ordered}. ',
+        _ => null,
+      };
+      if (marker == null) ordered = 0;
+      final text = _documentLineAsMarkdown(line);
+      texts.add(marker == null ? text : '$marker$text');
+    }
 
     final terminator = texts.isNotEmpty && !texts.last.endsWith('\n')
         ? '\n'
@@ -156,6 +165,7 @@ final class RichTextBody extends EditorBody {
         _blocks[index],
         block.headingLevel,
         checked: block.checked,
+        listKind: _carriedListKind(block),
       )) {
         out.write(block.source);
         continue;
@@ -218,15 +228,21 @@ String _layoutOf(ProjectedBlock block) {
 }
 
 final class BlockLine {
-  const BlockLine.text(this.text) : marker = null, shared = false;
+  const BlockLine.text(this.text, {this.listKind})
+    : marker = null,
+      shared = false;
 
-  const BlockLine.marker(this.marker, {this.shared = false}) : text = '';
+  const BlockLine.marker(this.marker, {this.shared = false})
+    : text = '',
+      listKind = null;
 
   final bool shared;
 
   final String text;
 
   final String? marker;
+
+  final String? listKind;
 
   bool get isMarker => marker != null;
 
@@ -235,7 +251,12 @@ final class BlockLine {
 }
 
 final class BlockToken {
-  const BlockToken(this.lines, {this.headingLevel, this.checked});
+  const BlockToken(
+    this.lines, {
+    this.headingLevel,
+    this.checked,
+    this.listKind,
+  });
 
   String get content => [
     for (final line in lines)
@@ -248,10 +269,13 @@ final class BlockToken {
 
   final bool? checked;
 
-  bool sameAs(String content, int? level, {bool? checked}) =>
+  final String? listKind;
+
+  bool sameAs(String content, int? level, {bool? checked, String? listKind}) =>
       this.content == content &&
       headingLevel == level &&
       this.checked == checked &&
+      this.listKind == listKind &&
       !lines.any((line) => line.isMarker);
 
   @override
@@ -262,6 +286,11 @@ final class BlockToken {
 String _emit(ProjectedBlock block, BlockToken token) {
   if (token.lines.any((line) => line.isMarker)) {
     return _emitLines(block, token);
+  }
+
+  if (block.kind == 'paragraph' &&
+      token.lines.any((line) => _isTextList(line.listKind))) {
+    return _emitListLines(block, token);
   }
   final text = token.content;
   final terminator = _content(block).endsWith('\n') ? '\n' : '';
@@ -285,11 +314,49 @@ String _emit(ProjectedBlock block, BlockToken token) {
   }
 }
 
+String? _carriedListKind(ProjectedBlock block) => switch (block.kind) {
+  'bullet' => quill.Attribute.ul.value,
+  'ordered' => quill.Attribute.ol.value,
+  'checklist' =>
+    block.checked == true
+        ? quill.Attribute.checked.value
+        : quill.Attribute.unchecked.value,
+  _ => null,
+};
+
+bool _isTextList(String? kind) => kind == 'bullet' || kind == 'ordered';
+
+String _emitListLines(ProjectedBlock block, BlockToken token) {
+  final terminator = _content(block).endsWith('\n') ? '\n' : '';
+  final buffer = StringBuffer();
+  var ordered = 0;
+  for (var index = 0; index < token.lines.length; index++) {
+    if (index > 0) buffer.write('\n');
+    final line = token.lines[index];
+    final kind = line.listKind;
+    String? marker;
+    if (kind == 'bullet') {
+      marker = '- ';
+    } else if (kind == 'ordered') {
+      marker = '${++ordered}. ';
+    }
+    if (kind != 'ordered') ordered = 0;
+    buffer.write(marker == null ? line.text : '$marker${line.text}');
+  }
+  buffer.write(terminator);
+  buffer.write(_layoutOf(block));
+  return buffer.toString();
+}
+
 String? _listMarkerOf(ProjectedBlock block, BlockToken token) {
   if (token.checked != null) return _checklistPrefix(token.checked);
-  if (block.kind == 'checklist') return _checklistPrefix(block.checked);
-  if (block.kind == 'bullet') return '- ';
-  if (block.kind == 'ordered') return '${block.orderedNumber ?? 1}. ';
+  switch (token.listKind) {
+    case 'bullet':
+      return '- ';
+    case 'ordered':
+      return '${block.orderedNumber ?? 1}. ';
+  }
+
   return null;
 }
 
@@ -436,6 +503,7 @@ _DecodedBlock _decodeBlock(
       var continued = 0;
       int? level;
       bool? checked;
+      String? listKind;
       var index = 0;
       while (index < expected.length) {
         if (cursor >= lines.length) {
@@ -450,6 +518,7 @@ _DecodedBlock _decodeBlock(
         level ??= _headerOf(line);
 
         checked ??= listCheckedOf(line);
+        listKind ??= listKindOf(line);
 
         final head = pending.isEmpty ? _headMarkersOf(line) : const <String>[];
 
@@ -457,7 +526,7 @@ _DecodedBlock _decodeBlock(
           tokens.add(BlockLine.marker(marker, shared: true));
         }
         var words = _strip(markdownInline(line));
-        tokens.add(BlockLine.text(words));
+        tokens.add(BlockLine.text(words, listKind: listKindOf(line)));
         for (final marker in _tailMarkersOf(line)) {
           tokens.add(BlockLine.marker(marker, shared: true));
         }
@@ -484,7 +553,7 @@ _DecodedBlock _decodeBlock(
             tokens.add(BlockLine.marker(marker, shared: true));
           }
           words = _strip(markdownInline(rest));
-          tokens.add(BlockLine.text(words));
+          tokens.add(BlockLine.text(words, listKind: listKindOf(rest)));
           for (final marker in _tailMarkersOf(rest)) {
             tokens.add(BlockLine.marker(marker, shared: true));
           }
@@ -510,7 +579,12 @@ _DecodedBlock _decodeBlock(
         used += _claimed(lines, cursor - 1);
       }
       return _DecodedBlock(
-        BlockToken(tokens, headingLevel: level, checked: checked),
+        BlockToken(
+          tokens,
+          headingLevel: level,
+          checked: checked,
+          listKind: listKind,
+        ),
         cursor,
         used,
         leftovers,
@@ -536,6 +610,7 @@ _DecodedBlock _decodeBlock(
           tokens,
           headingLevel: _headerOf(line),
           checked: listCheckedOf(line),
+          listKind: listKindOf(line),
         ),
         cursor,
         _claimed(lines, cursor - 1),
@@ -653,11 +728,14 @@ int? _headerOf(quill.Line line) {
 }
 
 bool? listCheckedOf(quill.Line line) {
-  final value = line.style.toJson()?[quill.Attribute.list.key];
+  final value = listKindOf(line);
   if (value == quill.Attribute.checked.value) return true;
   if (value == quill.Attribute.unchecked.value) return false;
   return null;
 }
+
+String? listKindOf(quill.Line line) =>
+    line.style.toJson()?[quill.Attribute.list.key]?.toString();
 
 String markdownInline(quill.Line line) {
   final buffer = StringBuffer();
