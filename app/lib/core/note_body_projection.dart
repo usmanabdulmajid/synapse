@@ -660,6 +660,8 @@ TextSelection insertImageMarker(
   final document = controller.document;
   final plain = document.toPlainText();
 
+  final wasEmpty = plain.replaceAll('\n', '').isEmpty;
+
   var at = offset.clamp(0, plain.length);
   if (plain.isEmpty) at = 0;
 
@@ -674,7 +676,32 @@ TextSelection insertImageMarker(
   document.insert(at, quill.BlockEmbed.image(attachmentId));
   if (insideLine) document.insert(at + 1, '\n');
 
-  final selection = TextSelection.collapsed(offset: at + 1);
+  final markerLine = documentLines(document).firstWhere(
+    (line) =>
+        line.documentOffset <= at && at < line.documentOffset + line.length,
+  );
+  final children = markerLine.children.toList();
+  final markerIndex = children.indexWhere(
+    (child) => child is quill.Embed && '${child.value.data}' == attachmentId,
+  );
+  final marker = children[markerIndex] as quill.Embed;
+  var markerStart = markerLine.documentOffset;
+  for (var index = 0; index < markerIndex; index++) {
+    markerStart += children[index].length;
+  }
+  final textBelowSharesTheLine = markerIndex < children.length - 1;
+  int caret;
+  if (textBelowSharesTheLine || wasEmpty) {
+    caret = markerStart + marker.length;
+  } else {
+    if (markerLine.documentOffset + markerLine.length >= document.length) {
+      document.insert(document.length - 1, '\n');
+    }
+    caret = markerLine.documentOffset + markerLine.length;
+  }
+  final selection = TextSelection.collapsed(
+    offset: caret.clamp(0, document.length - 1),
+  );
   controller.updateSelection(selection, quill.ChangeSource.local);
   return selection;
 }

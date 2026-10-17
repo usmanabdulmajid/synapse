@@ -383,7 +383,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       final current = _bodyStateKey.currentState;
       if (!identical(current, body)) return;
 
-      insertImageMarker(editorBody.controller, captured?.extentOffset ?? 0, id);
+      final selection = insertImageMarker(
+        editorBody.controller,
+        captured?.extentOffset ?? 0,
+        id,
+      );
+
+      current?.revealSelection(selection);
     }
 
     setState(() => _inlineImageFailure = outcome.failure?.userMessage ?? '');
@@ -955,6 +961,18 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     if (editorBody is! RichTextBody) return null;
     final selection = editorBody.controller.selection;
     return selection.isValid ? selection : null;
+  }
+
+  void revealSelection(TextSelection selection) {
+    final editorBody = this.editorBody;
+    if (editorBody is! RichTextBody) return;
+    final controller = editorBody.controller;
+    if (controller.selection != selection) {
+      controller.updateSelection(selection, quill.ChangeSource.local);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _revealNote();
+    });
   }
 
   void applyFormat(FormatCommand command, TextSelection restored) {
