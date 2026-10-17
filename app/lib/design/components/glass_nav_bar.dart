@@ -23,6 +23,8 @@ final class GlassNavItem {
 
 const Key navDestinationsKey = Key('glass-nav-destinations');
 
+const bool lensAblated = bool.fromEnvironment('synapse.lens.ablate');
+
 class GlassNavBar extends StatelessWidget {
   const GlassNavBar({
     required this.items,
@@ -228,6 +230,8 @@ class _GlassSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (lensAblated) return child;
+
     final scheme = Theme.of(context).colorScheme;
 
     return RepaintBoundary(

@@ -317,7 +317,7 @@ diagram: there is no `screens/` or `widgets/` directory to search.
 | `lib/data/sample_notes.dart` | The curated sample notes: hand-written so specific retrieval behaviour is demonstrable |
 | `lib/presentation/notebook/startup_providers.dart` | Runs startup seeding on the web demo, and refreshes the list once it lands |
 | `../packages/synapse_core/` | The pure-Dart half — chunking, retrieval, context, citations, the eval metrics, the indexing planner and export/import serialization. No Flutter import is allowed there |
-| `tool/` | Helper scripts: web asset verification, the two browser harnesses (`verify_web_url.mjs` with the SPA fallback, `verify_static_host_fallback.mjs` with the 404 fallback), `capture_nav_lens.mjs`, which photographs the glass bar's lens and measures it, and `capture_demo_shot.mjs`, which writes the README's two committed screenshots (the notes list and the editor with the keyboard hidden) and checks both byte for byte |
+| `tool/` | Helper scripts: web asset verification, the two browser harnesses (`verify_web_url.mjs` with the SPA fallback, `verify_static_host_fallback.mjs` with the 404 fallback), the lens pair — `capture_nav_lens.mjs`, which photographs the glass bar's lens twice in one window and measures the difference, and the `lens_reference.sh` / `lens_check.sh` that build its two offline bundles and run it under the browser lock — and `capture_demo_shot.mjs`, which writes the README's two committed screenshots (the notes list and the editor with the keyboard hidden) and checks both byte for byte |
 | `test/` | The suite: widget and repository tests run against a real in-memory SQLite, the rest are pure functions and goldens |
 
 ### What the glass bar's tests can and cannot see
@@ -348,14 +348,21 @@ covered in a browser:
    filter samples, so the two bar goldens contain the fill, the hairline, the
    highlight and the layout, and the frosting itself is absent from both. The
    **appearance** half is measured in a browser instead —
-   `tool/capture_nav_lens.mjs` drives the built web app in headless Chrome and
-   measures the same band of the same page once with the bar over it and once
-   with nothing over it: the band under the glass keeps 44% of the edge energy
-   and 48% of the ink in light mode, 64% and 69% in dark. The **raster cost** is
-   not measured anywhere: the build/pump timings a test harness can produce are
-   dominated by harness overhead, so nothing here claims a number for it. What is
-   asserted structurally is the region: two filters, each clipped to its own
-   rounded element, over the bar's pixels rather than the screen's.
+   `tool/capture_nav_lens.mjs` photographs the same band of the same page twice
+   in one window: once from the shipped build, once from a build of the *same
+   source* with the bar's four glass layers lifted by the compile-time seam
+   `lensAblated`. The difference between the two captures is the glass, and the
+   bar's own icons and labels — drawn above the glass, at the same pixels in both
+   — cancel in it by construction rather than being cropped around. Over the
+   columns the glass covers, with the band's ink excluded, that difference
+   carries 0.11/255 of horizontal edge energy in light mode and 0.15/255 in dark,
+   against 4.72/255 and 11.14/255 for the same band with the glass lifted. A tint
+   alone would put *no* step into the difference — a uniform blend moves every
+   pixel by the same amount — so every step there is the blur's. The **raster
+   cost** is not measured anywhere: the build/pump timings a test harness can
+   produce are dominated by harness overhead, so nothing here claims a number for
+   it. What is asserted structurally is the region: two filters, each clipped to
+   its own rounded element, over the bar's pixels rather than the screen's.
 2. **Legibility over real content.** The label's contrast is now measured against
    the blurred backdrop rather than the canvas, and the blur's own bound is
    stated: a blurred backdrop is the *mean* of its neighbourhood, and a mean
@@ -365,8 +372,22 @@ covered in a browser:
    translucency rather than of these numbers. The floor asserted is the one the
    app can actually guarantee, over its own palette.
 
-The lens capture is a browser check with a real exit code, not a golden: run it
-with `node tool/capture_nav_lens.mjs` after `flutter build web --release`.
+The lens capture is a browser check with a real exit code, not a golden. Both of
+its builds are made **offline**, and that is not optional:
+
+```bash
+./tool/lens_reference.sh          # both builds, each with --no-web-resources-cdn
+./tool/lens_check.sh              # waits for the machine-wide browser lock, then runs it
+```
+
+`--no-web-resources-cdn` is what keeps CanvasKit out of `gstatic.com`. Without
+it the run fetches its engine over the network, and a network interruption leaves
+a **blank page** — which behind the bar is indistinguishable from a glass that
+shows nothing. Both of ticket 0047's failing runs were that, and the first was
+written down as "cards are mostly empty paper" before the owner found the
+network. The harness refuses a build whose bootstrap does not set
+`useLocalCanvasKit`, and says so, rather than reporting a figure from a page that
+never rendered.
 
 ### Two non-obvious constraints
 
