@@ -28,8 +28,6 @@ import 'note_inline_image.dart';
 
 const Key noteBodyField = Key('note-body');
 
-const double _stackBelowScale = 10.3;
-
 const Key saveStatusNotice = Key('note-save-status');
 
 sealed class SaveOutcome {
@@ -875,14 +873,6 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
 
           _NoteMetadataRow(noteId: widget.noteId),
 
-          const SizedBox(height: SynapseSpacing.sm),
-
-          NoteAttachmentsRegion(
-            noteId: widget.noteId,
-            noteTitle: widget.title.text.trim().isEmpty
-                ? null
-                : widget.title.text,
-          ),
           const SizedBox(height: SynapseSpacing.md),
 
           _RelatedNotesExpander(noteId: widget.noteId),
@@ -1280,9 +1270,6 @@ class _NoteMetadataRow extends ConsumerWidget {
 
   Widget get _indicator => const _IndexIndicator();
 
-  static bool _fitsOnOneLine(TextScaler scaler) =>
-      scaler.scale(1) < _stackBelowScale;
-
   Widget _singleLine(BuildContext context, int count) => Row(
     children: [
       if (count > 0) ...[
@@ -1294,32 +1281,14 @@ class _NoteMetadataRow extends ConsumerWidget {
     ],
   );
 
-  Widget _stacked(BuildContext context, int count) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [if (count > 0) _tagCount(context, count)],
-        ),
-      ),
-      const SizedBox(width: SynapseSpacing.sm),
-      _indicator,
-    ],
-  );
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tags = ref.watch(tagsOnNoteProvider(noteId));
     final count = tags.value?.length ?? 0;
 
-    final scaler = MediaQuery.textScalerOf(context);
-
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: SynapseSizing.tapTargetMin),
-      child: _fitsOnOneLine(scaler)
-          ? _singleLine(context, count)
-          : _stacked(context, count),
+      child: _singleLine(context, count),
     );
   }
 }

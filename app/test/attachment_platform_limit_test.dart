@@ -4,13 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/note_repository_impl.dart';
 import 'package:synapse_app/data/providers.dart';
 import 'package:synapse_app/data/text_recognition_web.dart';
-import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/injection.dart';
-import 'package:synapse_app/presentation/notebook/note_attachments.dart';
 
-import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbarKey;
 import 'support/image_bytes.dart';
 import 'support/test_harness.dart';
 
@@ -43,7 +40,7 @@ void main() {
       expect(result.valueOrNull!.isEmpty, isTrue);
     });
 
-    test('the availability the region reads comes from the bound recogniser', () {
+    test('the availability the inline image reads comes from the bound recogniser', () {
       final webDatabase = createTestDatabase();
       addTearDown(webDatabase.close);
       final web = createTestContainer(
@@ -106,72 +103,5 @@ void main() {
         expect(attached.failureOrNull, isNull);
       },
     );
-  });
-
-  group('the region states the limit where the reader would expect to read', () {
-    testWidgets(
-      'a build with no recogniser shows the sentence, as information',
-      (tester) async {
-        final database = createTestDatabase();
-        addTearDown(database.close);
-        final container = createTestContainer(database);
-        await repositoryOf(container).saveNote(theNote());
-
-        final handle = tester.ensureSemantics();
-        await pumpApp(
-          tester,
-          database,
-          initialLocation: '/notes/n',
-          textExtractor: const AbsentTextExtractor(),
-        );
-
-        final notice = find.byKey(attachmentNativeOnlyNotice);
-        expect(
-          notice,
-          findsOneWidget,
-          reason:
-              'the absence is stated where the add button is, not in settings',
-        );
-        final sentence = find.descendant(
-          of: notice,
-          matching: find.text(imageTextNativeOnlyNotice),
-        );
-        expect(sentence, findsOneWidget);
-        expect(
-          tester.widget<InlineNotice>(notice).tone,
-          NoticeTone.info,
-          reason:
-              'a decision about where the app runs is not an error about the '
-              'reader\'s image',
-        );
-        expect(
-          tester.getSemantics(sentence).getSemanticsData().label,
-          imageTextNativeOnlyNotice,
-          reason: 'a screen reader reaches the sentence, whole',
-        );
-
-        expect(find.textContaining('could not be read'), findsNothing);
-        expect(find.textContaining('failed'), findsNothing);
-        handle.dispose();
-      },
-    );
-
-    testWidgets('a build with a recogniser says nothing about a limit', (
-      tester,
-    ) async {
-      final database = createTestDatabase();
-      addTearDown(database.close);
-      final container = createTestContainer(database);
-      await repositoryOf(container).saveNote(theNote());
-
-      await pumpApp(tester, database, initialLocation: '/notes/n');
-
-      expect(find.byKey(attachmentNativeOnlyNotice), findsNothing);
-      expect(find.text(imageTextNativeOnlyNotice), findsNothing);
-
-      addTearDown(tester.view.reset);
-      await focusAndRaiseKeyboard(tester);
-      expect(toolbarKey('Image'), findsOneWidget);
-    });
   });
 }

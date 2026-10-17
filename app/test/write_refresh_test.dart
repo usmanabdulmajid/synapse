@@ -5,16 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/sample_notes.dart';
 import 'package:synapse_app/design/design.dart';
-import 'package:synapse_app/domain/attachment_picker.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/notebook_file_store.dart';
-import 'package:synapse_app/presentation/notebook/note_attachments.dart';
 import 'package:synapse_core/synapse_core.dart';
 
-import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbarKey;
-import 'support/fake_image_picker.dart';
 import 'support/file_store_fake.dart';
-import 'support/image_bytes.dart';
 import 'support/nav_bar.dart';
 import 'support/test_harness.dart';
 
@@ -193,46 +188,5 @@ void main() {
       findsOneWidget,
       reason: 'the imported note was written but the list never reloaded',
     );
-  });
-
-  testWidgets('deleting an attachment removes it from the note', (
-    tester,
-  ) async {
-    final database = createTestDatabase();
-    addTearDown(database.close);
-    final picker = FakeImagePicker(ImagePickResult.picked(tinyPng()));
-
-    await seedProbeNote(database);
-    await pumpApp(
-      tester,
-      database,
-      initialLocation: '/notes/probe',
-      imagePicker: picker,
-    );
-
-    addTearDown(tester.view.reset);
-    await focusAndRaiseKeyboard(tester);
-    final addImage = toolbarKey('Image');
-    await tester.ensureVisible(addImage);
-    await tester.tap(addImage);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-
-    expect(find.byType(AttachmentThumbnail), findsOneWidget);
-
-    final remove = find.textContaining('Remove image');
-    await tester.ensureVisible(remove);
-    await tester.tap(remove);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-
-    expect(
-      find.byType(AttachmentThumbnail),
-      findsNothing,
-      reason:
-          'the deleted image is still on the note, which is the same staleness '
-          'one screen along',
-    );
-    expect(find.text('No images on this note yet.'), findsNothing);
   });
 }

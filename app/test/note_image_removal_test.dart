@@ -1,8 +1,7 @@
 library;
 
-import 'dart:ui' show Tristate;
-
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/core/note_body_projection.dart';
@@ -10,7 +9,6 @@ import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
 import 'package:synapse_app/presentation/editor/note_inline_image.dart';
-import 'package:synapse_app/presentation/notebook/note_attachments.dart';
 
 import 'note_editor_keyboard_inset_test.dart' show usePhoneScreen;
 import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbar;
@@ -34,6 +32,11 @@ Finder _imageKey() =>
     find.descendant(of: toolbar(), matching: find.byTooltip('Image'));
 
 Finder _inlineImages() => find.byType(InlineAttachmentImage);
+
+Finder _removeControl() => find.descendant(
+  of: _inlineImages().first,
+  matching: find.byKey(inlineImageRemoveControl),
+);
 
 int _startOf(String plain, String line) {
   final at = plain.indexOf(line);
@@ -90,93 +93,150 @@ Future<(AppDatabase, String)> _editorWithOneImage(WidgetTester tester) async {
   return (database, ids.single);
 }
 
-Border? _ringAroundFirstImage(WidgetTester tester) {
-  final boxes = tester.widgetList<DecoratedBox>(
-    find.descendant(
-      of: _inlineImages().first,
-      matching: find.byType(DecoratedBox),
-    ),
-  );
-  for (final box in boxes) {
-    final decoration = box.decoration;
-    if (decoration is BoxDecoration && decoration.border is Border) {
-      return decoration.border! as Border;
-    }
-  }
-  return null;
-}
-
 void main() {
-  group('tapping an image selects it', () {
-    testWidgets('the menu appears only then, and names both actions', (
+  group('the picture carries its own remove control', () {
+    testWidgets('it is announced, reached and drawn as a declared red close', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
       await _editorWithOneImage(tester);
 
+      final control = _removeControl();
       expect(
-        find.byTooltip('Remove image'),
-        findsNothing,
-        reason: 'a removal control was drawn before the image was chosen',
-      );
-      expect(find.byTooltip('View image'), findsNothing);
-      expect(_ringAroundFirstImage(tester), isNull);
-
-      await tester.tap(_inlineImages().first);
-      await tester.pump();
-
-      expect(
-        find.byTooltip('View image'),
+        control,
         findsOneWidget,
-        reason: 'a selected image has to offer the two things a reader wants',
-      );
-      expect(find.byTooltip('Remove image'), findsOneWidget);
-
-      final ring = _ringAroundFirstImage(tester);
-      expect(
-        ring,
-        isNotNull,
-        reason:
-            'the selection is a state the reader has to be able to see, not '
-            'one only the code knows about',
-      );
-      expect(ring!.top.width, SynapseSizing.selectionRing);
-      expectAnnounced(tester, _inlineImages().first, 'Attached image');
-      expect(
-        tester
-            .getSemantics(_inlineImages().first)
-            .getSemanticsData()
-            .flagsCollection
-            .isSelected,
-        Tristate.isTrue,
-        reason: 'the selection has to be announced, not only painted',
+        reason: 'every inline image owns exactly one remove control',
       );
 
-      expectMinimumTarget(tester, find.byTooltip('View image'));
-      expectMinimumTarget(tester, find.byTooltip('Remove image'));
+      expectAnnounced(tester, control, 'Remove image');
+
+      expectMinimumTarget(tester, control);
+      final size = tester.getSize(control);
+      expect(size.width, SynapseSizing.tapTargetMin);
+      expect(size.height, SynapseSizing.tapTargetMin);
+      expect(
+        find.descendant(
+          of: control,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is SizedBox &&
+                widget.width == SynapseSizing.controlSm &&
+                widget.height == SynapseSizing.controlSm,
+          ),
+        ),
+        findsOneWidget,
+        reason: 'the visible mark is the small circle inside the target',
+      );
+
+      final colors = Theme.of(tester.element(control))
+          .extension<SynapseColors>()!;
+      final fill = tester.widget<Material>(
+        find.descendant(of: control, matching: find.byType(Material)).first,
+      );
+      expect(fill.color, colors.error);
+      expect(
+        fill.shape,
+        isA<CircleBorder>(),
+        reason: 'the control is circular, not a square tile',
+      );
+      final glyph = tester.widget<Icon>(
+        find.descendant(of: control, matching: find.byType(Icon)),
+      );
+      expect(glyph.icon, LucideIcons.x);
+      expect(glyph.color, colors.onError);
+      expect(glyph.size, SynapseSizing.glyphSm);
 
       handle.dispose();
     });
 
-    testWidgets('tapping the selected image again puts the menu away', (
+    testWidgets('it sits on the picture and adds no layout space', (
       tester,
     ) async {
       await _editorWithOneImage(tester);
 
-      await tester.tap(_inlineImages().first);
-      await tester.pump();
-      expect(find.byTooltip('Remove image'), findsOneWidget);
+      final image = _inlineImages().first;
+      final picture = find.descendant(
+        of: image,
+        matching: find.byType(ClipRRect),
+      );
+      final control = _removeControl();
+
+      expect(
+        tester.getSize(image),
+        tester.getSize(picture),
+        reason: 'the control added height to the image it is drawn over',
+      );
+
+      final pictureRect = tester.getRect(picture);
+      final controlRect = tester.getRect(control);
+      expect(controlRect.top, pictureRect.top);
+      expect(controlRect.right, pictureRect.right);
+    });
+  });
+
+  group('tapping the picture opens the full view', () {
+    testWidgets('the image itself opens, and returning changes nothing', (
+      tester,
+    ) async {
+      final (database, _) = await _editorWithOneImage(tester);
+      final before = await _storedBody(database, 'probe');
 
       await tester.tap(_inlineImages().first);
-      await tester.pump();
+      await tester.pumpAndSettle();
+
       expect(
-        find.byTooltip('Remove image'),
+        find.byType(InteractiveViewer),
+        findsOneWidget,
+        reason: 'the image itself was not opened, so this is not a full view',
+      );
+      expect(
+        find.descendant(
+          of: find.byType(InteractiveViewer),
+          matching: find.byType(Image),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byTooltip('Close image'));
+      await tester.pumpAndSettle();
+      await _afterDebounce(tester);
+
+      expect(
+        _inlineImages(),
+        findsOneWidget,
+        reason: 'coming back from the full view lost the note\'s own image',
+      );
+      expect(
+        await _storedBody(database, 'probe'),
+        before,
+        reason: 'looking at an image wrote to the note',
+      );
+    });
+
+    testWidgets('the X wins the tap where it covers, so no view opens', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final (database, _) = await _editorWithOneImage(tester);
+
+      await tester.tap(_removeControl());
+      await tester.pump();
+      await _afterDebounce(tester);
+
+      expect(
+        find.byType(InteractiveViewer),
         findsNothing,
         reason:
-            'selection is a toggle, so a second tap must not trap the menu '
-            'over the note',
+            'the tap on the X fell through to the picture underneath, which '
+            'means the removal is not a usable gesture',
       );
-      expect(_ringAroundFirstImage(tester), isNull);
+      expect(
+        _inlineImages(),
+        findsNothing,
+        reason: 'the X took the marker away rather than opening the view',
+      );
+      expect(_markerIds(await _storedBody(database, 'probe') ?? ''), isEmpty);
+      handle.dispose();
     });
   });
 
@@ -188,9 +248,7 @@ void main() {
       final rowsBefore = await database.attachmentCount();
       expect(rowsBefore, 1);
 
-      await tester.tap(_inlineImages().first);
-      await tester.pump();
-      await tester.tap(find.byTooltip('Remove image'));
+      await tester.tap(_removeControl());
       await tester.pump();
       await _afterDebounce(tester);
 
@@ -215,16 +273,16 @@ void main() {
             'removing a marker changed the attachment table: it deleted a row '
             'something else could still be showing',
       );
+      final row = await database.attachmentById(id);
       expect(
-        await database.attachmentById(id),
+        row,
         isNotNull,
         reason: 'the attachment a surviving reference would need is gone',
       );
-
       expect(
-        find.byType(AttachmentThumbnail),
-        findsOneWidget,
-        reason: 'the images region no longer lists the attachment it keeps',
+        row!.byteLength,
+        greaterThan(0),
+        reason: 'the row survived but its bytes did not',
       );
     });
 
@@ -260,9 +318,7 @@ void main() {
         reason: 'the mid-sentence insert did not reach the stored row',
       );
 
-      await tester.tap(_inlineImages().first);
-      await tester.pump();
-      await tester.tap(find.byTooltip('Remove image'));
+      await tester.tap(_removeControl());
       await tester.pump();
       await _afterDebounce(tester);
 
@@ -312,9 +368,7 @@ void main() {
       final rowsBefore = await database.attachmentCount();
       expect(rowsBefore, 1);
 
-      await tester.tap(_inlineImages().first);
-      await tester.pump();
-      await tester.tap(find.byTooltip('Remove image'));
+      await tester.tap(_removeControl());
       await tester.pump();
       await _afterDebounce(tester);
 
@@ -360,48 +414,6 @@ void main() {
     });
   });
 
-  group('View image', () {
-    testWidgets('opens the image itself, and returning changes nothing', (
-      tester,
-    ) async {
-      final (database, _) = await _editorWithOneImage(tester);
-      final before = await _storedBody(database, 'probe');
-
-      await tester.tap(_inlineImages().first);
-      await tester.pump();
-      await tester.tap(find.byTooltip('View image'));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byType(InteractiveViewer),
-        findsOneWidget,
-        reason: 'the image itself was not opened, so this is not a full view',
-      );
-      expect(
-        find.descendant(
-          of: find.byType(InteractiveViewer),
-          matching: find.byType(Image),
-        ),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.byTooltip('Close image'));
-      await tester.pumpAndSettle();
-      await _afterDebounce(tester);
-
-      expect(
-        _inlineImages(),
-        findsOneWidget,
-        reason: 'coming back from the full view lost the note\'s own image',
-      );
-      expect(
-        await _storedBody(database, 'probe'),
-        before,
-        reason: 'looking at an image wrote to the note',
-      );
-    });
-  });
-
   group('undo', () {
     testWidgets('a removal is on the undo stack, and the note follows it', (
       tester,
@@ -414,9 +426,7 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 500)),
       );
 
-      await tester.tap(_inlineImages().first);
-      await tester.pump();
-      await tester.tap(find.byTooltip('Remove image'));
+      await tester.tap(_removeControl());
       await tester.pump();
       await _afterDebounce(tester);
       expect(await _storedBody(database, 'probe'), _paragraphs);

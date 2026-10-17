@@ -345,11 +345,11 @@ void main() {
     });
 
     testWidgets(
-      'above the measured boundary the count wraps, not the indicator',
+      'at 3.2× the row does not overflow and the indicator is on screen',
       (tester) async {
         usePhoneScreen(tester);
 
-        tester.platformDispatcher.textScaleFactorTestValue = 11;
+        tester.platformDispatcher.textScaleFactorTestValue = 3.2;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
         final database = createTestDatabase();
@@ -363,19 +363,39 @@ void main() {
         expect(
           overflow,
           isNull,
-          reason: 'the row overflowed above the measured boundary: $overflow',
+          reason: 'the row overflowed at 3.2×: $overflow',
         );
         expect(find.text('2 tags'), findsOneWidget);
         expect(indicator, findsOneWidget);
 
+        await tester.ensureVisible(indicator);
+        await tester.pumpAndSettle();
+
         final indicatorRect = tester.getRect(indicator);
         final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+        expect(
+          indicatorRect.left,
+          greaterThanOrEqualTo(0),
+          reason: 'the indicator starts at ${indicatorRect.left}, off the left',
+        );
         expect(
           indicatorRect.right,
           lessThanOrEqualTo(screen.width),
           reason:
               'the indicator ends at ${indicatorRect.right} on a '
-              '${screen.width}-pixel screen, so the stack did not keep it on it',
+              '${screen.width}-pixel screen, so the row did not keep it on it',
+        );
+        expect(
+          indicatorRect.top,
+          greaterThanOrEqualTo(0),
+          reason: 'the indicator starts at ${indicatorRect.top}, off the top',
+        );
+        expect(
+          indicatorRect.bottom,
+          lessThanOrEqualTo(screen.height),
+          reason:
+              'the indicator ends at ${indicatorRect.bottom} on a '
+              '${screen.height}-pixel screen',
         );
       },
     );

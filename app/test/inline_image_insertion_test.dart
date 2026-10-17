@@ -452,9 +452,9 @@ void main() {
         );
 
         expect(
-          find.byType(AttachmentThumbnail),
+          find.byType(InlineAttachmentImage),
           findsNWidgets(2),
-          reason: 'the images region does not list the two new images',
+          reason: 'the two markers are stored but do not draw two pictures',
         );
       },
     );

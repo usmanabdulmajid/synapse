@@ -382,9 +382,7 @@ void main() {
       );
       expect(await _storedBody(database, 'probe'), attached);
 
-      await tester.tap(_inlineImages().first);
-      await tester.pump();
-      await tester.tap(find.byTooltip('Remove image'));
+      await tester.tap(find.byKey(inlineImageRemoveControl));
       await tester.pump();
       await _afterDebounce(tester);
       expect(_inlineImages(), findsNothing);

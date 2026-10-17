@@ -13,9 +13,7 @@ const String inlineImageMissingMessage = 'Image not available';
 
 const Key inlineImageFailureNotice = Key('inline-image-failure');
 
-const Key inlineImageViewAction = Key('inline-image-view');
-
-const Key inlineImageRemoveAction = Key('inline-image-remove');
+const Key inlineImageRemoveControl = Key('inline-image-remove-control');
 
 final inlineAttachmentProvider =
     Provider.family<AsyncValue<ImageAttachment?>, (String, String)>((ref, key) {
@@ -66,8 +64,6 @@ class InlineAttachmentImage extends ConsumerStatefulWidget {
 }
 
 class _InlineAttachmentImageState extends ConsumerState<InlineAttachmentImage> {
-  bool _selected = false;
-
   @override
   Widget build(BuildContext context) {
     final resolved = ref.watch(
@@ -78,14 +74,10 @@ class _InlineAttachmentImageState extends ConsumerState<InlineAttachmentImage> {
           ? const InlineNotice(message: inlineImageMissingMessage)
           : _Image(
               attachment: attachment,
-              selected: _selected,
 
-              onSelect: () => setState(() => _selected = !_selected),
               onView: () => _view(context, attachment),
-              onRemove: () {
-                setState(() => _selected = false);
-                widget.onRemove(widget.attachmentId);
-              },
+
+              onRemove: () => widget.onRemove(widget.attachmentId),
             ),
       loading: () => const _Placeholder(),
 
@@ -108,17 +100,11 @@ class _InlineAttachmentImageState extends ConsumerState<InlineAttachmentImage> {
 class _Image extends StatelessWidget {
   const _Image({
     required this.attachment,
-    required this.selected,
-    required this.onSelect,
     required this.onView,
     required this.onRemove,
   });
 
   final ImageAttachment attachment;
-
-  final bool selected;
-
-  final VoidCallback onSelect;
 
   final VoidCallback onView;
 
@@ -126,8 +112,7 @@ class _Image extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.synapseColors;
-    Widget picture = ConstrainedBox(
+    final picture = ConstrainedBox(
       constraints: const BoxConstraints(
         minHeight: SynapseSizing.controlLg,
         maxHeight: SynapseSizing.imageMax,
@@ -150,83 +135,70 @@ class _Image extends StatelessWidget {
         ),
       ),
     );
-    if (selected) {
-      picture = DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: colors.focusRing,
-            width: SynapseSizing.selectionRing,
-          ),
-          borderRadius: const BorderRadius.all(
-            Radius.circular(SynapseRadius.md),
-          ),
-        ),
-        child: picture,
-      );
-    }
     return Semantics(
       container: true,
       explicitChildNodes: true,
       image: true,
 
       label: 'Attached image',
-      selected: selected,
-      onTap: onSelect,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onSelect,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            picture,
-            if (selected)
-              Positioned(
-                top: SynapseSpacing.none,
-                right: SynapseSpacing.none,
-                child: _ContextualMenu(onView: onView, onRemove: onRemove),
-              ),
-          ],
-        ),
+      onTap: onView,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onView,
+            child: picture,
+          ),
+          Positioned(
+            top: SynapseSpacing.none,
+            right: SynapseSpacing.none,
+            child: _RemoveControl(onRemove: onRemove),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _ContextualMenu extends StatelessWidget {
-  const _ContextualMenu({required this.onView, required this.onRemove});
+class _RemoveControl extends StatelessWidget {
+  const _RemoveControl({required this.onRemove});
 
-  final VoidCallback onView;
   final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.synapseColors;
-    return Material(
-      color: colors.surface,
-      clipBehavior: Clip.antiAlias,
-      borderRadius: const BorderRadius.all(Radius.circular(SynapseRadius.md)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox.square(
-            dimension: SynapseSizing.tapTargetMin,
-            child: IconButton(
-              key: inlineImageViewAction,
-              icon: const Icon(LucideIcons.maximize),
-              tooltip: 'View image',
-              onPressed: onView,
+    return Semantics(
+      button: true,
+      label: 'Remove image',
+      child: Tooltip(
+        message: 'Remove image',
+
+        excludeFromSemantics: true,
+        child: SizedBox.square(
+          key: inlineImageRemoveControl,
+          dimension: SynapseSizing.tapTargetMin,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onRemove,
+            child: Center(
+              child: Material(
+                color: colors.error,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: SizedBox.square(
+                  dimension: SynapseSizing.controlSm,
+                  child: Icon(
+                    LucideIcons.x,
+                    size: SynapseSizing.glyphSm,
+                    color: colors.onError,
+                  ),
+                ),
+              ),
             ),
           ),
-          SizedBox.square(
-            dimension: SynapseSizing.tapTargetMin,
-            child: IconButton(
-              key: inlineImageRemoveAction,
-              icon: const Icon(LucideIcons.trash),
-              tooltip: 'Remove image',
-              onPressed: onRemove,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
