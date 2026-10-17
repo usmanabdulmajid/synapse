@@ -17,6 +17,7 @@ import 'package:synapse_app/domain/library.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/presentation/notebook/note_attachments.dart';
 
+import 'support/accessibility.dart';
 import 'support/fake_image_picker.dart';
 import 'support/image_bytes.dart';
 import 'support/note_body.dart';
@@ -133,6 +134,8 @@ Future<void> attachThroughTheScreen(WidgetTester tester) async {
 }
 
 Finder get theImage => find.byType(AttachmentThumbnail);
+
+Finder theRemoveControl() => find.byKey(attachmentRemoveControl);
 
 void main() {
   testWidgets('an image attached through the screen is shown on the note', (
@@ -342,6 +345,70 @@ void main() {
           .trim();
       expect(label, isNotEmpty);
       expect(label, 'Image attached to this note');
+
+      expectAnnounced(tester, theRemoveControl(), 'Remove image');
+
+      handle.dispose();
+    });
+
+    testWidgets('the action and the image name nothing by each other', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
+      await pumpEditor(
+        tester,
+        database,
+        noteId: 'basil',
+        title: 'Basil on the sill',
+        picker: FakeImagePicker(ImagePickResult.picked(tinyPng())),
+      );
+      await attachThroughTheScreen(tester);
+
+      final imageName = tester
+          .widget<AttachmentThumbnail>(theImage)
+          .announcedName;
+      expect(imageName, isNotEmpty);
+
+      final control = theRemoveControl();
+      expect(control, findsOneWidget);
+
+      final action = tester.getSemantics(control).getSemanticsData().label;
+      expect(action, isNotEmpty);
+      expect(
+        action,
+        contains('Remove image'),
+        reason: 'the action still says what it does: "$action"',
+      );
+
+      expect(
+        action,
+        isNot(contains(imageName)),
+        reason:
+            'the action announces the image\'s name as part of its own: '
+            '"$action"',
+      );
+      expect(
+        imageName,
+        isNot(contains('Remove')),
+        reason: 'the image\'s name now carries the action: "$imageName"',
+      );
+
+      final region = tester
+          .getSemantics(
+            find.descendant(of: theImage, matching: find.byType(Image)),
+          )
+          .getSemanticsData()
+          .label;
+      expect(
+        region,
+        contains(imageName),
+        reason: 'the image lost its name: "$region"',
+      );
+
+      expectAnnounced(tester, control, 'Remove image');
 
       handle.dispose();
     });

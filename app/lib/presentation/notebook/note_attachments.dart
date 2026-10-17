@@ -15,6 +15,8 @@ import 'notes_providers.dart';
 
 const Key attachmentFailureNotice = Key('attachment-failure');
 
+const Key attachmentRemoveControl = Key('attachment-remove');
+
 const Key attachmentNativeOnlyNotice = Key('attachment-native-only');
 
 const String imageTextNativeOnlyNotice =
@@ -323,9 +325,11 @@ class AttachmentThumbnail extends StatelessWidget {
                   child: Text(announcedName, style: theme.textTheme.labelSmall),
                 ),
                 TextButton.icon(
+                  key: attachmentRemoveControl,
                   onPressed: onRemove,
                   icon: const Icon(LucideIcons.trash),
-                  label: Text('Remove image $announcedName'),
+
+                  label: const Text('Remove image'),
                 ),
               ],
             ),
