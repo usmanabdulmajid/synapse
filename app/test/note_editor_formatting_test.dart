@@ -169,21 +169,19 @@ void main() {
     });
   });
 
-  group('the More menu', () {
-    testWidgets('opens from the toolbar key, loses no character, and closes '
-        'without running anything', (tester) async {
+  group('the bar\'s formatting keys', () {
+    testWidgets('every formatting action is a key on the bar, and none is '
+        'hidden behind a More menu', (tester) async {
       final database = createTestDatabase();
       addTearDown(database.close);
-      await seedNote(database, id: 'menu', title: 'Menu', body: _inlineBody);
-      await pumpApp(tester, database, initialLocation: '/notes/menu');
+      await seedNote(database, id: 'bar', title: 'Bar', body: _inlineBody);
+      await pumpApp(tester, database, initialLocation: '/notes/bar');
       final controller = richBodyController(tester)!;
       final before = controller.document.toPlainText();
 
       await focusAndRaiseKeyboard(tester);
-      await tester.tap(toolbarKey('More formatting'));
-      await tester.pumpAndSettle();
 
-      for (final command in const [
+      for (final label in const [
         'Bold',
         'Italic',
         'Code',
@@ -191,42 +189,42 @@ void main() {
         'Bulleted list',
         'Numbered list',
       ]) {
-        expect(find.text(command), findsOneWidget);
+        expect(
+          toolbarKey(label),
+          findsOneWidget,
+          reason: 'the "$label" action is not on the bar',
+        );
       }
+      expect(
+        toolbarKey('More formatting'),
+        findsNothing,
+        reason: 'the More key still exists',
+      );
       expect(
         controller.document.toPlainText(),
         before,
-        reason: 'opening the menu changed a character of the note',
+        reason: 'drawing the bar changed a character of the note',
       );
-
-      await tester.tapAt(const Offset(5, 5));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(milliseconds: 700));
-      await tester.pumpAndSettle();
-      final stored = await database.noteById('menu');
-      expect(stored?.body, _inlineBody);
     });
 
-    testWidgets('a command runs against the selection that was there, and the '
+    testWidgets('a key runs against the selection the reader has, and the '
         'selection survives it', (tester) async {
       final database = createTestDatabase();
       addTearDown(database.close);
-      await seedNote(database, id: 'menu', title: 'Menu', body: _inlineBody);
-      await pumpApp(tester, database, initialLocation: '/notes/menu');
+      await seedNote(database, id: 'bar', title: 'Bar', body: _inlineBody);
+      await pumpApp(tester, database, initialLocation: '/notes/bar');
       final controller = richBodyController(tester)!;
       final selection = _select(controller, 'here', 0);
       controller.updateSelection(selection, quill.ChangeSource.local);
       await tester.pump();
 
       await focusAndRaiseKeyboard(tester);
-      await tester.tap(toolbarKey('More formatting'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Bold'));
-      await tester.pumpAndSettle();
+      await tester.tap(toolbarKey('Bold'));
+      await tester.pump();
 
       await tester.pump(const Duration(milliseconds: 700));
       await tester.pumpAndSettle();
-      final stored = await database.noteById('menu');
+      final stored = await database.noteById('bar');
       expect(stored?.body, _bodyAfterBold);
 
       final after = controller.selection;
@@ -246,8 +244,8 @@ void main() {
       testWidgets('$label writes its marker to the stored row', (tester) async {
         final database = createTestDatabase();
         addTearDown(database.close);
-        await seedNote(database, id: 'menu', title: 'Menu', body: 'milk\n');
-        await pumpApp(tester, database, initialLocation: '/notes/menu');
+        await seedNote(database, id: 'bar', title: 'Bar', body: 'milk\n');
+        await pumpApp(tester, database, initialLocation: '/notes/bar');
         final controller = richBodyController(tester)!;
         controller.updateSelection(
           const TextSelection.collapsed(offset: 0),
@@ -256,18 +254,16 @@ void main() {
         await tester.pump();
 
         await focusAndRaiseKeyboard(tester);
-        await tester.tap(toolbarKey('More formatting'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(label));
+        await tester.tap(toolbarKey(label));
         await tester.pumpAndSettle();
         await tester.pump(const Duration(milliseconds: 700));
         await tester.pumpAndSettle();
 
-        final stored = await database.noteById('menu');
+        final stored = await database.noteById('bar');
         expect(
           stored?.body,
           expected,
-          reason: 'the $label command did not reach the stored row',
+          reason: 'the $label key did not reach the stored row',
         );
       });
     }

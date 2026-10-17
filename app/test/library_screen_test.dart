@@ -21,6 +21,9 @@ Finder searchField() => find.byWidgetPredicate(
 Future<void> openTagPicker(WidgetTester tester) async {
   addTearDown(tester.view.reset);
   await focusAndRaiseKeyboard(tester);
+
+  await tester.ensureVisible(toolbarKey('Tags'));
+  await tester.pumpAndSettle();
   await tester.tap(toolbarKey('Tags'));
   await tester.pumpAndSettle();
 }

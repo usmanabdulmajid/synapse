@@ -43,6 +43,9 @@ Finder anyCheckbox() => find.byWidgetPredicate(
 Future<void> openFromToolbar(WidgetTester tester) async {
   addTearDown(tester.view.reset);
   await focusAndRaiseKeyboard(tester);
+
+  await tester.ensureVisible(toolbarKey('Tags'));
+  await tester.pumpAndSettle();
   await tester.tap(toolbarKey('Tags'));
   await tester.pumpAndSettle();
 }
@@ -129,6 +132,9 @@ void main() {
       await focusAndRaiseKeyboard(tester);
 
       expect(find.byType(NoteTagPickerSheet), findsNothing);
+
+      await tester.ensureVisible(toolbarKey('Tags'));
+      await tester.pumpAndSettle();
       await tester.tap(toolbarKey('Tags'));
       await tester.pumpAndSettle();
 
@@ -487,6 +493,10 @@ void main() {
 
       expectAnnounced(tester, toolbarKey('Tags'), 'Tags');
       expectMinimumTarget(tester, toolbarKey('Tags'));
+
+      await tester.ensureVisible(toolbarKey('Tags'));
+
+      await tester.pumpAndSettle();
 
       await tester.tap(toolbarKey('Tags'));
       await tester.pumpAndSettle();

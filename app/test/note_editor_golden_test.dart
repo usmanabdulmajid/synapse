@@ -158,6 +158,9 @@ void main() {
     await openNote(tester, database, 'rows');
 
     await focusAndRaiseInset(tester);
+
+    await tester.ensureVisible(toolbarKey('Tags'));
+    await tester.pumpAndSettle();
     await tester.tap(toolbarKey('Tags'));
     await tester.pumpAndSettle();
 

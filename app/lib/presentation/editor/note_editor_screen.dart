@@ -467,47 +467,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               setState(() => _showsEscapingHint = false),
 
           onTags: _openTagPicker,
-          onMore: _openFormattingMenu,
         ),
       },
     );
   }
 
   void _openTagPicker() => showNoteTagPicker(context, widget.noteId);
-
-  Future<void> _openFormattingMenu() async {
-    final body = _bodyStateKey.currentState;
-    if (body == null) return;
-    final restored = body.captureSelection();
-    if (restored == null) return;
-    final anchor = body.formattingMenuAnchor();
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox?;
-    if (overlay == null) return;
-    final chosen = await showMenu<FormatCommand>(
-      context: context,
-      position: RelativeRect.fromRect(
-        anchor ?? (Offset.zero & overlay.size),
-        Offset.zero & overlay.size,
-      ),
-      items: [
-        for (final command in FormatCommand.values)
-          PopupMenuItem<FormatCommand>(
-            value: command,
-            child: ListTile(
-              leading: Icon(command.icon, size: SynapseSizing.glyphMd),
-              title: Text(command.label),
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-            ),
-          ),
-      ],
-    );
-    if (chosen == null || !mounted) return;
-
-    if (!identical(_bodyStateKey.currentState, body)) return;
-    body.applyFormat(chosen, restored);
-  }
 }
 
 class _EditorBody extends ConsumerStatefulWidget {
@@ -517,7 +482,6 @@ class _EditorBody extends ConsumerStatefulWidget {
     required this.title,
     required this.body,
     required this.onTags,
-    required this.onMore,
     this.editorBody,
     this.highlightStart,
     this.reading = false,
@@ -533,8 +497,6 @@ class _EditorBody extends ConsumerStatefulWidget {
   final TextEditingController body;
 
   final VoidCallback onTags;
-
-  final VoidCallback onMore;
 
   final EditorBody? editorBody;
 
@@ -771,12 +733,22 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
         if (_showsToolbar)
           NoteEditingToolbar(
             key: _toolbarKey,
-            onChecklist: _toggleChecklist,
+
+            controller: switch (editorBody) {
+              final RichTextBody rich => rich.controller,
+              _ => null,
+            },
+
+            onBold: () => _toggleInline(quill.Attribute.bold),
+            onItalic: () => _toggleInline(quill.Attribute.italic),
+            onCode: () => _toggleInline(quill.Attribute.inlineCode),
+            onHeading: _toggleHeadingAtCaret,
             onBulletedList: () => _shapeSelection(BlockMarker.bulleted),
+            onNumberedList: () => _shapeSelection(BlockMarker.numbered),
+            onChecklist: _toggleChecklist,
             onImage: _attachImage,
 
             onTags: widget.onTags,
-            onMore: widget.onMore,
           ),
       ],
     );
@@ -944,12 +916,6 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     controller.updateSelection(selection, quill.ChangeSource.local);
   }
 
-  Rect? formattingMenuAnchor() {
-    final box = _toolbarKey.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero) & box.size;
-  }
-
   void _attachImage() {
     final screen = context.findAncestorStateOfType<_NoteEditorScreenState>();
     assert(screen != null, 'the editor body is always built by its screen');
@@ -975,32 +941,22 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     });
   }
 
-  void applyFormat(FormatCommand command, TextSelection restored) {
+  void _toggleHeadingAtCaret() {
     final editorBody = this.editorBody;
     if (editorBody is! RichTextBody) return;
     final controller = editorBody.controller;
-    controller.updateSelection(restored, quill.ChangeSource.local);
-    switch (command) {
-      case FormatCommand.bold:
-        _formatInline(controller, restored, quill.Attribute.bold);
-      case FormatCommand.italic:
-        _formatInline(controller, restored, quill.Attribute.italic);
-      case FormatCommand.code:
-        _formatInline(controller, restored, quill.Attribute.inlineCode);
-      case FormatCommand.heading:
-        _toggleHeading(controller, restored);
-      case FormatCommand.bulletedList:
-        _shapeSelection(BlockMarker.bulleted, restored);
-      case FormatCommand.numberedList:
-        _shapeSelection(BlockMarker.numbered, restored);
-    }
+    final selection = controller.selection;
+    if (!selection.isValid) return;
+    _toggleHeading(controller, selection);
   }
 
-  void _formatInline(
-    quill.QuillController controller,
-    TextSelection selection,
-    quill.Attribute<Object?> attribute,
-  ) {
+  void _toggleInline(quill.Attribute<Object?> attribute) {
+    final editorBody = this.editorBody;
+    if (editorBody is! RichTextBody) return;
+    final controller = editorBody.controller;
+    final selection = controller.selection;
+    if (!selection.isValid) return;
+    final active = inlineAttributeActive(controller, attribute);
     final length = controller.document.length - 1;
     var start = selection.start;
     var end = selection.end;
@@ -1013,7 +969,11 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     }
     if (end <= start) return;
 
-    controller.formatText(start, end - start, attribute);
+    controller.formatText(
+      start,
+      end - start,
+      active ? quill.Attribute.clone(attribute, null) : attribute,
+    );
 
     controller.updateSelection(selection, quill.ChangeSource.local);
   }
@@ -1031,7 +991,7 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     }
 
     final terminator = line.documentOffset + line.length - 1;
-    final on = _lineHeader(controller, line.documentOffset) == 2;
+    final on = headingLevelOf(line) == 2;
     controller.formatText(
       terminator,
       1,
@@ -1040,47 +1000,6 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
 
     controller.updateSelection(selection, quill.ChangeSource.local);
   }
-
-  int? _lineHeader(quill.QuillController controller, int offset) {
-    for (final line in documentLines(controller.document)) {
-      if (offset >= line.documentOffset &&
-          offset <= line.documentOffset + line.length) {
-        final value = line.style.toJson()?['header'];
-        return value is int ? value : null;
-      }
-    }
-    return null;
-  }
-}
-
-enum BlockMarker {
-  bulleted('- '),
-
-  numbered('1. ');
-
-  const BlockMarker(this.prefix);
-
-  final String prefix;
-}
-
-enum FormatCommand {
-  bold('Bold', LucideIcons.bold),
-
-  italic('Italic', LucideIcons.italic),
-
-  code('Code', LucideIcons.code),
-
-  heading('Heading', LucideIcons.heading_2),
-
-  bulletedList('Bulleted list', LucideIcons.list),
-
-  numberedList('Numbered list', LucideIcons.list_ordered);
-
-  const FormatCommand(this.label, this.icon);
-
-  final String label;
-
-  final IconData icon;
 }
 
 class OutlineChange {

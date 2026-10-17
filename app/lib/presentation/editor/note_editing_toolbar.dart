@@ -2,80 +2,228 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 
+import '../../core/note_body_projection.dart';
 import '../../design/design.dart';
 
 const Key noteEditingToolbar = Key('note-editing-toolbar');
 
 class NoteEditingToolbar extends StatelessWidget {
   const NoteEditingToolbar({
-    required this.onChecklist,
+    required this.controller,
+    required this.onBold,
+    required this.onItalic,
+    required this.onCode,
+    required this.onHeading,
     required this.onBulletedList,
+    required this.onNumberedList,
+    required this.onChecklist,
     required this.onImage,
     required this.onTags,
-    required this.onMore,
     super.key,
   });
 
-  final VoidCallback onChecklist;
+  final quill.QuillController? controller;
+
+  final VoidCallback onBold;
+
+  final VoidCallback onItalic;
+
+  final VoidCallback onCode;
+
+  final VoidCallback onHeading;
 
   final VoidCallback onBulletedList;
+
+  final VoidCallback onNumberedList;
+
+  final VoidCallback onChecklist;
 
   final VoidCallback onImage;
 
   final VoidCallback onTags;
 
-  final VoidCallback onMore;
-
   @override
   Widget build(BuildContext context) {
     final colors = context.synapseColors;
-    return Semantics(
-      container: true,
-      label: _toolbarLabel,
+    return ListenableBuilder(
+      listenable: controller ?? _neverNotifies,
+      builder: (context, _) {
+        final state = NoteFormattingState.from(controller);
+        return Semantics(
+          container: true,
+          label: toolbarLabel,
 
-      child: SizedBox(
-        key: noteEditingToolbar,
-        height: SynapseSizing.toolbarHeight,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.canvas,
-            border: Border(top: BorderSide(color: colors.outlineHairline)),
+          child: SizedBox(
+            key: noteEditingToolbar,
+            height: SynapseSizing.toolbarHeight,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.canvas,
+                border: Border(top: BorderSide(color: colors.outlineHairline)),
+              ),
+
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+
+                    physics: const ClampingScrollPhysics(),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: constraints.maxWidth,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _ToolbarKey(
+                            icon: LucideIcons.bold,
+                            name: boldLabel,
+                            active: state.bold,
+                            onPressed: onBold,
+                          ),
+                          _ToolbarKey(
+                            icon: LucideIcons.italic,
+                            name: italicLabel,
+                            active: state.italic,
+                            onPressed: onItalic,
+                          ),
+                          _ToolbarKey(
+                            icon: LucideIcons.code,
+                            name: codeLabel,
+                            active: state.code,
+                            onPressed: onCode,
+                          ),
+                          _ToolbarKey(
+                            icon: LucideIcons.heading_2,
+                            name: headingLabel,
+                            active: state.heading,
+                            onPressed: onHeading,
+                          ),
+                          _ToolbarKey(
+                            icon: LucideIcons.list,
+                            name: bulletedListLabel,
+                            active: state.bulletedList,
+                            onPressed: onBulletedList,
+                          ),
+                          _ToolbarKey(
+                            icon: LucideIcons.list_ordered,
+                            name: numberedListLabel,
+                            active: state.numberedList,
+                            onPressed: onNumberedList,
+                          ),
+                          _ToolbarKey(
+                            icon: LucideIcons.list_checks,
+                            name: checklistLabel,
+                            active: state.checklist,
+                            onPressed: onChecklist,
+                          ),
+                          _ToolbarKey(
+                            icon: LucideIcons.image,
+                            name: imageLabel,
+                            onPressed: onImage,
+                          ),
+                          _ToolbarKey(
+                            icon: LucideIcons.tag,
+                            name: tagsLabel,
+                            onPressed: onTags,
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _ToolbarKey(
-                icon: LucideIcons.list_checks,
-                name: _checklistLabel,
-                onPressed: onChecklist,
-              ),
-              _ToolbarKey(
-                icon: LucideIcons.list,
-                name: _bulletedListLabel,
-                onPressed: onBulletedList,
-              ),
-              _ToolbarKey(
-                icon: LucideIcons.image,
-                name: _imageLabel,
-                onPressed: onImage,
-              ),
-              _ToolbarKey(
-                icon: LucideIcons.tag,
-                name: _tagsLabel,
-                onPressed: onTags,
-              ),
-              _ToolbarKey(
-                icon: LucideIcons.ellipsis,
-                name: _moreLabel,
-                onPressed: onMore,
-              ),
-            ],
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
+}
+
+@immutable
+class NoteFormattingState {
+  const NoteFormattingState({
+    this.bold = false,
+    this.italic = false,
+    this.code = false,
+    this.heading = false,
+    this.bulletedList = false,
+    this.numberedList = false,
+    this.checklist = false,
+  });
+
+  factory NoteFormattingState.from(quill.QuillController? controller) {
+    if (controller == null) return const NoteFormattingState();
+    final selection = controller.selection;
+    if (!selection.isValid || controller.document.length == 0) {
+      return const NoteFormattingState();
+    }
+    final bold = inlineAttributeActive(controller, quill.Attribute.bold);
+    final italic = inlineAttributeActive(controller, quill.Attribute.italic);
+    final code = inlineAttributeActive(controller, quill.Attribute.inlineCode);
+
+    final lines = documentLines(controller.document);
+    if (lines.isEmpty) {
+      return NoteFormattingState(bold: bold, italic: italic, code: code);
+    }
+    final first = selection.start.clamp(0, controller.document.length - 1);
+    var line = lines.first;
+    for (final candidate in lines) {
+      if (candidate.documentOffset <= first) line = candidate;
+    }
+    return NoteFormattingState(
+      bold: bold,
+      italic: italic,
+      code: code,
+      heading: headingLevelOf(line) == 2,
+      bulletedList: _isBulleted(line),
+      numberedList: _isNumbered(line),
+      checklist: listCheckedOf(line) != null,
+    );
+  }
+
+  final bool bold;
+
+  final bool italic;
+
+  final bool code;
+
+  final bool heading;
+
+  final bool bulletedList;
+
+  final bool numberedList;
+
+  final bool checklist;
+}
+
+bool inlineAttributeActive(
+  quill.QuillController controller,
+  quill.Attribute<Object?> attribute,
+) =>
+    controller.getSelectionStyle().attributes[attribute.key]?.value ==
+    attribute.value;
+
+int? headingLevelOf(quill.Line line) {
+  final value = line.style.toJson()?[quill.Attribute.header.key];
+  return value is int ? value : null;
+}
+
+bool _isBulleted(quill.Line line) {
+  final list = line.style.toJson()?[quill.Attribute.list.key];
+  if (list == quill.Attribute.ul.value) return true;
+  if (list != null) return false;
+  return line.toPlainText().startsWith(BlockMarker.bulleted.prefix);
+}
+
+bool _isNumbered(quill.Line line) {
+  final list = line.style.toJson()?[quill.Attribute.list.key];
+  if (list == quill.Attribute.ol.value) return true;
+  if (list != null) return false;
+  return RegExp(r'^\d+\. ').hasMatch(line.toPlainText());
 }
 
 class _ToolbarKey extends StatelessWidget {
@@ -83,6 +231,7 @@ class _ToolbarKey extends StatelessWidget {
     required this.icon,
     required this.name,
     required this.onPressed,
+    this.active = false,
   });
 
   final IconData icon;
@@ -91,28 +240,83 @@ class _ToolbarKey extends StatelessWidget {
 
   final VoidCallback onPressed;
 
+  final bool active;
+
   @override
   Widget build(BuildContext context) {
+    final colors = context.synapseColors;
     return SizedBox(
       width: SynapseSizing.toolbarKey,
       height: SynapseSizing.toolbarKey,
-      child: IconButton(
-        tooltip: name,
-        icon: Icon(icon, size: SynapseSizing.glyphMd),
-        onPressed: onPressed,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (active)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: colors.primaryContainer,
+              ),
+            ),
+          IconButton(
+            tooltip: name,
+            isSelected: active,
+            icon: Icon(
+              icon,
+              size: SynapseSizing.glyphMd,
+              color: colors.onSurfaceVariant,
+            ),
+            selectedIcon: Icon(
+              icon,
+              size: SynapseSizing.glyphMd,
+              color: colors.onPrimaryContainer,
+            ),
+            onPressed: onPressed,
+          ),
+        ],
       ),
     );
   }
 }
 
-const String _toolbarLabel = 'Editing toolbar';
+class _NeverNotifies implements Listenable {
+  const _NeverNotifies();
 
-const String _checklistLabel = 'Checklist';
+  @override
+  void addListener(VoidCallback listener) {}
 
-const String _bulletedListLabel = 'Bulleted list';
+  @override
+  void removeListener(VoidCallback listener) {}
+}
 
-const String _imageLabel = 'Image';
+const Listenable _neverNotifies = _NeverNotifies();
 
-const String _tagsLabel = 'Tags';
+enum BlockMarker {
+  bulleted('- '),
 
-const String _moreLabel = 'More formatting';
+  numbered('1. ');
+
+  const BlockMarker(this.prefix);
+
+  final String prefix;
+}
+
+const String toolbarLabel = 'Editing toolbar';
+
+const String boldLabel = 'Bold';
+
+const String italicLabel = 'Italic';
+
+const String codeLabel = 'Code';
+
+const String headingLabel = 'Heading';
+
+const String bulletedListLabel = 'Bulleted list';
+
+const String numberedListLabel = 'Numbered list';
+
+const String checklistLabel = 'Checklist';
+
+const String imageLabel = 'Image';
+
+const String tagsLabel = 'Tags';

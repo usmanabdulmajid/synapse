@@ -142,8 +142,9 @@ const APP_NAME = 'Synapse';
 const MIN_PLAUSIBLE_BYTES = 10_000;
 
 /// The names the editing toolbar is announced as — the bar's own container
-/// label and its five keys, at
-/// `lib/presentation/editor/note_editing_toolbar.dart:217-232`.
+/// label and its nine keys, at
+/// `lib/presentation/editor/note_editing_toolbar.dart` (ticket 0081 put every
+/// action on one bar and removed the `More` key).
 ///
 /// The bar's container label is the load-bearing one: it is an explicit
 /// `Semantics(label:)`, which the engine writes to `aria-label`, whereas a key's
@@ -152,11 +153,15 @@ const MIN_PLAUSIBLE_BYTES = 10_000;
 /// key names are reported alongside it as detail.
 const TOOLBAR_LABELS = [
   'Editing toolbar',
-  'Checklist',
+  'Bold',
+  'Italic',
+  'Code',
+  'Heading',
   'Bulleted list',
+  'Numbered list',
+  'Checklist',
   'Image',
   'Tags',
-  'More formatting',
 ];
 
 /// The editor's own body control, announced. An explicit `Semantics(label:)` on

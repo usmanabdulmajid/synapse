@@ -143,16 +143,23 @@ void main() {
       await expectControl(tester, find.byKey(relatedNotesRow), 'Related notes');
 
       await focusAndRaiseKeyboard(tester);
+
       for (final name in const [
-        'Checklist',
+        'Bold',
+        'Italic',
+        'Code',
+        'Heading',
         'Bulleted list',
+        'Numbered list',
+        'Checklist',
         'Image',
         'Tags',
-        'More formatting',
       ]) {
         await expectControl(tester, toolbarKey(name), name, reachable: false);
       }
 
+      await tester.ensureVisible(toolbarKey('Tags'));
+      await tester.pumpAndSettle();
       await tester.tap(toolbarKey('Tags'));
       await tester.pumpAndSettle();
       expect(find.byType(NoteTagPickerSheet), findsOneWidget);

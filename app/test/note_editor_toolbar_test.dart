@@ -23,6 +23,18 @@ const double _phoneHeight = 780;
 
 const double _visibleBottom = _phoneHeight - _keyboardHeight;
 
+const List<String> _keyNames = [
+  'Bold',
+  'Italic',
+  'Code',
+  'Heading',
+  'Bulleted list',
+  'Numbered list',
+  'Checklist',
+  'Image',
+  'Tags',
+];
+
 Future<void> openNote(
   WidgetTester tester,
   AppDatabase database, {
@@ -47,6 +59,14 @@ Finder toolbarKey(String name) =>
 
 TextSelection selection(WidgetTester tester) =>
     richBodyController(tester)!.selection;
+
+Finder toolbarButton(String name) => find.byWidgetPredicate(
+  (widget) => widget is IconButton && widget.tooltip == name,
+  description: 'the "$name" key',
+);
+
+bool keyActive(WidgetTester tester, String name) =>
+    tester.widget<IconButton>(toolbarButton(name)).isSelected ?? false;
 
 String? _listAttributeOf(quill.QuillController controller) =>
     _listOfLine(documentLines(controller.document).first);
@@ -178,9 +198,8 @@ void main() {
       expect(shorter.width, _phoneWidth);
     });
 
-    testWidgets('the keys fit the measured width without labels', (
-      tester,
-    ) async {
+    testWidgets('the bar scrolls horizontally on a narrow screen and every key '
+        'keeps its declared size', (tester) async {
       usePhoneScreen(tester);
       final database = createTestDatabase();
       addTearDown(database.close);
@@ -194,23 +213,123 @@ void main() {
       await focusAndRaiseKeyboard(tester);
 
       final bar = tester.getRect(toolbar());
+      expect(bar.width, _phoneWidth);
       expect(
-        bar.width,
-        _phoneWidth,
-        reason: 'the bar spans the screen, so its keys share $bar',
-      );
-      expect(
-        SynapseSizing.toolbarKey * 5,
-        lessThanOrEqualTo(bar.width),
+        SynapseSizing.toolbarKey * _keyNames.length,
+        greaterThan(bar.width),
         reason:
-            'five keys at ${SynapseSizing.toolbarKey} need more room than the '
-            'bar has, which is why they carry no visible label',
+            'this fixture no longer exercises scrolling: '
+            '${SynapseSizing.toolbarKey * _keyNames.length} keys fit '
+            '${bar.width}',
+      );
+      for (final name in _keyNames) {
+        final size = tester.getSize(toolbarKey(name));
+        expect(
+          size.width,
+          SynapseSizing.toolbarKey,
+          reason: 'the "$name" key shrank to fit instead of scrolling',
+        );
+        expect(size.height, SynapseSizing.toolbarKey);
+      }
+
+      final before = tester.getRect(toolbarKey('Tags'));
+      expect(
+        before.center.dx,
+        greaterThan(bar.right),
+        reason:
+            'Tags is already reachable at ${before.center.dx}, so this test '
+            'is not measuring a scroll',
+      );
+
+      final scrollable = find.descendant(
+        of: toolbar(),
+        matching: find.byType(Scrollable),
+      );
+      expect(scrollable, findsOneWidget);
+      final position = tester.state<ScrollableState>(scrollable).position;
+      expect(position.pixels, 0);
+
+      await tester.dragFrom(
+        tester.getTopLeft(toolbar()) + const Offset(10, 2),
+        const Offset(-160, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        position.pixels,
+        greaterThan(0),
+        reason: 'dragging the bar did not scroll it',
+      );
+
+      final after = tester.getRect(toolbarKey('Tags'));
+      expect(
+        after.center.dx,
+        lessThanOrEqualTo(bar.right),
+        reason:
+            'Tags is still off the bar after scrolling: its centre is at '
+            '${after.center.dx} and the bar ends at ${bar.right}',
+      );
+      expect(after.center.dx, greaterThanOrEqualTo(bar.left));
+    });
+
+    testWidgets('scrolling the bar moves neither the note nor the selection', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'probe',
+        title: 'Probe note',
+        body: 'One line.\nSecond line.',
+      );
+      await pumpApp(tester, database, initialLocation: '/notes/probe');
+      await focusAndRaiseKeyboard(tester);
+
+      final controller = richBodyController(tester)!;
+      controller.updateSelection(
+        const TextSelection(baseOffset: 4, extentOffset: 8),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      final noteTop = tester.getTopLeft(editorBodyField());
+
+      final scrollable = find.descendant(
+        of: toolbar(),
+        matching: find.byType(Scrollable),
+      );
+      final position = tester.state<ScrollableState>(scrollable).position;
+
+      await tester.dragFrom(
+        tester.getTopLeft(toolbar()) + const Offset(10, 2),
+        const Offset(-160, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(position.pixels, greaterThan(0));
+
+      expect(
+        tester.getTopLeft(editorBodyField()),
+        noteTop,
+        reason: 'scrolling the toolbar moved the note',
+      );
+      final selection = controller.selection;
+      expect(selection.baseOffset, 4);
+      expect(selection.extentOffset, 8);
+      expect(
+        controller.document.toPlainText().substring(
+          selection.start,
+          selection.end,
+        ),
+        'line',
+        reason: 'scrolling the toolbar disturbed the selection',
       );
     });
   });
 
-  group('the five primary actions', () {
-    testWidgets('all five are drawn, named, reachable and ≥48 dp', (
+  group('the nine actions', () {
+    testWidgets('all nine are drawn, named, reachable and ≥48 dp', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -227,15 +346,12 @@ void main() {
       await focusAndRaiseKeyboard(tester);
 
       expect(toolbar(), findsOneWidget);
-      for (final name in const [
-        'Checklist',
-        'Bulleted list',
-        'Image',
-        'Tags',
-        'More formatting',
-      ]) {
+      for (final name in _keyNames) {
         final key = toolbarKey(name);
         expect(key, findsOneWidget, reason: 'the "$name" key is not drawn');
+
+        await tester.ensureVisible(key);
+        await tester.pumpAndSettle();
 
         expectAnnounced(tester, key, name);
         expectMinimumTarget(tester, key);
@@ -243,6 +359,8 @@ void main() {
         expect(tester.getSize(key).width, SynapseSizing.toolbarKey);
         expect(tester.getSize(key).height, SynapseSizing.toolbarKey);
       }
+
+      expect(toolbarKey('More formatting'), findsNothing);
       handle.dispose();
     });
 
@@ -353,26 +471,274 @@ void main() {
         reason: 'the box is the document line\'s list attribute',
       );
 
-      for (final name in const ['Tags', 'More formatting']) {
-        final before = richBodyController(tester)!.document.toPlainText();
-        await tester.tap(toolbarKey(name));
-        await tester.pumpAndSettle();
-        expect(
-          richBodyController(tester)!.document.toPlainText(),
-          before,
-          reason: 'the "$name" seam must not edit the note it opens over',
+      final before = richBodyController(tester)!.document.toPlainText();
+      await tester.ensureVisible(toolbarKey('Tags'));
+      await tester.pumpAndSettle();
+      await tester.tap(toolbarKey('Tags'));
+      await tester.pumpAndSettle();
+      expect(
+        richBodyController(tester)!.document.toPlainText(),
+        before,
+        reason: 'the Tags seam must not edit the note it opens over',
+      );
+
+      expect(find.byType(NoteTagPickerSheet), findsOneWidget);
+      await tester.tap(find.byTooltip('Close the tag picker'));
+      await tester.pumpAndSettle();
+      expect(toolbar(), findsOneWidget);
+    });
+  });
+
+  group('the active state comes from the document, never a local bool', () {
+    testWidgets('an inline key is active at the document, follows the caret, '
+        'turns off when tapped again, and follows a reopen', (tester) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'active',
+        title: 'Active',
+        body: 'alpha bravo\n\ncharlie delta\n',
+      );
+      await pumpApp(tester, database, initialLocation: '/notes/active');
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+
+      expect(keyActive(tester, 'Bold'), isFalse);
+
+      controller.updateSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 5),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      await tester.tap(toolbarKey('Bold'));
+      await tester.pump();
+      expect(
+        keyActive(tester, 'Bold'),
+        isTrue,
+        reason: 'the word was just bolded, so the key must be lit',
+      );
+
+      controller.updateSelection(
+        const TextSelection.collapsed(offset: 15),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      expect(
+        keyActive(tester, 'Bold'),
+        isFalse,
+        reason: 'the caret is on an unformatted line and the key is still lit',
+      );
+
+      controller.updateSelection(
+        const TextSelection.collapsed(offset: 2),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      expect(
+        keyActive(tester, 'Bold'),
+        isTrue,
+        reason: 'the caret is inside the bold word and the key is not lit',
+      );
+
+      controller.updateSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 5),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      await tester.tap(toolbarKey('Bold'));
+      await tester.pump();
+      expect(
+        keyActive(tester, 'Bold'),
+        isFalse,
+        reason: 'tapping a lit Bold key did not take the bold away',
+      );
+      final attributes = controller.document.toDelta().toJson();
+      expect(
+        attributes.toString(),
+        isNot(contains('bold: true')),
+        reason:
+            'the next tap has to write the removal, not leave the attribute',
+      );
+
+      controller.updateSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 5),
+        quill.ChangeSource.local,
+      );
+      await tester.tap(toolbarKey('Bold'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+      final stored = await database.noteById('active');
+      expect(stored?.body, contains('**alpha**'));
+
+      await pumpApp(tester, database, initialLocation: '/notes/active');
+      await focusAndRaiseKeyboard(tester);
+      final reopened = richBodyController(tester)!;
+      reopened.updateSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 5),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      expect(
+        keyActive(tester, 'Bold'),
+        isTrue,
+        reason: 'the reopened note is bold but the bar does not say so',
+      );
+    });
+
+    testWidgets('a mixed selection reads inactive for the inline keys', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'mixed',
+        title: 'Mixed',
+        body: 'mix plain\n',
+      );
+      await pumpApp(tester, database, initialLocation: '/notes/mixed');
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+
+      controller.formatText(0, 3, quill.Attribute.bold);
+      await tester.pump();
+
+      controller.updateSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 9),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+
+      expect(
+        keyActive(tester, 'Bold'),
+        isFalse,
+        reason:
+            'a mixed selection must not claim a uniform bold state; Quill '
+            'reports only attributes common to the whole range',
+      );
+
+      controller.updateSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 3),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      expect(keyActive(tester, 'Bold'), isTrue);
+    });
+
+    testWidgets('the block keys follow the line the selection starts on, and a '
+        'restored note shows its own styles', (tester) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'blocks',
+        title: 'Blocks',
+        body:
+            '# One\n'
+            '\n'
+            '## Two\n'
+            '\n'
+            '- bullet\n'
+            '\n'
+            '1. numbered\n'
+            '\n'
+            '- [ ] checklist\n',
+      );
+      await pumpApp(tester, database, initialLocation: '/notes/blocks');
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+      final text = controller.document.toPlainText();
+
+      Future<void> caretAt(int offset) async {
+        controller.updateSelection(
+          TextSelection.collapsed(offset: offset),
+          quill.ChangeSource.local,
         );
+        await tester.pump();
+      }
 
-        if (find.byType(NoteTagPickerSheet).evaluate().isNotEmpty) {
-          await tester.tap(find.byTooltip('Close the tag picker'));
-          await tester.pumpAndSettle();
-        }
+      await caretAt(2);
+      expect(
+        keyActive(tester, 'Heading'),
+        isFalse,
+        reason: 'a level-1 heading is not what the Heading key toggles',
+      );
+      await caretAt(text.indexOf('Two'));
+      expect(keyActive(tester, 'Heading'), isTrue);
 
-        if (find.text('Bold').evaluate().isNotEmpty) {
-          await tester.tapAt(const Offset(5, 5));
-          await tester.pumpAndSettle();
-        }
-        expect(toolbar(), findsOneWidget);
+      await caretAt(text.indexOf('bullet'));
+      expect(keyActive(tester, 'Bulleted list'), isTrue);
+      expect(keyActive(tester, 'Numbered list'), isFalse);
+
+      await caretAt(text.indexOf('numbered'));
+      expect(keyActive(tester, 'Numbered list'), isTrue);
+      expect(keyActive(tester, 'Bulleted list'), isFalse);
+
+      await caretAt(text.indexOf('checklist'));
+      expect(keyActive(tester, 'Checklist'), isTrue);
+      expect(keyActive(tester, 'Bulleted list'), isFalse);
+
+      await caretAt(text.indexOf('Two'));
+      await tester.tap(toolbarKey('Heading'));
+      await tester.pump();
+      expect(keyActive(tester, 'Heading'), isFalse);
+
+      await tester.tap(toolbarKey('Bulleted list'));
+      await tester.pump();
+      expect(
+        keyActive(tester, 'Bulleted list'),
+        isTrue,
+        reason: 'the marker the key wrote is not being read back as active',
+      );
+    });
+
+    testWidgets('the bar does not change size or shift when a state changes', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'size',
+        title: 'Size',
+        body: 'alpha bravo\n',
+      );
+      await pumpApp(tester, database, initialLocation: '/notes/size');
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+
+      final barAtRest = tester.getRect(toolbar());
+      final keysAtRest = {
+        for (final name in _keyNames) name: tester.getRect(toolbarKey(name)),
+      };
+      expect(keyActive(tester, 'Bold'), isFalse);
+
+      controller.updateSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 5),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      await tester.tap(toolbarKey('Bold'));
+      await tester.pump();
+      expect(keyActive(tester, 'Bold'), isTrue);
+
+      expect(
+        tester.getRect(toolbar()),
+        barAtRest,
+        reason: 'the bar moved or resized when a state changed',
+      );
+      for (final name in _keyNames) {
+        expect(
+          tester.getRect(toolbarKey(name)),
+          keysAtRest[name],
+          reason: 'the "$name" key moved or resized when a state changed',
+        );
       }
     });
   });
@@ -436,16 +802,6 @@ void main() {
         quill.ChangeSource.local,
       );
       await tester.pump();
-
-      await tester.tap(toolbarKey('More formatting'));
-      await tester.pumpAndSettle();
-      expect(find.text('Bold'), findsOneWidget);
-      expect(selection(tester).baseOffset, 4);
-      expect(selection(tester).extentOffset, 8);
-      await tester.tapAt(const Offset(5, 5));
-      await tester.pumpAndSettle();
-
-      expect(toolbar(), findsOneWidget);
 
       await tester.tap(find.byTooltip('More note actions'));
       await tester.pumpAndSettle();
