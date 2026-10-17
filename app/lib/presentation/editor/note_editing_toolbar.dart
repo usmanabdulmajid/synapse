@@ -165,14 +165,9 @@ class NoteFormattingState {
     final italic = inlineAttributeActive(controller, quill.Attribute.italic);
     final code = inlineAttributeActive(controller, quill.Attribute.inlineCode);
 
-    final lines = documentLines(controller.document);
-    if (lines.isEmpty) {
+    final line = lineAtSelection(controller);
+    if (line == null) {
       return NoteFormattingState(bold: bold, italic: italic, code: code);
-    }
-    final first = selection.start.clamp(0, controller.document.length - 1);
-    var line = lines.first;
-    for (final candidate in lines) {
-      if (candidate.documentOffset <= first) line = candidate;
     }
     return NoteFormattingState(
       bold: bold,
@@ -200,6 +195,19 @@ class NoteFormattingState {
   final bool checklist;
 }
 
+quill.Line? lineAtSelection(quill.QuillController controller) {
+  final selection = controller.selection;
+  if (!selection.isValid || controller.document.length == 0) return null;
+  final lines = documentLines(controller.document);
+  if (lines.isEmpty) return null;
+  final first = selection.start.clamp(0, controller.document.length - 1);
+  var line = lines.first;
+  for (final candidate in lines) {
+    if (candidate.documentOffset <= first) line = candidate;
+  }
+  return line;
+}
+
 bool inlineAttributeActive(
   quill.QuillController controller,
   quill.Attribute<Object?> attribute,
@@ -219,11 +227,13 @@ bool _isBulleted(quill.Line line) {
   return line.toPlainText().startsWith(BlockMarker.bulleted.prefix);
 }
 
+final RegExp _numberedPrefix = RegExp(r'^\d+\. ');
+
 bool _isNumbered(quill.Line line) {
   final list = line.style.toJson()?[quill.Attribute.list.key];
   if (list == quill.Attribute.ol.value) return true;
   if (list != null) return false;
-  return RegExp(r'^\d+\. ').hasMatch(line.toPlainText());
+  return _numberedPrefix.hasMatch(line.toPlainText());
 }
 
 class _ToolbarKey extends StatelessWidget {
@@ -299,6 +309,16 @@ enum BlockMarker {
   const BlockMarker(this.prefix);
 
   final String prefix;
+
+  quill.Attribute<String?> get listAttribute => switch (this) {
+    BlockMarker.bulleted => quill.Attribute.ul,
+    BlockMarker.numbered => quill.Attribute.ol,
+  };
+
+  String? writtenPrefixIn(String text) => switch (this) {
+    BlockMarker.bulleted => text.startsWith(prefix) ? prefix : null,
+    BlockMarker.numbered => _numberedPrefix.firstMatch(text)?.group(0),
+  };
 }
 
 const String toolbarLabel = 'Editing toolbar';

@@ -879,15 +879,33 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
 
     final selection = at ?? controller.selection;
     if (!selection.isValid) return;
+    final line = lineAtSelection(controller);
+    if (line == null) return;
+    final list = line.style.toJson()?[quill.Attribute.list.key];
+    if (list != null) {
+      final terminator = line.documentOffset + line.length - 1;
+      if (list == marker.listAttribute.value) {
+        controller.formatText(
+          terminator,
+          0,
+          quill.Attribute.clone(marker.listAttribute, null),
+        );
+      } else {
+        controller.formatText(terminator, 0, marker.listAttribute);
+      }
+
+      controller.updateSelection(selection, quill.ChangeSource.local);
+      return;
+    }
     final change = outlineSelection(
       text: controller.document.toPlainText(),
       selection: selection,
       marker: marker,
     );
-    if (change.replacement.isNotEmpty) {
+    if (change.replacement.isNotEmpty || change.end > change.start) {
       controller.replaceText(
         change.start,
-        change.end,
+        change.end - change.start,
         change.replacement,
         change.selection,
       );
@@ -1036,16 +1054,28 @@ OutlineChange outlineSelection({
   final clampedExtent = selection.extentOffset.clamp(0, text.length);
   final first = clampedBase < clampedExtent ? clampedBase : clampedExtent;
   final last = clampedBase < clampedExtent ? clampedExtent : clampedBase;
-  final lineStart = text.lastIndexOf('\n', first > 0 ? first - 1 : 0);
+  final lineStart = first == 0 ? -1 : text.lastIndexOf('\n', first - 1);
   final start = lineStart == -1 ? 0 : lineStart + 1;
   final lineEnd = text.indexOf('\n', start);
   final end = lineEnd == -1 ? text.length : lineEnd;
-  if (text.substring(start, end).startsWith(marker.prefix)) {
+  final written = marker.writtenPrefixIn(text.substring(start, end));
+  if (written != null) {
+    final removedEnd = start + written.length;
+
+    int moved(int offset) {
+      if (offset <= start) return offset;
+      if (offset < removedEnd) return start;
+      return offset - written.length;
+    }
+
     return OutlineChange(
       start: start,
-      end: start,
+      end: removedEnd,
       replacement: '',
-      selection: TextSelection(baseOffset: first, extentOffset: last),
+      selection: TextSelection(
+        baseOffset: moved(first),
+        extentOffset: moved(last),
+      ),
     );
   }
   return OutlineChange(

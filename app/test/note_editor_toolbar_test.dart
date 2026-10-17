@@ -898,4 +898,458 @@ void main() {
       expect(change.replacement, '- ');
     });
   });
+
+  group('the list keys light, and a second press takes the list away', () {
+    quill.Line lineAt(quill.QuillController controller) {
+      final first = controller.selection.start;
+      var line = documentLines(controller.document).first;
+      for (final candidate in documentLines(controller.document)) {
+        if (candidate.documentOffset <= first) line = candidate;
+      }
+      return line;
+    }
+
+    Future<void> listLightsOnTheSecondLine(
+      WidgetTester tester, {
+      required String name,
+      required String marker,
+      required String id,
+      required String body,
+      required int caret,
+      required String expected,
+      required String markedLine,
+    }) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await openNote(tester, database, id: id, body: body);
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+      controller.updateSelection(
+        TextSelection.collapsed(offset: caret),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      expect(
+        keyActive(tester, name),
+        isFalse,
+        reason: 'nothing is listed before the tap',
+      );
+
+      await tester.tap(toolbarKey(name));
+      await tester.pump();
+
+      expect(
+        keyActive(tester, name),
+        isTrue,
+        reason:
+            'the marker the "$name" key wrote on the second line is not '
+            'being read back as active',
+      );
+      expect(
+        controller.document.toPlainText(),
+        expected,
+        reason: 'the "$name" key must mark the line and keep its words',
+      );
+      expect(
+        controller.selection.start,
+        caret + marker.length,
+        reason:
+            'the caret must end up past the marker, or the line lookup '
+            'reads the line above it',
+      );
+      expect(
+        lineAt(controller).toPlainText(),
+        markedLine,
+        reason: 'the state and the command must read the same line',
+      );
+
+      controller.updateSelection(
+        const TextSelection.collapsed(offset: 0),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      expect(
+        keyActive(tester, name),
+        isFalse,
+        reason: 'the key claims a list on a line that has none',
+      );
+      controller.updateSelection(
+        TextSelection.collapsed(offset: caret + marker.length),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      expect(keyActive(tester, name), isTrue);
+    }
+
+    testWidgets(
+      'a bullet made from the bar lights its key on the second line',
+      (tester) => listLightsOnTheSecondLine(
+        tester,
+        name: 'Bulleted list',
+        marker: '- ',
+        id: 'line-two-bullet',
+        body: 'a\nb\n',
+        caret: 2,
+        expected: 'a\n- b\n',
+        markedLine: '- b\n',
+      ),
+    );
+
+    testWidgets(
+      'a number made from the bar lights its key on the second line',
+      (tester) => listLightsOnTheSecondLine(
+        tester,
+        name: 'Numbered list',
+        marker: '1. ',
+        id: 'line-two-number',
+        body: 'a\nb\n',
+        caret: 2,
+        expected: 'a\n1. b\n',
+        markedLine: '1. b\n',
+      ),
+    );
+
+    testWidgets(
+      'a list made on a later line keeps the line\'s words',
+      (tester) => listLightsOnTheSecondLine(
+        tester,
+        name: 'Bulleted list',
+        marker: '- ',
+        id: 'line-two-words',
+        body: 'First line.\nSecond line.\n',
+        caret: 12,
+        expected: 'First line.\n- Second line.\n',
+        markedLine: '- Second line.\n',
+      ),
+    );
+
+    Future<void> secondPressRemovesTheMarker(
+      WidgetTester tester, {
+      required String name,
+      required String id,
+    }) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await openNote(
+        tester,
+        database,
+        id: id,
+        body: 'First line.\nSecond line.\n',
+      );
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+      controller.updateSelection(
+        const TextSelection.collapsed(offset: 12),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+
+      await tester.tap(toolbarKey(name));
+      await tester.pump();
+      expect(keyActive(tester, name), isTrue);
+
+      await tester.tap(toolbarKey(name));
+      await tester.pump();
+      expect(
+        keyActive(tester, name),
+        isFalse,
+        reason: 'the second press must take the list away, and the key out',
+      );
+      expect(
+        controller.document.toPlainText(),
+        'First line.\nSecond line.\n',
+        reason: 'the second press must remove exactly the marker it wrote',
+      );
+      expect(
+        controller.selection.start,
+        12,
+        reason: 'the caret must stay with the word it was on, not the marker',
+      );
+    }
+
+    testWidgets(
+      'a second press removes the bullet the bar wrote',
+      (tester) => secondPressRemovesTheMarker(
+        tester,
+        name: 'Bulleted list',
+        id: 'toggle-text-bullet',
+      ),
+    );
+
+    testWidgets(
+      'a second press removes the number the bar wrote',
+      (tester) => secondPressRemovesTheMarker(
+        tester,
+        name: 'Numbered list',
+        id: 'toggle-text-number',
+      ),
+    );
+
+    testWidgets('a selection keeps its words across an apply and a remove', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await openNote(
+        tester,
+        database,
+        id: 'toggle-span',
+        body: 'alpha bravo\n',
+      );
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+      controller.updateSelection(
+        const TextSelection(baseOffset: 6, extentOffset: 11),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+
+      String selected() => controller.document.toPlainText().substring(
+        controller.selection.start,
+        controller.selection.end,
+      );
+
+      await tester.tap(toolbarKey('Bulleted list'));
+      await tester.pump();
+      expect(selected(), 'bravo');
+      expect(keyActive(tester, 'Bulleted list'), isTrue);
+
+      await tester.tap(toolbarKey('Bulleted list'));
+      await tester.pump();
+      expect(selected(), 'bravo', reason: 'removal must not move the context');
+      expect(keyActive(tester, 'Bulleted list'), isFalse);
+    });
+
+    Future<void> reopenedNoteClearsItsAttribute(
+      WidgetTester tester, {
+      required String name,
+      required String attribute,
+      required String body,
+    }) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await openNote(tester, database, id: 'reopened-$attribute', body: body);
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+      controller.updateSelection(
+        const TextSelection.collapsed(offset: 2),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      expect(
+        _listOfLine(lineAt(controller)),
+        attribute,
+        reason: 'a reopened note carries its list as a line attribute',
+      );
+      expect(keyActive(tester, name), isTrue);
+
+      await tester.tap(toolbarKey(name));
+      await tester.pump();
+      expect(
+        _listOfLine(lineAt(controller)),
+        isNull,
+        reason: 'the second press must clear the `$attribute` attribute',
+      );
+      expect(
+        keyActive(tester, name),
+        isFalse,
+        reason: 'the key must go out with the attribute',
+      );
+      expect(
+        controller.document.toPlainText(),
+        'milk\n',
+        reason: 'the words must survive removing the attribute',
+      );
+    }
+
+    testWidgets(
+      'a reopened bullet loses its attribute on the second press',
+      (tester) => reopenedNoteClearsItsAttribute(
+        tester,
+        name: 'Bulleted list',
+        attribute: 'bullet',
+        body: '- milk\n',
+      ),
+    );
+
+    testWidgets(
+      'a reopened number loses its attribute on the second press',
+      (tester) => reopenedNoteClearsItsAttribute(
+        tester,
+        name: 'Numbered list',
+        attribute: 'ordered',
+        body: '1. milk\n',
+      ),
+    );
+
+    testWidgets('another list kind is converted, not stacked', (tester) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await openNote(tester, database, id: 'convert', body: '- [ ] task\n');
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+      controller.updateSelection(
+        const TextSelection.collapsed(offset: 0),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      expect(_listOfLine(lineAt(controller)), 'unchecked');
+      expect(keyActive(tester, 'Bulleted list'), isFalse);
+
+      await tester.tap(toolbarKey('Bulleted list'));
+      await tester.pump();
+      expect(
+        _listOfLine(lineAt(controller)),
+        'bullet',
+        reason: 'the boxed line becomes the list the key is pressed for',
+      );
+      expect(keyActive(tester, 'Bulleted list'), isTrue);
+      expect(
+        controller.document.toPlainText(),
+        'task\n',
+        reason: 'the words are unchanged; the representation changed',
+      );
+    });
+
+    testWidgets('removing a numbered item does not renumber the others', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await openNote(
+        tester,
+        database,
+        id: 'numbers',
+        body: '1. first\n2. second\n3. third\n',
+      );
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+
+      final lines = documentLines(controller.document);
+      controller.updateSelection(
+        TextSelection.collapsed(offset: lines[1].documentOffset + 1),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+      expect(keyActive(tester, 'Numbered list'), isTrue);
+
+      await tester.tap(toolbarKey('Numbered list'));
+      await tester.pump();
+
+      final after = documentLines(controller.document);
+      expect(
+        keyActive(tester, 'Numbered list'),
+        isFalse,
+        reason: 'the caret is on the item that stopped being a list item',
+      );
+      expect(_listOfLine(after[0]), 'ordered');
+      expect(
+        _listOfLine(after[1]),
+        isNull,
+        reason: 'only the item the caret was on is unlisted',
+      );
+      expect(
+        controller.document.toPlainText(),
+        'first\nsecond\nthird\n',
+        reason:
+            'the numbers are attributes, not text: nothing is renumbered or '
+            'rewritten for the other items',
+      );
+    });
+
+    testWidgets('the first list on an empty note lights its key', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await openNote(tester, database, id: 'blank', body: '\n');
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+      controller.updateSelection(
+        const TextSelection.collapsed(offset: 0),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+
+      await tester.tap(toolbarKey('Bulleted list'));
+      await tester.pump();
+      expect(controller.document.toPlainText(), '- \n');
+      expect(keyActive(tester, 'Bulleted list'), isTrue);
+
+      await tester.tap(toolbarKey('Bulleted list'));
+      await tester.pump();
+      expect(controller.document.toPlainText(), '\n');
+      expect(keyActive(tester, 'Bulleted list'), isFalse);
+    });
+  });
+
+  group('the marker rule, removal', () {
+    test('a line\'s own number comes off, not this bar\'s `1. `', () {
+      final change = outlineSelection(
+        text: 'alpha\n3. beta',
+        selection: const TextSelection.collapsed(offset: 9),
+        marker: BlockMarker.numbered,
+      );
+      expect(change.start, 6);
+      expect(change.end, 9);
+      expect(change.replacement, '');
+      expect(change.selection.start, 6);
+    });
+
+    test('a selection spanning lines removes the marker on its first line', () {
+      final change = outlineSelection(
+        text: 'alpha\n- beta',
+        selection: const TextSelection(baseOffset: 8, extentOffset: 12),
+        marker: BlockMarker.bulleted,
+      );
+      expect(change.start, 6);
+      expect(change.end, 8);
+      expect(change.replacement, '');
+      expect(change.selection.start, 6);
+      expect(change.selection.end, 10);
+      final after = 'alpha\n- beta'.replaceRange(
+        change.start,
+        change.end,
+        change.replacement,
+      );
+      expect(
+        after.substring(change.selection.start, change.selection.end),
+        'beta',
+      );
+    });
+
+    test('one prefix is removed, even when the rest begins with `- `', () {
+      final change = outlineSelection(
+        text: '- - beta',
+        selection: const TextSelection.collapsed(offset: 4),
+        marker: BlockMarker.bulleted,
+      );
+      expect(change.start, 0);
+      expect(change.end, 2);
+      final after = '- - beta'.replaceRange(0, change.end, '');
+      expect(after, '- beta');
+    });
+
+    test('a caret inside the marker lands at the line start', () {
+      final change = outlineSelection(
+        text: 'alpha\n- beta',
+        selection: const TextSelection.collapsed(offset: 7),
+        marker: BlockMarker.bulleted,
+      );
+      expect(change.selection.start, 6);
+      expect(change.selection.start, greaterThanOrEqualTo(0));
+    });
+
+    test('the first line of an empty document is line zero', () {
+      final change = outlineSelection(
+        text: '\n',
+        selection: const TextSelection.collapsed(offset: 0),
+        marker: BlockMarker.bulleted,
+      );
+      expect(change.start, 0);
+      expect(change.end, 0);
+      expect(change.replacement, '- ');
+      expect(change.selection.start, 2);
+    });
+  });
 }
