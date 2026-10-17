@@ -167,7 +167,7 @@ void main() {
       await openTagPicker(tester);
 
       expect(inSheet(find.text('#kitchen')), findsOneWidget);
-      await tester.tap(inSheet(find.text('#kitchen')));
+      await tester.tap(inSheet(find.byTooltip('Remove #kitchen')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 

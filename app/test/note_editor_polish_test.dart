@@ -163,8 +163,8 @@ void main() {
       );
       await expectControl(
         tester,
-        find.widgetWithText(CheckboxListTile, '#kitchen'),
-        '#kitchen',
+        find.byTooltip('Remove #kitchen'),
+        'Remove #kitchen',
       );
       await tester.tap(find.byTooltip('Close the tag picker'));
       await tester.pumpAndSettle();

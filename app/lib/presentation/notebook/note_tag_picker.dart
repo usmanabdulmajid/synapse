@@ -56,9 +56,13 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
     });
   }
 
-  Future<void> _toggle(String name, List<Tag> onNote) {
-    final next = {for (final tag in onNote) tag.name};
-    if (!next.remove(name)) next.add(name);
+  Future<void> _add(String name, List<Tag> onNote) {
+    final next = {for (final tag in onNote) tag.name}..add(name);
+    return _apply(next);
+  }
+
+  Future<void> _remove(String name, List<Tag> onNote) {
+    final next = {for (final tag in onNote) tag.name}..remove(name);
     return _apply(next);
   }
 
@@ -124,7 +128,7 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
     if (_busy) return;
     final onNote =
         ref.read(tagsOnNoteProvider(widget.noteId)).value ?? const <Tag>[];
-    await _toggle(query, onNote);
+    await _add(query, onNote);
     if (!mounted) return;
     _query.clear();
     setState(() {});
@@ -182,13 +186,30 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
             shrinkWrap: true,
             children: [
               for (final tag in matches)
-                CheckboxListTile(
-                  value: selected.contains(tag.name),
-                  onChanged: _busy
-                      ? null
-                      : (_) => _toggle(tag.name, onNoteTags),
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
                   title: Text('#${tag.name}'),
-                  controlAffinity: ListTileControlAffinity.leading,
+                  trailing: selected.contains(tag.name)
+                      ? SizedBox(
+                          width: SynapseSizing.tapTargetMin,
+                          height: SynapseSizing.tapTargetMin,
+                          child: IconButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _remove(tag.name, onNoteTags),
+                            padding: EdgeInsets.zero,
+                            tooltip: 'Remove #${tag.name}',
+                            icon: const Icon(
+                              LucideIcons.minus,
+                              size: SynapseSizing.glyphSm,
+                            ),
+                          ),
+                        )
+                      : null,
+                  onTap: selected.contains(tag.name) || _busy
+                      ? null
+                      : () => _add(tag.name, onNoteTags),
                 ),
             ],
           ),
