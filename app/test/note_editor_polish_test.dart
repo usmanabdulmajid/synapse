@@ -261,7 +261,15 @@ void main() {
   });
 
   group('a large text scale', () {
-    testWidgets('at 2× the body survives and the metadata row overflows', (
+    final Finder indicator = find.byWidgetPredicate(
+      (widget) =>
+          widget is Tooltip &&
+              (widget.message?.contains('searchable by meaning') ?? false) ||
+          widget is Tooltip &&
+              (widget.message?.contains('awaiting embedding') ?? false),
+    );
+
+    testWidgets('at 2× the row does not overflow and the indicator is on screen', (
       tester,
     ) async {
       usePhoneScreen(tester);
@@ -285,19 +293,57 @@ void main() {
             'the body is ${tester.getSize(editorBodyField()).height} tall at 2×; '
             'a reader who turned text up cannot hit it',
       );
-      expect(find.text('2 tags'), findsOneWidget);
+      expect(
+        find.text('2 tags'),
+        findsOneWidget,
+        reason: 'the tag summary still says how many tags there are at 2×',
+      );
+      expect(
+        find.text('No images'),
+        findsOneWidget,
+        reason: 'the image count still says how many images there are at 2×',
+      );
 
       expect(
         overflow,
-        isA<FlutterError>().having(
-          (error) => error.toString(),
-          'message',
-          contains('overflowed by 123 pixels'),
-        ),
+        isNull,
         reason:
-            'the metadata row no longer overflows by 123 pixels at 2× — if that '
-            'is a fix, say so and re-record this expectation; the finding is '
-            'that a reader at a large text scale loses the row\'s indicator',
+            'the metadata row overflowed at 2×: $overflow. The row is arranged '
+            'so that the summary and the count stack rather than the indicator '
+            'being pushed off the edge',
+      );
+
+      expect(
+        indicator,
+        findsOneWidget,
+        reason: 'the indexing indicator is still drawn at 2×',
+      );
+      final indicatorRect = tester.getRect(indicator);
+      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+      expect(
+        indicatorRect.left,
+        greaterThanOrEqualTo(0),
+        reason: 'the indicator starts at ${indicatorRect.left}, off the left',
+      );
+      expect(
+        indicatorRect.right,
+        lessThanOrEqualTo(screen.width),
+        reason:
+            'the indicator ends at ${indicatorRect.right} on a '
+            '${screen.width}-pixel screen: it is drawn, but not anywhere a '
+            'reader can reach it',
+      );
+      expect(
+        indicatorRect.top,
+        greaterThanOrEqualTo(0),
+        reason: 'the indicator starts at ${indicatorRect.top}, off the top',
+      );
+      expect(
+        indicatorRect.bottom,
+        lessThanOrEqualTo(screen.height),
+        reason:
+            'the indicator ends at ${indicatorRect.bottom} on a '
+            '${screen.height}-pixel screen',
       );
     });
   });

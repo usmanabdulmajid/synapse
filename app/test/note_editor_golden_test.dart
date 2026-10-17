@@ -235,4 +235,44 @@ void main() {
     );
     await record(tester, 'note_editor_toolbar_simulated_keyboard.png');
   });
+
+  testWidgets('the metadata row at 2× text scale', (tester) async {
+    useGoldenPhone(tester);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(
+      database,
+      id: 'rows',
+      title: 'Move-in day',
+      body: 'The keys are in the third drawer of the kitchen dresser.',
+    );
+    await repositoryOf(createTestContainer(database))
+        .setTagsOn('rows', const ['kitchen', 'home']);
+
+    await openNote(tester, database, 'rows');
+
+    expect(find.text('2 tags'), findsOneWidget);
+    expect(find.text('No images'), findsOneWidget);
+
+    final indicator = find.byWidgetPredicate(
+      (widget) =>
+          widget is Tooltip &&
+              (widget.message?.contains('searchable by meaning') ?? false) ||
+          widget is Tooltip &&
+              (widget.message?.contains('awaiting embedding') ?? false),
+    );
+    expect(indicator, findsOneWidget);
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    expect(
+      tester.getRect(indicator).right,
+      lessThanOrEqualTo(screen.width),
+      reason:
+          'the indicator is off screen at 2×, so the image would record the '
+          'very defect ticket 0070 exists to remove',
+    );
+    await record(tester, 'note_editor_metadata_large_text.png');
+  });
 }

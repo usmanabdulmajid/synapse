@@ -29,6 +29,8 @@ import 'note_inline_image.dart';
 
 const Key noteBodyField = Key('note-body');
 
+const double _stackBelowScale = 1.3;
+
 const Key saveStatusNotice = Key('note-save-status');
 
 sealed class SaveOutcome {
@@ -1249,6 +1251,50 @@ class _NoteMetadataRow extends ConsumerStatefulWidget {
 class _NoteMetadataRowState extends ConsumerState<_NoteMetadataRow> {
   bool _tagsExpanded = false;
 
+  Widget _tagSummary(String label) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: SynapseSizing.tapTargetMin),
+    child: TextButton.icon(
+      onPressed: () => setState(() => _tagsExpanded = !_tagsExpanded),
+      icon: const Icon(LucideIcons.tag),
+      label: Text(label),
+    ),
+  );
+
+  Widget get _imageCount => _ImageCount(noteId: widget.noteId);
+
+  Widget get _indicator => const _IndexIndicator();
+
+  static bool _fitsOnOneLine(TextScaler scaler) =>
+      scaler.scale(1) < _stackBelowScale;
+
+  Widget _singleLine(String label) => Row(
+    children: [
+      _tagSummary(label),
+      const SizedBox(width: SynapseSpacing.sm),
+      _imageCount,
+      const Spacer(),
+      _indicator,
+    ],
+  );
+
+  Widget _stacked(String label) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _tagSummary(label),
+            const SizedBox(height: SynapseSpacing.sm),
+            _imageCount,
+          ],
+        ),
+      ),
+      const SizedBox(width: SynapseSpacing.sm),
+      _indicator,
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final tags = ref.watch(tagsOnNoteProvider(widget.noteId));
@@ -1257,6 +1303,8 @@ class _NoteMetadataRowState extends ConsumerState<_NoteMetadataRow> {
         ? 'Add tags'
         : '$count tag${count == 1 ? '' : 's'}';
 
+    final scaler = MediaQuery.textScalerOf(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1264,26 +1312,7 @@ class _NoteMetadataRowState extends ConsumerState<_NoteMetadataRow> {
           constraints: const BoxConstraints(
             minHeight: SynapseSizing.tapTargetMin,
           ),
-          child: Row(
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: SynapseSizing.tapTargetMin,
-                ),
-                child: TextButton.icon(
-                  onPressed: () =>
-                      setState(() => _tagsExpanded = !_tagsExpanded),
-                  icon: const Icon(LucideIcons.tag),
-                  label: Text(label),
-                ),
-              ),
-              const SizedBox(width: SynapseSpacing.sm),
-              _ImageCount(noteId: widget.noteId),
-              const Spacer(),
-
-              const _IndexIndicator(),
-            ],
-          ),
+          child: _fitsOnOneLine(scaler) ? _singleLine(label) : _stacked(label),
         ),
         if (_tagsExpanded) ...[
           const SizedBox(height: SynapseSpacing.sm),
