@@ -77,7 +77,7 @@ class TextChunker {
         if (end - start >= config.targetChars) break;
       }
 
-      final indexed = withoutAttachmentMarkers(text.substring(start, end));
+      final indexed = maskedForIndexing(text.substring(start, end));
 
       if (indexed.trim().isNotEmpty) {
         chunks.add(

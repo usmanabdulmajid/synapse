@@ -14,6 +14,8 @@ List<String> plain(List<MarkdownBlock> blocks) => [
       MarkdownHeading(:final spans) => spans.map((span) => span.text).join(),
       MarkdownParagraph(:final spans) => spans.map((span) => span.text).join(),
       MarkdownListItem(:final spans) => spans.map((span) => span.text).join(),
+      MarkdownChecklistItem(:final spans) =>
+        spans.map((span) => span.text).join(),
       MarkdownCodeBlock(:final code) => code,
       MarkdownImage(:final alt) => alt,
     },
@@ -79,6 +81,89 @@ void main() {
       expect(plain(parse('5 - 3 is two')), [
         '5 - 3 is two',
       ], reason: 'a dash mid-line must not split a sentence into two blocks');
+    });
+
+    group('a checklist item', () {
+      test('is a checklist block, not a plain bullet and not a paragraph', () {
+        final blocks = parse('- [ ] milk');
+
+        expect(blocks.single, isA<MarkdownChecklistItem>());
+        expect((blocks.single as MarkdownChecklistItem).checked, isFalse);
+        expect(plain(blocks), ['milk']);
+      });
+
+      test('carries its checked state, from x or X but not from a space', () {
+        expect(
+          (parse('- [x] milk').single as MarkdownChecklistItem).checked,
+          isTrue,
+        );
+        expect(
+          (parse('- [X] milk').single as MarkdownChecklistItem).checked,
+          isTrue,
+          reason: 'the capital spelling is the same state, not a second one',
+        );
+        expect(
+          (parse('* [ ] milk').single as MarkdownChecklistItem).checked,
+          isFalse,
+          reason: 'the marker is the bullet plus the box, whatever the bullet',
+        );
+        expect(
+          (parse('+ [x] milk').single as MarkdownChecklistItem).checked,
+          isTrue,
+        );
+      });
+
+      test('the box is not text, and the body keeps its inline markup', () {
+        final item =
+            parse('- [ ] buy **milk**').single as MarkdownChecklistItem;
+
+        expect(item.spans, [
+          const Span('buy '),
+          const Span('milk', strong: true),
+        ]);
+      });
+
+      test('an empty box is still a checklist item', () {
+        final item = parse('- [ ] ').single as MarkdownChecklistItem;
+
+        expect(item.checked, isFalse);
+        expect(item.spans, isEmpty);
+      });
+
+      test('a box that is not after a bullet is text', () {
+        for (final source in [
+          '[ ] not a list',
+          '[x] not a list',
+          'See [x] in the middle.',
+        ]) {
+          expect(
+            parse(source).single,
+            isA<MarkdownParagraph>(),
+            reason: '$source is not a bullet and must render as typed',
+          );
+          expect(plain(parse(source)), [source]);
+        }
+      });
+
+      test(
+        'containsMarkup answers true, so the read view draws a checkbox',
+        () {
+          expect(containsMarkup('- [ ] milk'), isTrue);
+          expect(containsMarkup('- [x] milk'), isTrue);
+
+          expect(containsInlineMarkup('- [ ] milk'), isFalse);
+        },
+      );
+
+      test('the marker spelling is declared once, and reads both cases', () {
+        expect(checklistUncheckedMarker, '[ ]');
+        expect(checklistCheckedMarker, '[x]');
+        expect(checklistMarkerIn('- [ ] milk'), '[ ]');
+        expect(checklistMarkerIn('- [x] milk'), '[x]');
+        expect(checklistMarkerIn('- [X] milk'), '[x]');
+        expect(checklistMarkerIn('- milk'), isNull);
+        expect(checklistMarkerIn('[ ] milk'), isNull);
+      });
     });
 
     test('emphasis and strong are inline spans', () {
@@ -207,6 +292,7 @@ void main() {
       for (final source in [
         '# Heading',
         '- a list item',
+        '- [ ] a checklist item',
         '1. a numbered item',
         'an *italic* word',
         'a **bold** word',

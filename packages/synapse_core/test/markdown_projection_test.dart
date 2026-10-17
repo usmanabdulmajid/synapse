@@ -8,6 +8,7 @@ import 'support/markdown_corpus.dart';
 const List<String> declaredSubset = [
   'a heading: `# ` … `###### `',
   'a bullet list item: `- `, `* ` or `+ `',
+  'a checklist item: a bullet, then `[ ] ` or `[x] `',
   'a numbered list item: `1. `',
   'a paragraph, including its hard wraps',
   'a fenced code block',
@@ -29,7 +30,7 @@ String? identityFailure(String label, String body) {
 void main() {
   group('the declared subset', () {
     test('is stated, and is the grammar plus one image marker', () {
-      expect(declaredSubset, hasLength(6));
+      expect(declaredSubset, hasLength(7));
       expect(declaredSubset.last, contains('synapse-attachment:'));
     });
   });
@@ -93,6 +94,77 @@ void main() {
       );
       expect(projection.kinds, ['paragraph', 'image', 'paragraph']);
       expect(projection.rebuild(), body);
+    });
+  });
+
+  group('a checklist item', () {
+    const bodies = <String>[
+      '- [ ] milk\n- [x] eggs\n- [X] bread\n',
+      '* [ ] a star bullet\n',
+      '+ [x] a plus bullet\n',
+      '- [ ] milk\n\nsecond paragraph\n',
+
+      '- [y] not a box\n- [ ]no space\n[ ] no bullet\n',
+    ];
+
+    for (final body in bodies) {
+      test(
+        'round-trips character for character: ${body.split('\n').first}',
+        () {
+          final projection = MarkdownProjection.of(body);
+
+          expect(projection.outcomeOf(body), ProjectionOutcome.identical);
+          expect(projection.rebuild(), body);
+        },
+      );
+    }
+
+    test('the normaliser has one bullet and one spelling per state', () {
+      const typed = '* [X] bread\n+ [ ] milk\n';
+
+      expect(MarkdownProjection.of(typed).rebuild(), typed);
+      expect(
+        MarkdownProjection.of(typed).rebuildNormalising(),
+        '- [x] bread\n- [ ] milk\n',
+      );
+    });
+
+    test('is its own kind, with the box subtracted from its text', () {
+      final blocks = MarkdownProjection.of('- [ ] milk\n\n- [x] eggs\n').blocks;
+
+      expect(blocks.map((block) => block.kind).toList(), [
+        'checklist',
+        'checklist',
+      ]);
+      expect(blocks.map((block) => block.text).toList(), ['milk', 'eggs']);
+      expect(blocks.map((block) => block.checked).toList(), [false, true]);
+
+      expect(blocks.first.source, startsWith('- [ ] milk\n'));
+    });
+
+    test('an edited item keeps its state, whatever the editor writes', () {
+      final projection = MarkdownProjection.of('- [ ] milk\n- [x] eggs\n');
+
+      expect(projection.rebuild(dirty: {0}), '- [ ] milk\n- [x] eggs\n');
+      expect(
+        MarkdownProjection.of('- [x] eggs\n').rebuild(dirty: {0}),
+        '- [x] eggs\n',
+      );
+    });
+
+    test('an upper-case X is normalised to the one lower-case spelling', () {
+      const typed = '- [X] bread\n';
+
+      expect(MarkdownProjection.of(typed).rebuild(), typed);
+      expect(MarkdownProjection.of(typed).rebuild(dirty: {0}), '- [x] bread\n');
+    });
+
+    test('a nested checklist is refused, as a nested bullet is', () {
+      const nested = '- one\n  - [ ] nested\n';
+      final projection = MarkdownProjection.of(nested);
+
+      expect(projection.outcomeOf(nested), ProjectionOutcome.notRepresentable);
+      expect(projection.rebuild(), nested);
     });
   });
 
@@ -168,6 +240,8 @@ void main() {
         '\n'
         '- a bullet\n'
         '\n'
+        '- [ ] a checklist item\n'
+        '\n'
         '1. a numbered item\n'
         '\n'
         'a paragraph\n'
@@ -180,6 +254,7 @@ void main() {
       expect(blocks.map((block) => block.kind).toList(), [
         'heading',
         'bullet',
+        'checklist',
         'ordered',
         'paragraph',
         'code',
@@ -187,6 +262,7 @@ void main() {
       expect(blocks.map((block) => block.text).toList(), [
         'Title',
         'a bullet',
+        'a checklist item',
         'a numbered item',
         'a paragraph',
         'final x = 1;',

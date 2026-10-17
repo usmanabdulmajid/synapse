@@ -184,6 +184,64 @@ void main() {
       expect(chunker.chunk(text).single.text, text);
     });
   });
+
+  group('checklist markers', () {
+    const chunker = TextChunker();
+
+    const body = '- [ ] milk\n- [x] eggs\n- [X] bread\n';
+
+    test('the box never becomes searchable text', () {
+      final chunk = chunker.chunk(body).single;
+
+      expect(chunk.text, isNot(contains('[ ]')));
+      expect(chunk.text, isNot(contains('[x]')));
+      expect(chunk.text, isNot(contains('[X]')));
+
+      expect(chunk.text, contains('milk'));
+      expect(chunk.text, contains('eggs'));
+      expect(chunk.text, contains('bread'));
+    });
+
+    test('the offsets still address the stored body, box and all', () {
+      final chunk = chunker.chunk(body).single;
+
+      expect(chunk.start, 0);
+      expect(chunk.end, body.length - 1);
+      expect(
+        body.substring(chunk.start, chunk.end),
+        contains('- [ ] milk'),
+        reason: 'a citation must be able to highlight the marker it indexes',
+      );
+      expect(body.substring(chunk.start, chunk.end), isNot(chunk.text));
+    });
+
+    test('the bullet stays where the box was taken out', () {
+      final chunk = chunker.chunk('- [ ] milk at home.\n').single;
+
+      expect(chunk.text, '- milk at home.');
+
+      expect(
+        '- [ ] milk at home.\n'.substring(chunk.start, chunk.end),
+        '- [ ] milk at home.',
+      );
+    });
+
+    test('a checklist marker in prose is left alone', () {
+      const prose = 'See [x] here. It is a sentence.';
+      final chunk = chunker.chunk(prose).single;
+
+      expect(chunk.text, prose);
+      expect(chunk.text, equals(prose.substring(chunk.start, chunk.end)));
+    });
+
+    test('an ordinary bullet is untouched by the rule', () {
+      const bullets = '- milk at home.\n- eggs at the shop.\n';
+      final chunk = chunker.chunk(bullets).single;
+
+      expect(chunk.text, bullets.trimRight());
+      expect(chunk.text, equals(bullets.substring(chunk.start, chunk.end)));
+    });
+  });
 }
 
 String _longNote() => List<String>.generate(

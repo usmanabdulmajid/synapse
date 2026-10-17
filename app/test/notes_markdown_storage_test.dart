@@ -74,6 +74,7 @@ void main() {
             MarkdownHeading(:final spans) => spans,
             MarkdownParagraph(:final spans) => spans,
             MarkdownListItem(:final spans) => spans,
+            MarkdownChecklistItem(:final spans) => spans,
             MarkdownCodeBlock(:final code) => [InlineMarkdownSpan(code)],
             MarkdownImage(:final alt) => [InlineMarkdownSpan(alt)],
           },

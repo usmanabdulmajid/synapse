@@ -766,7 +766,7 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
         if (_showsToolbar)
           NoteEditingToolbar(
             key: _toolbarKey,
-            onChecklist: () => _shapeSelection(BlockMarker.checklist),
+            onChecklist: _toggleChecklist,
             onBulletedList: () => _shapeSelection(BlockMarker.bulleted),
             onImage: _attachImage,
 
@@ -918,6 +918,34 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     controller.updateSelection(change.selection, quill.ChangeSource.local);
   }
 
+  void _toggleChecklist() {
+    final editorBody = this.editorBody;
+    if (editorBody is! RichTextBody) return;
+    final controller = editorBody.controller;
+    final selection = controller.selection;
+    if (!selection.isValid) return;
+    final lines = documentLines(controller.document);
+    if (lines.isEmpty) return;
+    final first = selection.start.clamp(0, controller.document.length - 1);
+    var line = lines.first;
+    for (final candidate in lines) {
+      if (candidate.documentOffset <= first) line = candidate;
+    }
+
+    final terminator = line.documentOffset + line.length - 1;
+
+    final on = listCheckedOf(line) != null;
+    controller.formatText(
+      terminator,
+      0,
+      on
+          ? quill.Attribute.clone(quill.Attribute.unchecked, null)
+          : quill.Attribute.unchecked,
+    );
+
+    controller.updateSelection(selection, quill.ChangeSource.local);
+  }
+
   Rect? formattingMenuAnchor() {
     final box = _toolbarKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return null;
@@ -1016,8 +1044,6 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
 }
 
 enum BlockMarker {
-  checklist('- [ ] '),
-
   bulleted('- '),
 
   numbered('1. ');

@@ -35,6 +35,7 @@ sealed class EditorBody {
     'blank',
     'heading',
     'bullet',
+    'checklist',
     'ordered',
     'paragraph',
     'image',
@@ -87,6 +88,9 @@ final class RichTextBody extends EditorBody {
         case 'bullet':
           _insertInline(delta, block.text, quill.Attribute.ul.toJson());
           blocks.add(block.text);
+        case 'checklist':
+          _insertInline(delta, block.text, _listAttributes(block.checked));
+          blocks.add(block.text);
         case 'ordered':
           _insertInline(delta, block.text, quill.Attribute.ol.toJson());
           blocks.add(block.text);
@@ -136,7 +140,11 @@ final class RichTextBody extends EditorBody {
       final block = blocks[index];
 
       final token = current[index];
-      if (token.sameAs(_blocks[index], block.headingLevel)) {
+      if (token.sameAs(
+        _blocks[index],
+        block.headingLevel,
+        checked: block.checked,
+      )) {
         out.write(block.source);
         continue;
       }
@@ -215,7 +223,7 @@ final class BlockLine {
 }
 
 final class BlockToken {
-  const BlockToken(this.lines, {this.headingLevel});
+  const BlockToken(this.lines, {this.headingLevel, this.checked});
 
   String get content => [
     for (final line in lines)
@@ -226,9 +234,12 @@ final class BlockToken {
 
   final int? headingLevel;
 
-  bool sameAs(String content, int? level) =>
+  final bool? checked;
+
+  bool sameAs(String content, int? level, {bool? checked}) =>
       this.content == content &&
       headingLevel == level &&
+      this.checked == checked &&
       !lines.any((line) => line.isMarker);
 
   @override
@@ -243,13 +254,14 @@ String _emit(ProjectedBlock block, BlockToken token) {
   final text = token.content;
   final terminator = _content(block).endsWith('\n') ? '\n' : '';
   final layout = _layoutOf(block);
+
+  final listMarker = _listMarkerOf(block, token);
+  if (listMarker != null) {
+    return '$listMarker$text$terminator$layout';
+  }
   switch (block.kind) {
     case 'heading':
       return '${'#' * (block.headingLevel ?? 1)} $text$terminator$layout';
-    case 'bullet':
-      return '- $text$terminator$layout';
-    case 'ordered':
-      return '${block.orderedNumber ?? 1}. $text$terminator$layout';
     case 'image':
       return text + layout;
     default:
@@ -260,6 +272,17 @@ String _emit(ProjectedBlock block, BlockToken token) {
       return '$text$terminator$layout';
   }
 }
+
+String? _listMarkerOf(ProjectedBlock block, BlockToken token) {
+  if (token.checked != null) return _checklistPrefix(token.checked);
+  if (block.kind == 'checklist') return _checklistPrefix(block.checked);
+  if (block.kind == 'bullet') return '- ';
+  if (block.kind == 'ordered') return '${block.orderedNumber ?? 1}. ';
+  return null;
+}
+
+String _checklistPrefix(bool? checked) =>
+    '- ${checked == true ? checklistCheckedMarker : checklistUncheckedMarker} ';
 
 String _withoutExtraBlanks(String markdown) =>
     markdown.replaceAll(RegExp(r'\n{3,}'), '\n\n');
@@ -300,6 +323,8 @@ String _linePrefix(ProjectedBlock block, String text) {
       return '${'#' * (block.headingLevel ?? 1)} $text';
     case 'bullet':
       return '- $text';
+    case 'checklist':
+      return '${_checklistPrefix(block.checked)}$text';
     case 'ordered':
       return '${block.orderedNumber ?? 1}. $text';
     default:
@@ -385,6 +410,7 @@ _DecodedBlock _decodeBlock(
       final leftovers = <String>[];
       var used = 0;
       int? level;
+      bool? checked;
       for (var index = 0; index < count; index++) {
         if (cursor >= lines.length) {
           tokens.add(const BlockLine.text(''));
@@ -392,6 +418,8 @@ _DecodedBlock _decodeBlock(
         }
         final line = lines[cursor];
         level ??= _headerOf(line);
+
+        checked ??= listCheckedOf(line);
 
         final head = pending.isEmpty ? _headMarkersOf(line) : const <String>[];
         final words = _strip(markdownInline(line));
@@ -431,13 +459,14 @@ _DecodedBlock _decodeBlock(
         used += _claimed(lines, cursor - 1);
       }
       return _DecodedBlock(
-        BlockToken(tokens, headingLevel: level),
+        BlockToken(tokens, headingLevel: level, checked: checked),
         cursor,
         used,
         leftovers,
       );
     case 'heading':
     case 'bullet':
+    case 'checklist':
     case 'ordered':
       if (cursor >= lines.length) {
         return _DecodedBlock(BlockToken(const []), cursor, 0, pending);
@@ -451,7 +480,11 @@ _DecodedBlock _decodeBlock(
       ];
       cursor++;
       return _DecodedBlock(
-        BlockToken(tokens, headingLevel: _headerOf(line)),
+        BlockToken(
+          tokens,
+          headingLevel: _headerOf(line),
+          checked: listCheckedOf(line),
+        ),
         cursor,
         _claimed(lines, cursor - 1),
         const [],
@@ -548,6 +581,13 @@ int? _headerOf(quill.Line line) {
   return value is int ? value : null;
 }
 
+bool? listCheckedOf(quill.Line line) {
+  final value = line.style.toJson()?[quill.Attribute.list.key];
+  if (value == quill.Attribute.checked.value) return true;
+  if (value == quill.Attribute.unchecked.value) return false;
+  return null;
+}
+
 String markdownInline(quill.Line line) {
   final buffer = StringBuffer();
   for (final child in line.children) {
@@ -584,6 +624,10 @@ bool _isOn(Map<String, dynamic>? attributes, String key) {
   final value = attributes?[key];
   return value == true || (value is String && value.isNotEmpty);
 }
+
+Map<String, dynamic> _listAttributes(bool? checked) => checked == true
+    ? quill.Attribute.checked.toJson()
+    : quill.Attribute.unchecked.toJson();
 
 TextSelection insertImageMarker(
   quill.QuillController controller,

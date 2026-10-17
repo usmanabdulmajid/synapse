@@ -56,6 +56,8 @@ final class ProjectedBlock {
         return content.replaceFirst(RegExp(r'^ {0,3}#{1,6}[ \t]+'), '');
       case 'bullet':
         return content.replaceFirst(RegExp(r'^[ \t]*[-*+][ \t]+'), '');
+      case 'checklist':
+        return checklistMarkerText(content);
       case 'ordered':
         return content.replaceFirst(RegExp(r'^[ \t]*\d{1,9}\.[ \t]+'), '');
       case 'code':
@@ -81,9 +83,16 @@ final class ProjectedBlock {
     return match == null ? null : match.group(1)!.length;
   }
 
+  bool? get checked {
+    if (kind != 'checklist') return null;
+    final match = checklistPattern.firstMatch(source);
+    return match == null ? null : match.group(1) != ' ';
+  }
+
   bool get isContent => const {
     'heading',
     'bullet',
+    'checklist',
     'ordered',
     'paragraph',
     'code',
@@ -199,6 +208,12 @@ final class MarkdownProjection {
         continue;
       }
 
+      if (_checklist.hasMatch(text)) {
+        blocks.add(_oneLineBlock('checklist', lines, index));
+        index = _throughBlankLines(lines, index + 1);
+        continue;
+      }
+
       if (_bullet.hasMatch(text)) {
         blocks.add(_oneLineBlock('bullet', lines, index));
         index = _throughBlankLines(lines, index + 1);
@@ -229,6 +244,7 @@ final class MarkdownProjection {
         if (candidate.text.trim().isEmpty ||
             _isFence(candidate.text) ||
             _heading.hasMatch(candidate.text) ||
+            _checklist.hasMatch(candidate.text) ||
             _bullet.hasMatch(candidate.text) ||
             _ordered.hasMatch(candidate.text) ||
             attachmentMarkerIn(candidate.text) != null ||
@@ -304,6 +320,8 @@ List<_Line> _splitPreservingEndings(String source) {
 final RegExp _heading = RegExp(r'^ {0,3}#{1,6}[ \t]+\S');
 
 final RegExp _bullet = RegExp(r'^[ \t]*[-*+][ \t]+\S');
+
+final RegExp _checklist = checklistPattern;
 
 final RegExp _ordered = RegExp(r'^[ \t]*\d{1,9}\.[ \t]+\S');
 
@@ -421,6 +439,13 @@ String _normaliseOne(ProjectedBlock block, String content, String body) {
     case 'bullet':
       final match = RegExp(r'^[ \t]*[-*+][ \t]+(.*)$').firstMatch(body);
       return match == null ? content : '- ${match.group(1)!.trim()}$terminator';
+    case 'checklist':
+      final match = checklistPattern.firstMatch(body);
+      if (match == null) return content;
+      final box = block.checked == true
+          ? checklistCheckedMarker
+          : checklistUncheckedMarker;
+      return '- $box ${match.group(2)?.trim() ?? ''}$terminator';
     case 'ordered':
       final match = RegExp(r'^[ \t]*(\d{1,9})\.[ \t]+(.*)$').firstMatch(body);
       return match == null

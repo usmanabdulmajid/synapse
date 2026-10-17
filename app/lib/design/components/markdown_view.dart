@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import '../tokens/color_tokens.dart';
@@ -73,6 +74,29 @@ class _MarkdownBlockView extends StatelessWidget {
               child: Text(
                 ordered ? '${ordinal ?? 1}.' : '•',
                 style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+            Expanded(
+              child: Text.rich(
+                inlineText(spans, Theme.of(context).textTheme.bodyMedium),
+              ),
+            ),
+          ],
+        ),
+      ),
+      MarkdownChecklistItem(:final spans, :final checked) => Padding(
+        padding: const EdgeInsets.only(bottom: SynapseSpacing.xs),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: SynapseSizing.controlSm,
+              child: Icon(
+                checked ? LucideIcons.square_check : LucideIcons.square,
+                size: SynapseSizing.glyphSm,
+                color: checked
+                    ? Theme.of(context).colorScheme.primary
+                    : context.synapseColors.onSurfaceVariant,
               ),
             ),
             Expanded(

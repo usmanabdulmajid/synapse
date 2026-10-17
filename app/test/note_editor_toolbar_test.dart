@@ -3,6 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:synapse_app/core/note_body_projection.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/presentation/editor/note_editing_toolbar.dart';
@@ -46,6 +47,12 @@ Finder toolbarKey(String name) =>
 
 TextSelection selection(WidgetTester tester) =>
     richBodyController(tester)!.selection;
+
+String? _listAttributeOf(quill.QuillController controller) =>
+    _listOfLine(documentLines(controller.document).first);
+
+String? _listOfLine(quill.Line line) =>
+    line.style.toJson()?[quill.Attribute.list.key]?.toString();
 
 void main() {
   group('the toolbar is derived from the keyboard, not from a flag', () {
@@ -266,6 +273,44 @@ void main() {
       }
     });
 
+    testWidgets('the checklist key boxes the line it is on, and no other', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'probe',
+        title: 'Probe note',
+        body: 'One line.\nSecond line.',
+      );
+      await pumpApp(tester, database, initialLocation: '/notes/probe');
+      await focusAndRaiseKeyboard(tester);
+
+      final controller = richBodyController(tester)!;
+      controller.updateSelection(
+        const TextSelection.collapsed(offset: 3),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+
+      await tester.tap(toolbarKey('Checklist'));
+      await tester.pump();
+      final boxed = documentLines(controller.document);
+      expect(_listOfLine(boxed[0]), 'unchecked');
+
+      expect(
+        _listOfLine(boxed[1]),
+        isNull,
+        reason: 'the key boxed a line the reader was not on',
+      );
+
+      await tester.tap(toolbarKey('Checklist'));
+      await tester.pump();
+      expect(_listOfLine(documentLines(controller.document)[0]), isNull);
+    });
+
     testWidgets('every key runs its own action and no other', (tester) async {
       usePhoneScreen(tester);
       final database = createTestDatabase();
@@ -296,12 +341,16 @@ void main() {
 
       await tester.tap(toolbarKey('Checklist'));
       await tester.pump();
+
       expect(
         richBodyController(tester)!.document.toPlainText(),
-        '- [ ] - One line.\nSecond line.\n',
-        reason:
-            'the checklist key writes its own marker; it is a different marker '
-            'from the bulleted one, so the two keys are not the same key twice',
+        '- One line.\nSecond line.\n',
+        reason: 'the checklist key writes structure, not a literal marker',
+      );
+      expect(
+        _listAttributeOf(richBodyController(tester)!),
+        'unchecked',
+        reason: 'the box is the document line\'s list attribute',
       );
 
       for (final name in const ['Tags', 'More formatting']) {
@@ -476,25 +525,11 @@ void main() {
       expect(after.substring(7, 9), ' b');
     });
 
-    test('a checklist marker is its own spelling', () {
-      final change = outlineSelection(
-        text: 'milk',
-        selection: const TextSelection.collapsed(offset: 0),
-        marker: BlockMarker.checklist,
-      );
-      expect(change.replacement, '- [ ] ');
-    });
-
-    test('a line that already carries the marker is left alone', () {
-      const text = '- [ ] milk\neggs';
-      final change = outlineSelection(
-        text: text,
-        selection: const TextSelection(baseOffset: 6, extentOffset: 10),
-        marker: BlockMarker.checklist,
-      );
-      expect(change.replacement, isEmpty);
-      expect(change.selection.baseOffset, 6);
-      expect(change.selection.extentOffset, 10);
+    test('the checklist is a line attribute, so it has no marker', () {
+      expect(BlockMarker.values.map((marker) => marker.prefix).toList(), [
+        '- ',
+        '1. ',
+      ]);
     });
 
     test('a selection spanning lines marks the line it starts on', () {

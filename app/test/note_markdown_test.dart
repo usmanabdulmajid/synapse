@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/note_repository_impl.dart';
@@ -102,6 +103,8 @@ List<RichText> renderedRuns(WidgetTester tester) => tester
     )
     .toList();
 
+const checklistBody = '- [ ] milk\n- [x] eggs\n';
+
 RichText runOf(WidgetTester tester, String plain) =>
     renderedRuns(tester).firstWhere((rich) => rich.text.toPlainText() == plain);
 
@@ -171,6 +174,33 @@ void main() {
       expect(styleOf(eggs, 'eggs')?.fontStyle, FontStyle.italic);
       final bread = runOf(tester, 'bread');
       expect(styleOf(bread, 'bread')?.fontWeight, FontWeight.w700);
+    });
+
+    testWidgets('a checklist renders as a checkbox, not as its characters', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(database, id: 'list', title: 'List', body: checklistBody);
+
+      await openNote(tester, database, 'list');
+      await tapRead(tester);
+
+      expect(drawnRuns(tester), contains('milk'));
+      expect(drawnRuns(tester), contains('eggs'));
+      expect(
+        find.textContaining('[ ]'),
+        findsNothing,
+        reason: 'the box characters reached the screen',
+      );
+      expect(
+        find.textContaining('[x]'),
+        findsNothing,
+        reason: 'the box characters reached the screen',
+      );
+
+      expect(find.byIcon(LucideIcons.square_check), findsOneWidget);
+      expect(find.byIcon(LucideIcons.square), findsOneWidget);
     });
 
     testWidgets('editing still shows and holds the typed text', (tester) async {

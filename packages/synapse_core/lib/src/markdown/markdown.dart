@@ -104,6 +104,26 @@ final class MarkdownListItem extends MarkdownBlock {
       'MarkdownListItem($spans, ordered: $ordered, ordinal: $ordinal)';
 }
 
+final class MarkdownChecklistItem extends MarkdownBlock {
+  const MarkdownChecklistItem(this.spans, {required this.checked});
+
+  final List<InlineMarkdownSpan> spans;
+
+  final bool checked;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MarkdownChecklistItem &&
+      other.checked == checked &&
+      _sameSpans(other.spans, spans);
+
+  @override
+  int get hashCode => Object.hash(checked, Object.hashAll(spans));
+
+  @override
+  String toString() => 'MarkdownChecklistItem($spans, checked: $checked)';
+}
+
 final class MarkdownCodeBlock extends MarkdownBlock {
   const MarkdownCodeBlock(this.code);
 
@@ -198,6 +218,47 @@ String withoutAttachmentMarkers(String source) {
   for (final span in spans) {
     buffer.write(source.substring(cursor, span.start));
     cursor = span.end;
+  }
+  buffer.write(source.substring(cursor));
+  return buffer.toString();
+}
+
+String maskedForIndexing(String source) =>
+    withoutChecklistMarkers(withoutAttachmentMarkers(source));
+
+const String checklistUncheckedMarker = '[ ]';
+
+const String checklistCheckedMarker = '[x]';
+
+String? checklistMarkerIn(String line) {
+  final match = checklistPattern.firstMatch(line);
+  if (match == null) return null;
+  return match.group(1) == ' '
+      ? checklistUncheckedMarker
+      : checklistCheckedMarker;
+}
+
+List<(int, int)> checklistMarkerSpans(String source) {
+  final spans = <(int, int)>[];
+  for (final match in checklistPattern.allMatches(source)) {
+    final box = _checklistBox.firstMatch(match.group(0)!);
+    if (box == null) continue;
+    spans.add((match.start + box.start, match.start + box.end));
+  }
+  return spans;
+}
+
+final RegExp _checklistBox = RegExp(r'\[[ xX]\](?:[ \t]+|$)');
+
+String withoutChecklistMarkers(String source) {
+  final spans = checklistMarkerSpans(source);
+  if (spans.isEmpty) return source;
+  final buffer = StringBuffer();
+  var cursor = 0;
+  for (final (start, end) in spans) {
+    if (start < cursor) continue;
+    buffer.write(source.substring(cursor, start));
+    cursor = end;
   }
   buffer.write(source.substring(cursor));
   return buffer.toString();
@@ -370,7 +431,15 @@ final class MarkdownParser {
     return MarkdownHeading(match.group(1)!.length, parseInline(body));
   }
 
-  MarkdownListItem? _listItem(String line) {
+  MarkdownBlock? _listItem(String line) {
+    final checklist = checklistPattern.firstMatch(line);
+    if (checklist != null) {
+      final body = checklist.group(2) ?? '';
+      return MarkdownChecklistItem(
+        parseInline(body.trim()),
+        checked: checklist.group(1) != ' ',
+      );
+    }
     final bullet = _bulletPattern.firstMatch(line);
     if (bullet != null) {
       return MarkdownListItem(
@@ -408,7 +477,9 @@ bool _hasBlock(String source) {
     if (line.trimLeft().startsWith('```')) return true;
     if (attachmentMarkerIn(line) != null) return true;
     if (_headingPattern.hasMatch(line)) return true;
-    if (_bulletPattern.hasMatch(line) || _numberedPattern.hasMatch(line)) {
+    if (_bulletPattern.hasMatch(line) ||
+        _numberedPattern.hasMatch(line) ||
+        checklistPattern.hasMatch(line)) {
       return true;
     }
   }
@@ -445,6 +516,19 @@ String? _startsMarker(String line, int index) {
 final RegExp _headingPattern = RegExp(r'^(#{1,6})[ \t]+(\S.*)$');
 
 final RegExp _bulletPattern = RegExp(r'^[ \t]*[-*+][ \t]+(\S.*)$');
+
+final RegExp checklistPattern = RegExp(
+  r'^[ \t]*[-*+][ \t]+\[([ xX])\](?=[ \t]|$)[ \t]*(\S.*)?$',
+  multiLine: true,
+);
+
+String checklistMarkerText(String text) =>
+    text.replaceFirst(_checklistMarker, '');
+
+final RegExp _checklistMarker = RegExp(
+  r'^[ \t]*[-*+][ \t]+\[[ xX]\](?=[ \t]|$)[ \t]*',
+  multiLine: true,
+);
 
 final RegExp _numberedPattern = RegExp(r'^[ \t]*(\d{1,9})\.[ \t]+(\S.*)$');
 
