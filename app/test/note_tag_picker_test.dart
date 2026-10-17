@@ -241,24 +241,25 @@ void main() {
       );
     });
 
-    testWidgets('every tile carries the control, attached or not', (
-      tester,
-    ) async {
+    testWidgets('only this note\'s tags are listed, and each carries the '
+        'control', (tester) async {
       final database = createTestDatabase();
       addTearDown(database.close);
       await seedNote(database, id: 'probe', title: 'Probe', body: 'A note.');
       await seedNote(database, id: 'other', title: 'Other', body: 'Another.');
       await seedNote(database, id: 'third', title: 'Third', body: 'A third.');
-      await seedTags(database, 'probe', ['kitchen']);
-      await seedTags(database, 'third', ['home']);
+      await seedTags(database, 'probe', ['kitchen', 'garden']);
+
+      await seedTags(database, 'third', ['home', 'garage']);
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
       await openFromToolbar(tester);
 
-      expect(inSheet(tagRow('kitchen')), findsOneWidget);
-      expect(inSheet(tagRow('home')), findsOneWidget);
-      expect(inSheet(removeControl('kitchen')), findsOneWidget);
-      expect(inSheet(removeControl('home')), findsOneWidget);
+      expect(titles(tester), ['#garden', '#kitchen']);
+      expect(inSheet(tagRow('home')), findsNothing);
+      expect(inSheet(tagRow('garage')), findsNothing);
+      expect(inSheet(removeControl('home')), findsNothing);
+      expect(inSheet(removeControl('garage')), findsNothing);
       expect(inSheet(anyCheckbox()), findsNothing);
 
       expect(inSheet(tagRows()), findsNWidgets(2));
@@ -313,31 +314,23 @@ void main() {
   });
 
   group('the picker writes through', () {
-    testWidgets('tapping an unattached tag adds it, and tapping it again does '
-        'not detach it', (tester) async {
+    testWidgets('a listed tag is on the note, and tapping its row does not '
+        'detach it', (tester) async {
       final database = createTestDatabase();
       addTearDown(database.close);
       await seedPair(database);
+      await seedTags(database, 'probe', ['kitchen']);
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
       await openFromToolbar(tester);
 
-      expect(await storedTags(database, 'probe'), isEmpty);
-
-      expect(inSheet(removeControl('kitchen')), findsOneWidget);
-
-      await tester.tap(inSheet(find.text('#kitchen')));
-      await settleWrite(tester);
-
       expect(await storedTags(database, 'probe'), ['kitchen']);
-
+      expect(inSheet(tagRow('kitchen')), findsOneWidget);
       expect(inSheet(removeControl('kitchen')), findsOneWidget);
 
       await tester.tap(inSheet(find.text('#kitchen')));
       await settleWrite(tester);
-      expect(await storedTags(database, 'probe'), [
-        'kitchen',
-      ], reason: 'the row itself must not remove an attached tag');
+      expect(await storedTags(database, 'probe'), ['kitchen']);
       expect(inSheet(removeControl('kitchen')), findsOneWidget);
       expect(await storedCollection(database), ['kitchen']);
     });
@@ -361,13 +354,12 @@ void main() {
       expect(await storedTags(database, 'other'), ['kitchen']);
       expect(await storedCollection(database), ['kitchen']);
 
-      expect(inSheet(tagRow('kitchen')), findsOneWidget);
-      expect(inSheet(removeControl('kitchen')), findsOneWidget);
+      expect(inSheet(tagRow('kitchen')), findsNothing);
+      expect(inSheet(removeControl('kitchen')), findsNothing);
     });
 
-    testWidgets('the control on an unattached tile detaches nothing', (
-      tester,
-    ) async {
+    testWidgets('a tag carried only by another note is absent, with no control '
+        'to tap', (tester) async {
       final database = createTestDatabase();
       addTearDown(database.close);
       await seedPair(database);
@@ -375,14 +367,18 @@ void main() {
       await pumpApp(tester, database, initialLocation: '/notes/probe');
       await openFromToolbar(tester);
 
-      expect(inSheet(removeControl('kitchen')), findsOneWidget);
-      await tester.tap(inSheet(removeControl('kitchen')));
-      await settleWrite(tester);
+      expect(inSheet(tagRow('kitchen')), findsNothing);
+      expect(inSheet(removeControl('kitchen')), findsNothing);
+      expect(inSheet(tagRows()), findsNothing);
+      expect(
+        find.textContaining('No tags on this note yet'),
+        findsOneWidget,
+        reason: 'a note with no tags says so, and lists no rows',
+      );
 
       expect(await storedTags(database, 'probe'), isEmpty);
       expect(await storedTags(database, 'other'), ['kitchen']);
       expect(await storedCollection(database), ['kitchen']);
-      expect(inSheet(tagRow('kitchen')), findsOneWidget);
     });
 
     testWidgets('the last holder detaches and the name leaves the collection', (
@@ -407,20 +403,15 @@ void main() {
       expect(inSheet(anyCheckbox()), findsNothing);
     });
 
-    testWidgets('search narrows the tags that exist, in a meaningful order', (
-      tester,
-    ) async {
+    testWidgets('search narrows this note\'s tags, and create attaches an '
+        'existing name', (tester) async {
       final database = createTestDatabase();
       addTearDown(database.close);
       await seedNote(database, id: 'probe', title: 'Probe', body: 'A note.');
-      for (final (id, tag) in const [
-        ('a', 'garden'),
-        ('b', 'kitchen'),
-        ('c', 'garage'),
-      ]) {
-        await seedNote(database, id: id, title: id, body: 'A note.');
-        await seedTags(database, id, [tag]);
-      }
+      await seedNote(database, id: 'other', title: 'Other', body: 'Another.');
+      await seedTags(database, 'probe', ['garden', 'kitchen', 'garage']);
+
+      await seedTags(database, 'other', ['attic']);
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
       await openFromToolbar(tester);
@@ -439,6 +430,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(titles(tester), isEmpty);
       expect(find.text('Create #attic'), findsOneWidget);
+
+      await tester.tap(find.text('Create #attic'));
+      await settleWrite(tester);
+      expect(await storedTags(database, 'probe'), [
+        'attic',
+        'garage',
+        'garden',
+        'kitchen',
+      ]);
+      expect(await storedCollection(database), [
+        'attic',
+        'garage',
+        'garden',
+        'kitchen',
+      ]);
+
+      expect(await storedTags(database, 'other'), ['attic']);
+
+      expect(inSheet(tagRow('attic')), findsOneWidget);
     });
 
     testWidgets('a name differing only by case or space makes no second tag', (
@@ -490,7 +500,7 @@ void main() {
 
       expect(find.byType(CheckboxListTile), findsNothing);
       expect(
-        find.textContaining('No tags yet'),
+        find.textContaining('No tags on this note yet'),
         findsOneWidget,
         reason: 'an empty picker has to say it is empty',
       );
@@ -518,9 +528,10 @@ void main() {
 
       await tester.pumpAndSettle();
       expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(tagRow('kitchen'), findsOneWidget);
 
-      expect(removeControl('kitchen'), findsOneWidget);
+      expect(tagRow('kitchen'), findsNothing);
+      expect(removeControl('kitchen'), findsNothing);
+      expect(find.textContaining('No tags on this note yet'), findsOneWidget);
     });
 
     testWidgets('a failed removal is reported and changes nothing', (
@@ -574,6 +585,8 @@ void main() {
       addTearDown(database.close);
       await seedPair(database);
 
+      await seedTags(database, 'probe', ['kitchen']);
+
       await pumpApp(tester, database, initialLocation: '/notes/probe');
       await focusAndRaiseKeyboard(tester);
 
@@ -598,11 +611,11 @@ void main() {
       );
       await expectFocusable(tester, searchField());
 
-      expectAnnounced(tester, tagRow('kitchen'), '#kitchen');
+      expect(
+        find.descendant(of: tagRow('kitchen'), matching: find.text('#kitchen')),
+        findsOneWidget,
+      );
       expectMinimumTarget(tester, tagRow('kitchen'));
-
-      await tester.tap(tagRow('kitchen'));
-      await settleWrite(tester);
       final remove = removeControl('kitchen');
       expectAnnounced(tester, remove, 'Remove #kitchen');
       expectMinimumTarget(tester, remove);
@@ -613,14 +626,13 @@ void main() {
 }
 
 List<String> titles(WidgetTester tester) => [
-  for (final element
-      in find
-          .byWidgetPredicate(
-            (widget) =>
-                widget is ListTile &&
-                widget.title is Text &&
-                ((widget.title! as Text).data?.startsWith('#') ?? false),
-          )
-          .evaluate())
+  for (final element in inSheet(
+    find.byWidgetPredicate(
+      (widget) =>
+          widget is ListTile &&
+          widget.title is Text &&
+          ((widget.title! as Text).data?.startsWith('#') ?? false),
+    ),
+  ).evaluate())
     ((element.widget as ListTile).title! as Text).data!,
 ];

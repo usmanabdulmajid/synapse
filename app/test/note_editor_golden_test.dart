@@ -156,6 +156,15 @@ void main() {
     await repositoryOf(createTestContainer(database))
         .setTagsOn('rows', const ['kitchen', 'home']);
 
+    await seedNote(
+      database,
+      id: 'elsewhere',
+      title: 'Elsewhere',
+      body: 'A note with its own tag.',
+    );
+    await repositoryOf(createTestContainer(database))
+        .setTagsOn('elsewhere', const ['garden']);
+
     await openNote(tester, database, 'rows');
 
     await focusAndRaiseInset(tester);
@@ -166,6 +175,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NoteTagPickerSheet), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(NoteTagPickerSheet),
+        matching: find.text('#garden'),
+      ),
+      findsNothing,
+      reason: "another note's tag must not be a row in this note's sheet",
+    );
     await record(tester, 'note_editor_tag_picker_open.png');
   });
 

@@ -99,7 +99,6 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final onNote = ref.watch(tagsOnNoteProvider(widget.noteId));
-    final library = ref.watch(allTagsProvider);
 
     return SafeArea(
       child: Padding(
@@ -141,7 +140,7 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
                 onSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: SynapseSpacing.md),
-              ..._contents(theme, onNote, library),
+              ..._contents(theme, onNote),
             ],
           ),
         ),
@@ -161,16 +160,11 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
     setState(() {});
   }
 
-  List<Widget> _contents(
-    ThemeData theme,
-    AsyncValue<List<Tag>> onNote,
-    AsyncValue<List<Tag>> library,
-  ) {
+  List<Widget> _contents(ThemeData theme, AsyncValue<List<Tag>> onNote) {
     final onNoteTags = onNote.value;
-    final everyTag = library.value;
 
-    if (onNoteTags == null || everyTag == null) {
-      final error = onNote.error ?? library.error;
+    if (onNoteTags == null) {
+      final error = onNote.error;
       if (error != null) {
         return [
           InlineNotice(
@@ -187,24 +181,23 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
       ];
     }
 
-    final selected = {for (final tag in onNoteTags) tag.name};
     final query = _query.text.trim().toLowerCase();
     final matches = [
-      for (final tag in everyTag)
+      for (final tag in onNoteTags)
         if (query.isEmpty || tag.name.contains(query)) tag,
     ];
 
     final creates =
-        query.isNotEmpty && !everyTag.any((tag) => tag.name == query);
+        query.isNotEmpty && !onNoteTags.any((tag) => tag.name == query);
 
     return [
       if (_failure != null) ...[
         InlineNotice(tone: NoticeTone.error, message: _failure!),
         const SizedBox(height: SynapseSpacing.md),
       ],
-      if (everyTag.isEmpty && !creates)
+      if (onNoteTags.isEmpty && !creates)
         Text(
-          'No tags yet. Type a name above to make the first one.',
+          'No tags on this note yet. Type a name above to add one.',
           style: theme.textTheme.bodyMedium,
         ),
       if (matches.isNotEmpty)
@@ -218,9 +211,6 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
                   contentPadding: EdgeInsets.zero,
                   title: Text('#${tag.name}'),
                   trailing: _detachControl(tag.name, onNoteTags),
-                  onTap: selected.contains(tag.name) || _busy
-                      ? null
-                      : () => _add(tag.name, onNoteTags),
                 ),
             ],
           ),
