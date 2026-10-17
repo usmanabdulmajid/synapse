@@ -140,6 +140,17 @@ final class RichTextBody extends EditorBody {
       final block = blocks[index];
 
       final token = current[index];
+
+      final ownMarker = block.kind == 'image' ? _imageKey(block) : null;
+      if (ownMarker != null &&
+          !token.lines.any((line) => line.marker == ownMarker)) {
+        final above = [
+          for (final line in token.lines)
+            if (line.isMarker) line.marker,
+        ];
+        if (above.isNotEmpty) out.write('${above.join('\n')}\n');
+        continue;
+      }
       if (token.sameAs(
         _blocks[index],
         block.headingLevel,
@@ -494,12 +505,13 @@ _DecodedBlock _decodeBlock(
         return _DecodedBlock(BlockToken(const []), cursor, 0, pending);
       }
       final line = lines[cursor];
-      final id = _embedIdOf(line) ?? '';
+      final id = _embedIdOf(line);
       cursor++;
       return _DecodedBlock(
         BlockToken([
           for (final marker in pending) BlockLine.marker(marker),
-          BlockLine.marker('![image](synapse-attachment:$id)'),
+
+          if (id != null) BlockLine.marker('![image](synapse-attachment:$id)'),
         ]),
         cursor,
         _claimed(lines, cursor - 1),

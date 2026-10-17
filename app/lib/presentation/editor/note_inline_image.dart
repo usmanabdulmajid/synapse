@@ -20,18 +20,31 @@ const Key inlineImageRemoveAction = Key('inline-image-remove');
 final inlineAttachmentProvider =
     Provider.family<AsyncValue<ImageAttachment?>, (String, String)>((ref, key) {
       final (noteId, attachmentId) = key;
-      return ref.watch(attachmentsOnNoteProvider(noteId)).whenData((
-        attachments,
-      ) {
-        for (final outcome in attachments.outcomes) {
-          if (outcome is ShowableAttachment &&
-              outcome.attachment.id == attachmentId) {
-            return outcome.attachment;
-          }
-        }
-        return null;
-      });
+      final attachments = ref.watch(attachmentsOnNoteProvider(noteId));
+      return inlineAttachmentFrom(attachments, attachmentId);
     });
+
+@visibleForTesting
+AsyncValue<ImageAttachment?> inlineAttachmentFrom(
+  AsyncValue<NoteAttachments> attachments,
+  String attachmentId,
+) {
+  for (final outcome
+      in attachments.value?.outcomes ?? const <AttachmentOutcome>[]) {
+    if (outcome is ShowableAttachment &&
+        outcome.attachment.id == attachmentId) {
+      return AsyncData<ImageAttachment?>(outcome.attachment);
+    }
+  }
+  if (attachments.isLoading) return const AsyncLoading<ImageAttachment?>();
+  if (attachments.hasError) {
+    return AsyncError<ImageAttachment?>(
+      attachments.error!,
+      attachments.stackTrace!,
+    );
+  }
+  return const AsyncData<ImageAttachment?>(null);
+}
 
 class InlineAttachmentImage extends ConsumerStatefulWidget {
   const InlineAttachmentImage({
@@ -78,7 +91,7 @@ class _InlineAttachmentImageState extends ConsumerState<InlineAttachmentImage> {
 
       error: (error, _) => InlineNotice(
         tone: NoticeTone.error,
-        message: '$inlineImageMissingMessage: $error',
+        message: 'The image could not be read: $error',
       ),
     );
   }
