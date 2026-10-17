@@ -36,6 +36,18 @@ Finder tagRow(String name) => find.byWidgetPredicate(
 
 Finder removeControl(String name) => find.byTooltip('Remove #$name');
 
+Finder removeControls() => find.byWidgetPredicate(
+  (widget) =>
+      widget is Tooltip && (widget.message?.startsWith('Remove #') ?? false),
+);
+
+Finder tagRows() => find.byWidgetPredicate(
+  (widget) =>
+      widget is ListTile &&
+      widget.title is Text &&
+      ((widget.title! as Text).data?.startsWith('#') ?? false),
+);
+
 Finder anyCheckbox() => find.byWidgetPredicate(
   (widget) => widget is Checkbox || widget is CheckboxListTile,
 );
@@ -229,8 +241,9 @@ void main() {
       );
     });
 
-    testWidgets('an attached row has the control and an unattached one does '
-        'not', (tester) async {
+    testWidgets('every tile carries the control, attached or not', (
+      tester,
+    ) async {
       final database = createTestDatabase();
       addTearDown(database.close);
       await seedNote(database, id: 'probe', title: 'Probe', body: 'A note.');
@@ -242,9 +255,60 @@ void main() {
       await pumpApp(tester, database, initialLocation: '/notes/probe');
       await openFromToolbar(tester);
 
+      expect(inSheet(tagRow('kitchen')), findsOneWidget);
+      expect(inSheet(tagRow('home')), findsOneWidget);
       expect(inSheet(removeControl('kitchen')), findsOneWidget);
-      expect(inSheet(removeControl('home')), findsNothing);
+      expect(inSheet(removeControl('home')), findsOneWidget);
       expect(inSheet(anyCheckbox()), findsNothing);
+
+      expect(inSheet(tagRows()), findsNWidgets(2));
+      expect(
+        inSheet(removeControls()),
+        findsNWidgets(inSheet(tagRows()).evaluate().length),
+      );
+    });
+
+    testWidgets('the control is red on red, at the declared target', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedPair(database);
+      await seedTags(database, 'probe', ['kitchen']);
+
+      await pumpApp(tester, database, initialLocation: '/notes/probe');
+      await openFromToolbar(tester);
+
+      final control = inSheet(removeControl('kitchen'));
+      expectMinimumTarget(tester, control);
+      expect(
+        tester.getSize(control).width,
+        greaterThanOrEqualTo(SynapseSizing.tapTargetMin),
+      );
+      expect(
+        tester.getSize(control).height,
+        greaterThanOrEqualTo(SynapseSizing.tapTargetMin),
+      );
+
+      final colors = Theme.of(tester.element(control))
+          .extension<SynapseColors>()!;
+      final mark = tester.widget<Container>(
+        find.descendant(of: control, matching: find.byType(Container)),
+      );
+      expect(mark.constraints?.maxWidth, SynapseSizing.controlSm);
+      final decoration = mark.decoration! as BoxDecoration;
+      expect(decoration.shape, BoxShape.circle);
+      expect(decoration.color, colors.surfaceSoft);
+      expect(decoration.border, isA<Border>());
+      final border = decoration.border! as Border;
+      expect(border.top.color, colors.error);
+      expect(border.top.width, 1, reason: 'a one-pixel outline, not a fill');
+
+      final glyph = tester.widget<Icon>(
+        find.descendant(of: control, matching: find.byIcon(LucideIcons.minus)),
+      );
+      expect(glyph.color, colors.error);
+      expect(glyph.size, SynapseSizing.glyphSm);
     });
   });
 
@@ -259,7 +323,8 @@ void main() {
       await openFromToolbar(tester);
 
       expect(await storedTags(database, 'probe'), isEmpty);
-      expect(inSheet(removeControl('kitchen')), findsNothing);
+
+      expect(inSheet(removeControl('kitchen')), findsOneWidget);
 
       await tester.tap(inSheet(find.text('#kitchen')));
       await settleWrite(tester);
@@ -297,7 +362,27 @@ void main() {
       expect(await storedCollection(database), ['kitchen']);
 
       expect(inSheet(tagRow('kitchen')), findsOneWidget);
-      expect(inSheet(removeControl('kitchen')), findsNothing);
+      expect(inSheet(removeControl('kitchen')), findsOneWidget);
+    });
+
+    testWidgets('the control on an unattached tile detaches nothing', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedPair(database);
+
+      await pumpApp(tester, database, initialLocation: '/notes/probe');
+      await openFromToolbar(tester);
+
+      expect(inSheet(removeControl('kitchen')), findsOneWidget);
+      await tester.tap(inSheet(removeControl('kitchen')));
+      await settleWrite(tester);
+
+      expect(await storedTags(database, 'probe'), isEmpty);
+      expect(await storedTags(database, 'other'), ['kitchen']);
+      expect(await storedCollection(database), ['kitchen']);
+      expect(inSheet(tagRow('kitchen')), findsOneWidget);
     });
 
     testWidgets('the last holder detaches and the name leaves the collection', (
@@ -434,7 +519,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(tagRow('kitchen'), findsOneWidget);
-      expect(removeControl('kitchen'), findsNothing);
+
+      expect(removeControl('kitchen'), findsOneWidget);
     });
 
     testWidgets('a failed removal is reported and changes nothing', (

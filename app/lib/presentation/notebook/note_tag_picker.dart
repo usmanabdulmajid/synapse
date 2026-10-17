@@ -68,6 +68,33 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
 
   void _close() => Navigator.of(context).maybePop();
 
+  Widget _detachControl(String name, List<Tag> onNote) {
+    final colors = context.synapseColors;
+    return SizedBox(
+      width: SynapseSizing.tapTargetMin,
+      height: SynapseSizing.tapTargetMin,
+      child: IconButton(
+        onPressed: _busy ? null : () => _remove(name, onNote),
+        padding: EdgeInsets.zero,
+        tooltip: 'Remove #$name',
+        icon: Container(
+          width: SynapseSizing.controlSm,
+          height: SynapseSizing.controlSm,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: colors.surfaceSoft,
+            border: Border.all(color: colors.error),
+          ),
+          child: Icon(
+            LucideIcons.minus,
+            size: SynapseSizing.glyphSm,
+            color: colors.error,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -190,23 +217,7 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text('#${tag.name}'),
-                  trailing: selected.contains(tag.name)
-                      ? SizedBox(
-                          width: SynapseSizing.tapTargetMin,
-                          height: SynapseSizing.tapTargetMin,
-                          child: IconButton(
-                            onPressed: _busy
-                                ? null
-                                : () => _remove(tag.name, onNoteTags),
-                            padding: EdgeInsets.zero,
-                            tooltip: 'Remove #${tag.name}',
-                            icon: const Icon(
-                              LucideIcons.minus,
-                              size: SynapseSizing.glyphSm,
-                            ),
-                          ),
-                        )
-                      : null,
+                  trailing: _detachControl(tag.name, onNoteTags),
                   onTap: selected.contains(tag.name) || _busy
                       ? null
                       : () => _add(tag.name, onNoteTags),
