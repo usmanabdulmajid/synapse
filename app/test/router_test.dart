@@ -18,6 +18,26 @@ void main() {
       );
     });
 
+    test('a note\'s related notes carry the note\'s id', () {
+      expect(
+        resolver.resolve('/notes/house/related'),
+        const RelatedNotesDestination(noteId: 'house'),
+      );
+    });
+
+    test('the related segment changes no existing location', () {
+      expect(resolver.resolve('/notes'), const NotesListDestination());
+      expect(resolver.resolve('/notes/new'), const NewNoteDestination());
+      expect(
+        resolver.resolve('/notes/house'),
+        const NoteDestination(id: 'house'),
+      );
+      expect(resolver.resolve('/ask'), const AskDestination());
+      expect(resolver.resolve('/settings'), const SettingsDestination());
+
+      expect(resolver.resolve('/notes/house/extra'), defaultDestination);
+    });
+
     test('ask is addressable', () {
       expect(resolver.resolve('/ask'), const AskDestination());
     });
@@ -59,6 +79,10 @@ void main() {
     test('every destination knows its own location', () {
       expect(const NotesListDestination().location, '/notes');
       expect(const NoteDestination(id: 'house').location, '/notes/house');
+      expect(
+        const RelatedNotesDestination(noteId: 'house').location,
+        '/notes/house/related',
+      );
       expect(const AskDestination().location, '/ask');
       expect(const SettingsDestination().location, '/settings');
     });
@@ -67,10 +91,23 @@ void main() {
       expect(const NoteDestination(id: 'a b').location, '/notes/a%20b');
     });
 
+    test('the related address encodes the id in the same position', () {
+      expect(
+        const RelatedNotesDestination(noteId: 'a b').location,
+        '/notes/a%20b/related',
+      );
+      expect(
+        resolver.resolve('/notes/a%20b/related'),
+        const RelatedNotesDestination(noteId: 'a b'),
+      );
+    });
+
     test('a resolved location round-trips to the same destination', () {
       const destinations = [
         NotesListDestination(),
         NoteDestination(id: 'house'),
+        RelatedNotesDestination(noteId: 'house'),
+        RelatedNotesDestination(noteId: 'a b'),
         AskDestination(),
         SettingsDestination(),
       ];
@@ -83,6 +120,8 @@ void main() {
   group('known locations', () {
     test('the resolver knows what it can address', () {
       expect(resolver.isKnown('/notes/house'), isTrue);
+
+      expect(resolver.isKnown('/notes/house/related'), isTrue);
       expect(resolver.isKnown('/does-not-exist'), isFalse);
     });
 

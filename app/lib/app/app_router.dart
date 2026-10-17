@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../presentation/ask/ask_screen.dart';
 import '../presentation/editor/note_editor_screen.dart';
+import '../presentation/notebook/related_notes_screen.dart';
 import '../presentation/notes/notes_screen.dart';
 import '../presentation/settings/settings_screen.dart';
 import '../presentation/shell/home_screen.dart';
@@ -69,6 +70,13 @@ SynapseRouter createAppRouter({String? initialLocation}) {
         path: '/notes/$newNoteSegment',
         builder: (context, state) =>
             const NoteEditorScreen(noteId: newNoteSegment),
+      ),
+
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/notes/:id/related',
+        builder: (context, state) =>
+            RelatedNotesScreen(noteId: state.pathParameters['id']!),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,

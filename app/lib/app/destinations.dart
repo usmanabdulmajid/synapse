@@ -48,6 +48,28 @@ class NoteDestination extends Destination {
   String toString() => 'NoteDestination($id)';
 }
 
+class RelatedNotesDestination extends Destination {
+  const RelatedNotesDestination({required this.noteId});
+
+  final String noteId;
+
+  @override
+  String get location => '/notes/${Uri.encodeComponent(noteId)}/related';
+
+  @override
+  String get displayTitle => 'Related notes';
+
+  @override
+  bool operator ==(Object other) =>
+      other is RelatedNotesDestination && other.noteId == noteId;
+
+  @override
+  int get hashCode => Object.hash(RelatedNotesDestination, noteId);
+
+  @override
+  String toString() => 'RelatedNotesDestination($noteId)';
+}
+
 class NewNoteDestination extends Destination {
   const NewNoteDestination();
 
@@ -156,6 +178,8 @@ class RouteResolver {
       [] => defaultDestination,
       ['notes'] => const NotesListDestination(),
       ['notes', NewNoteDestination.segment] => const NewNoteDestination(),
+
+      ['notes', final id, 'related'] => RelatedNotesDestination(noteId: id),
       ['notes', final id] => NoteDestination(id: id),
       ['ask'] => const AskDestination(),
       ['settings'] => const SettingsDestination(),

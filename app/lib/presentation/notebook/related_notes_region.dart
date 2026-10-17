@@ -20,28 +20,16 @@ class RelatedNotesRegion extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final related = ref.watch(relatedNotesProvider(noteId));
     final notes = ref.watch(notesProvider).value ?? const <Note>[];
     final titles = <String, String>{
       for (final note in notes) note.id: note.displayTitle,
     };
 
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      label: 'Related notes',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ExcludeSemantics(
-            child: Text('Related notes', style: theme.textTheme.titleSmall),
-          ),
-          const SizedBox(height: SynapseSpacing.sm),
-          _RegionBody(related: related, titles: titles),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [_RegionBody(related: related, titles: titles)],
     );
   }
 }

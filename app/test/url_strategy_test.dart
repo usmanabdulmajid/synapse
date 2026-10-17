@@ -10,6 +10,10 @@ void main() {
       expect(const NotesListDestination().displayTitle, 'Notes');
       expect(const NewNoteDestination().displayTitle, 'New note');
       expect(const NoteDestination(id: 'house').displayTitle, 'Note');
+      expect(
+        const RelatedNotesDestination(noteId: 'house').displayTitle,
+        'Related notes',
+      );
       expect(const AskDestination().displayTitle, 'Ask');
       expect(const SettingsDestination().displayTitle, 'Settings');
     });
@@ -21,6 +25,11 @@ void main() {
       expect(
         pageTitleFor(const NoteDestination(id: 'house')),
         'Note · Synapse',
+      );
+
+      expect(
+        pageTitleFor(const RelatedNotesDestination(noteId: 'house')),
+        'Related notes · Synapse',
       );
     });
 

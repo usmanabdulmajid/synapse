@@ -386,8 +386,8 @@ void main() {
     });
   });
 
-  group('the region is announced', () {
-    testWidgets('it is named, and each entry is announced by its note title', (
+  group('the region is announced through its entries', () {
+    testWidgets('each entry is its own node, and the region adds no name', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -403,8 +403,13 @@ void main() {
       await pumpApp(tester, database, initialLocation: '/notes/$readId');
       await revealRelatedNotes(tester);
 
-      final regionData = tester.getSemantics(region()).getSemanticsData();
-      expect(regionData.label, 'Related notes');
+      expect(
+        find.descendant(
+          of: region(),
+          matching: find.bySemanticsLabel('Related notes'),
+        ),
+        findsNothing,
+      );
 
       final entry = find.descendant(
         of: region(),
@@ -424,13 +429,7 @@ void main() {
           .getSemanticsData();
       expect(duplicateData.label, '$duplicateTitle\n$nearDuplicateLabel');
 
-      expect(
-        find.descendant(
-          of: region(),
-          matching: find.bySemanticsLabel('Related notes'),
-        ),
-        findsOneWidget,
-      );
+      expect(find.bySemanticsLabel('Related notes'), findsWidgets);
       handle.dispose();
     });
   });
