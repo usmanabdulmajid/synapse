@@ -140,7 +140,11 @@ void main() {
         reason: 'the tag summary is a count, not an add control',
       );
 
-      await expectControl(tester, find.byKey(relatedNotesRow), 'Related notes');
+      await expectControl(
+        tester,
+        find.byKey(seeRelatedNotesButton),
+        'See related notes',
+      );
 
       await focusAndRaiseKeyboard(tester);
 
@@ -195,7 +199,7 @@ void main() {
       final overflow = tester.getSemantics(find.byTooltip('More note actions'));
 
       final tag = tester.getSemantics(find.text('1 tag'));
-      final related = tester.getSemantics(find.byKey(relatedNotesRow));
+      final related = tester.getSemantics(find.byKey(seeRelatedNotesButton));
 
       final order = semanticsNodes(tester);
       int position(SemanticsNode node) =>
@@ -223,8 +227,8 @@ void main() {
         tagAt,
         lessThan(relatedAt),
         reason:
-            'the page offers the metadata row\'s count before `Related notes` '
-            'below it',
+            'the page offers the metadata row\'s count before `See related '
+            'notes` below it',
       );
 
       expect(
@@ -239,17 +243,19 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('the indexing indicator is named without being a target', (
+    testWidgets('the indexing indicator is no longer drawn (ticket 0082)', (
       tester,
     ) async {
       usePhoneScreen(tester);
       final semantics = tester.ensureSemantics();
       final database = createTestDatabase();
       addTearDown(database.close);
-      await seedTagged(database, 'probe', const []);
+      await seedTagged(database, 'probe', const ['kitchen']);
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
       await tester.pumpAndSettle();
+
+      expect(find.text('1 tag'), findsOneWidget);
 
       final indicator = find.byWidgetPredicate(
         (widget) =>
@@ -260,8 +266,8 @@ void main() {
       );
       expect(
         indicator,
-        findsOneWidget,
-        reason: 'the indexing status is still announced rather than hidden',
+        findsNothing,
+        reason: 'the embedding-pipeline status is no longer surfaced here',
       );
 
       semantics.dispose();
@@ -277,7 +283,7 @@ void main() {
               (widget.message?.contains('awaiting embedding') ?? false),
     );
 
-    testWidgets('at 2× the row does not overflow and the indicator is on screen', (
+    testWidgets('at 2× the row does not overflow and the count is on screen', (
       tester,
     ) async {
       usePhoneScreen(tester);
@@ -312,52 +318,51 @@ void main() {
         findsNothing,
         reason: 'the image count is gone at every scale, 2× included',
       );
+      expect(
+        indicator,
+        findsNothing,
+        reason: 'the embedding-pipeline status is no longer surfaced at 2×',
+      );
 
       expect(
         overflow,
         isNull,
         reason:
-            'the metadata row overflowed at 2×: $overflow. The two children fit '
-            'on one line at this scale, and only wrap above the measured '
-            'boundary',
+            'the metadata row overflowed at 2×: $overflow. Its one remaining '
+            'child fits on the line by a wide margin',
       );
 
-      expect(
-        indicator,
-        findsOneWidget,
-        reason: 'the indexing indicator is still drawn at 2×',
-      );
-      final indicatorRect = tester.getRect(indicator);
+      final countRect = tester.getRect(find.text('2 tags'));
       final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
       expect(
-        indicatorRect.left,
+        countRect.left,
         greaterThanOrEqualTo(0),
-        reason: 'the indicator starts at ${indicatorRect.left}, off the left',
+        reason: 'the count starts at ${countRect.left}, off the left',
       );
       expect(
-        indicatorRect.right,
+        countRect.right,
         lessThanOrEqualTo(screen.width),
         reason:
-            'the indicator ends at ${indicatorRect.right} on a '
+            'the count ends at ${countRect.right} on a '
             '${screen.width}-pixel screen: it is drawn, but not anywhere a '
             'reader can reach it',
       );
       expect(
-        indicatorRect.top,
+        countRect.top,
         greaterThanOrEqualTo(0),
-        reason: 'the indicator starts at ${indicatorRect.top}, off the top',
+        reason: 'the count starts at ${countRect.top}, off the top',
       );
       expect(
-        indicatorRect.bottom,
+        countRect.bottom,
         lessThanOrEqualTo(screen.height),
         reason:
-            'the indicator ends at ${indicatorRect.bottom} on a '
+            'the count ends at ${countRect.bottom} on a '
             '${screen.height}-pixel screen',
       );
     });
 
     testWidgets(
-      'at 3.2× the row does not overflow and the indicator is on screen',
+      'at 3.2× the row does not overflow and the count is on screen',
       (tester) async {
         usePhoneScreen(tester);
 
@@ -378,35 +383,36 @@ void main() {
           reason: 'the row overflowed at 3.2×: $overflow',
         );
         expect(find.text('2 tags'), findsOneWidget);
-        expect(indicator, findsOneWidget);
+        expect(indicator, findsNothing);
 
-        await tester.ensureVisible(indicator);
+        final count = find.text('2 tags');
+        await tester.ensureVisible(count);
         await tester.pumpAndSettle();
 
-        final indicatorRect = tester.getRect(indicator);
+        final countRect = tester.getRect(count);
         final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
         expect(
-          indicatorRect.left,
+          countRect.left,
           greaterThanOrEqualTo(0),
-          reason: 'the indicator starts at ${indicatorRect.left}, off the left',
+          reason: 'the count starts at ${countRect.left}, off the left',
         );
         expect(
-          indicatorRect.right,
+          countRect.right,
           lessThanOrEqualTo(screen.width),
           reason:
-              'the indicator ends at ${indicatorRect.right} on a '
+              'the count ends at ${countRect.right} on a '
               '${screen.width}-pixel screen, so the row did not keep it on it',
         );
         expect(
-          indicatorRect.top,
+          countRect.top,
           greaterThanOrEqualTo(0),
-          reason: 'the indicator starts at ${indicatorRect.top}, off the top',
+          reason: 'the count starts at ${countRect.top}, off the top',
         );
         expect(
-          indicatorRect.bottom,
+          countRect.bottom,
           lessThanOrEqualTo(screen.height),
           reason:
-              'the indicator ends at ${indicatorRect.bottom} on a '
+              'the count ends at ${countRect.bottom} on a '
               '${screen.height}-pixel screen',
         );
       },

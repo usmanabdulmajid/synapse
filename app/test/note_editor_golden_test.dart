@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
@@ -210,6 +211,7 @@ void main() {
     useGoldenPhone(tester);
     final database = createTestDatabase();
     addTearDown(database.close);
+    final container = createTestContainer(database);
     await seedNote(
       database,
       id: 'rest',
@@ -217,18 +219,32 @@ void main() {
       body: _restBody,
     );
 
+    await repositoryOf(container).setTagsOn('rest', const ['bike', 'chain']);
+    await seedIndexed(container, [note('neighbour', 'Chain wear', _restBody)]);
+
     await openNote(tester, database, 'rest');
     await focusAndRaiseInset(tester);
 
+    final bar = find.byKey(noteEditingToolbar);
+    final strip = find.byKey(noteEditorBottomStrip);
     expect(
-      find.byKey(noteEditingToolbar),
+      bar,
       findsOneWidget,
       reason: 'the image is of the bar, so the bar has to be up in it',
     );
+    expect(
+      strip,
+      findsOneWidget,
+      reason: 'the image is of the strip above the bar, so it has to be up',
+    );
+    expect(find.text('2 tags'), findsOneWidget);
+    expect(find.text('See related notes'), findsOneWidget);
+
+    expect(tester.getRect(strip).bottom, tester.getRect(bar).top);
     await record(tester, 'note_editor_toolbar_simulated_keyboard.png');
   });
 
-  testWidgets('the metadata row at 2× text scale', (tester) async {
+  testWidgets('the tag count at 2× text scale', (tester) async {
     useGoldenPhone(tester);
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -256,19 +272,26 @@ void main() {
           widget is Tooltip &&
               (widget.message?.contains('awaiting embedding') ?? false),
     );
-    expect(indicator, findsOneWidget);
+    expect(
+      indicator,
+      findsNothing,
+      reason:
+          'the embedding-pipeline status is no longer surfaced in the editor',
+    );
     final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
     expect(
-      tester.getRect(indicator).right,
+      tester.getRect(find.text('2 tags')).right,
       lessThanOrEqualTo(screen.width),
       reason:
-          'the indicator is off screen at 2×, so the image would record the '
-          'very defect ticket 0070 exists to remove',
+          'the count is off screen at 2×, so the image would record a row the '
+          'reader cannot read',
     );
     await record(tester, 'note_editor_metadata_large_text.png');
   });
 
-  testWidgets('the related-notes row when one note is close', (tester) async {
+  testWidgets('the See related notes button when one note is close', (
+    tester,
+  ) async {
     useGoldenPhone(tester);
     final database = createTestDatabase();
     addTearDown(database.close);
@@ -282,19 +305,21 @@ void main() {
     await pumpApp(tester, database, initialLocation: '/notes/$readId');
     await tester.pumpAndSettle();
 
-    final row = find.byKey(relatedNotesRow);
+    final control = find.byKey(seeRelatedNotesButton);
     expect(
-      row,
+      control,
       findsOneWidget,
-      reason: 'the image is of the row, so the row has to be in it',
+      reason: 'the image is of the button, so the button has to be in it',
     );
+    expect(find.text('See related notes'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.chevron_right), findsNothing);
     expect(
-      tester.getRect(row).bottom,
+      tester.getRect(control).bottom,
       lessThanOrEqualTo(_phoneHeight),
-      reason: 'the row starts below the fold, so the image would not show it',
+      reason: 'the button is below the fold, so the image would not show it',
     );
 
     expect(find.byType(NoteCard), findsNothing);
-    await record(tester, 'note_editor_related_row.png');
+    await record(tester, 'note_editor_related_button.png');
   });
 }

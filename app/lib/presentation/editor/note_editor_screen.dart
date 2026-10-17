@@ -30,7 +30,9 @@ const Key noteBodyField = Key('note-body');
 
 const Key saveStatusNotice = Key('note-save-status');
 
-const Key relatedNotesRow = Key('related-notes-row');
+const Key seeRelatedNotesButton = Key('see-related-notes-button');
+
+const Key noteEditorBottomStrip = Key('note-editor-bottom-strip');
 
 sealed class SaveOutcome {
   const factory SaveOutcome.saved() = NoteSaved;
@@ -524,6 +526,8 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
 
   final GlobalKey _toolbarKey = GlobalKey();
 
+  final GlobalKey _stripKey = GlobalKey();
+
   bool _keyboardUp = false;
 
   final ScrollController _editorScroll = ScrollController();
@@ -624,8 +628,11 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
 
     final media = MediaQueryData.fromView(View.of(context));
 
+    final stripBox = _stripKey.currentContext?.findRenderObject();
     final toolbarBox = _toolbarKey.currentContext?.findRenderObject();
-    final visibleBottom = toolbarBox is RenderBox && toolbarBox.hasSize
+    final visibleBottom = stripBox is RenderBox && stripBox.hasSize
+        ? stripBox.localToGlobal(Offset.zero).dy
+        : toolbarBox is RenderBox && toolbarBox.hasSize
         ? toolbarBox.localToGlobal(Offset.zero).dy
         : media.size.height - media.viewInsets.bottom;
 
@@ -730,7 +737,11 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     return Column(
       children: [
         Expanded(child: _page(context, bodyStyle)),
-        if (_showsToolbar)
+        if (_showsToolbar) ...[
+          KeyedSubtree(
+            key: _stripKey,
+            child: _EditorBottomStrip(noteId: widget.noteId),
+          ),
           NoteEditingToolbar(
             key: _toolbarKey,
 
@@ -750,6 +761,7 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
 
             onTags: widget.onTags,
           ),
+        ],
       ],
     );
   }
@@ -851,11 +863,7 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
           ],
           const SizedBox(height: SynapseSpacing.md),
 
-          _NoteMetadataRow(noteId: widget.noteId),
-
-          const SizedBox(height: SynapseSpacing.md),
-
-          _RelatedNotesRow(noteId: widget.noteId),
+          if (!_showsToolbar) _NoteFooter(noteId: widget.noteId),
         ],
       ),
     );
@@ -1194,129 +1202,114 @@ class _EditorMessage extends StatelessWidget {
   }
 }
 
-class _NoteMetadataRow extends ConsumerWidget {
-  const _NoteMetadataRow({required this.noteId});
+bool _hasRelatedNotes(WidgetRef ref, String noteId) {
+  final related = ref.watch(relatedNotesProvider(noteId));
+  if (related.hasError) return false;
+  final notes = related.value;
+  return notes != null && notes.isNotEmpty;
+}
 
-  final String noteId;
+class _TagCount extends StatelessWidget {
+  const _TagCount({required this.count});
 
-  Widget _tagCount(BuildContext context, int count) {
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
     if (count == 0) return const SizedBox.shrink();
     return Text(
       '$count tag${count == 1 ? '' : 's'}',
       style: Theme.of(context).textTheme.labelSmall,
     );
   }
+}
 
-  Widget get _indicator => const _IndexIndicator();
+class _SeeRelatedNotesButton extends StatelessWidget {
+  const _SeeRelatedNotesButton({required this.noteId});
 
-  Widget _singleLine(BuildContext context, int count) => Row(
-    children: [
-      if (count > 0) ...[
-        _tagCount(context, count),
-        const SizedBox(width: SynapseSpacing.sm),
-      ],
-      const Spacer(),
-      _indicator,
-    ],
-  );
+  final String noteId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tags = ref.watch(tagsOnNoteProvider(noteId));
-    final count = tags.value?.length ?? 0;
+  Widget build(BuildContext context) {
+    return TextButton(
+      key: seeRelatedNotesButton,
+      onPressed: () =>
+          context.push(RelatedNotesDestination(noteId: noteId).location),
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: SynapseSizing.tapTargetMin),
-      child: _singleLine(context, count),
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, SynapseSizing.tapTargetMin),
+        alignment: AlignmentDirectional.centerStart,
+      ),
+      child: const Text('See related notes'),
     );
   }
 }
 
-class _IndexIndicator extends ConsumerWidget {
-  const _IndexIndicator();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final pending = ref.watch(pendingIndexCountProvider);
-    final colors = context.synapseColors;
-
-    return pending.maybeWhen(
-      data: (count) => Tooltip(
-        message: count == 0
-            ? 'Indexed — searchable by meaning'
-            : '$count passage${count == 1 ? '' : 's'} awaiting embedding',
-        child: Icon(
-          count == 0 ? LucideIcons.circle_check : LucideIcons.refresh_cw,
-          size: SynapseSizing.glyphSm,
-          color: count == 0 ? colors.primary : colors.onSurfaceVariant,
-        ),
-      ),
-      orElse: () => const SizedBox(
-        width: SynapseSizing.glyphSm,
-        height: SynapseSizing.glyphSm,
-      ),
-    );
-  }
-}
-
-class _RelatedNotesRow extends ConsumerWidget {
-  const _RelatedNotesRow({required this.noteId});
+class _NoteFooter extends ConsumerWidget {
+  const _NoteFooter({required this.noteId});
 
   final String noteId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final related = ref.watch(relatedNotesProvider(noteId));
+    final count = ref.watch(tagsOnNoteProvider(noteId)).value?.length ?? 0;
+    final related = _hasRelatedNotes(ref, noteId);
+    if (count == 0 && !related) return const SizedBox.shrink();
 
-    if (related.hasError) return const SizedBox.shrink();
-    final notes = related.value;
-
-    if (notes == null || notes.isEmpty) return const SizedBox.shrink();
-
-    void open() =>
-        context.push(RelatedNotesDestination(noteId: noteId).location);
-
-    final theme = Theme.of(context);
-    final foreground = context.synapseColors.primary;
-
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: SynapseSizing.tapTargetMin,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (count > 0)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _TagCount(count: count),
           ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: open,
-              child: Padding(
-                key: relatedNotesRow,
-                padding: const EdgeInsets.symmetric(
-                  vertical: SynapseSpacing.sm,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Related notes',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: foreground,
-                        ),
-                      ),
-                    ),
+        if (count > 0 && related) const SizedBox(height: SynapseSpacing.md),
+        if (related)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _SeeRelatedNotesButton(noteId: noteId),
+          ),
+      ],
+    );
+  }
+}
 
-                    ExcludeSemantics(
-                      child: Icon(
-                        LucideIcons.chevron_right,
-                        size: SynapseSizing.glyphMd,
-                        color: foreground,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+class _EditorBottomStrip extends ConsumerWidget {
+  const _EditorBottomStrip({required this.noteId});
+
+  final String noteId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(tagsOnNoteProvider(noteId)).value?.length ?? 0;
+    final related = _hasRelatedNotes(ref, noteId);
+
+    if (count == 0 && !related) {
+      return const SizedBox.shrink(key: noteEditorBottomStrip);
+    }
+
+    return ColoredBox(
+      key: noteEditorBottomStrip,
+
+      color: context.synapseColors.canvas,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: SynapseSpacing.lg,
+          vertical: SynapseSpacing.sm,
+        ),
+
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.start,
+            spacing: SynapseSpacing.md,
+            runSpacing: SynapseSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (count > 0) _TagCount(count: count),
+              if (related) _SeeRelatedNotesButton(noteId: noteId),
+            ],
           ),
         ),
       ),

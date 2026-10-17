@@ -65,13 +65,13 @@ Future<void> seedIndexed(ProviderContainer container, List<Note> notes) async {
 }
 
 Future<void> revealRelatedNotes(WidgetTester tester) async {
-  await tester.tap(find.byKey(relatedNotesRow));
+  await tester.tap(find.byKey(seeRelatedNotesButton));
   await tester.pumpAndSettle();
   expect(
     find.byType(RelatedNotesScreen),
     findsOneWidget,
     reason:
-        'the row did not open the screen, so the rest of this file would '
+        'the button did not open the screen, so the rest of this file would '
         'be asserting about the editor',
   );
 }

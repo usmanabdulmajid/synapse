@@ -29,7 +29,7 @@ import 'related_notes_screen_test.dart'
 import 'support/note_body.dart';
 import 'support/test_harness.dart';
 
-Finder row() => find.byKey(relatedNotesRow);
+Finder button() => find.byKey(seeRelatedNotesButton);
 
 String locationOf(WidgetTester tester) =>
     GoRouter.of(tester.element(find.byType(RelatedNotesScreen)))
@@ -38,9 +38,11 @@ String locationOf(WidgetTester tester) =>
         .last
         .matchedLocation;
 
+const String buttonLabel = 'See related notes';
+
 void main() {
-  group('the row is drawn only when there is something to open', () {
-    testWidgets('no related notes: no row, no label, no chevron, no cards', (
+  group('the button is drawn only when there is something to open', () {
+    testWidgets('no related notes: no button, no label, no chevron, no cards', (
       tester,
     ) async {
       final database = createTestDatabase();
@@ -55,15 +57,15 @@ void main() {
       await pumpApp(tester, database, initialLocation: '/notes/$distantId');
       await tester.pumpAndSettle();
 
-      expect(row(), findsNothing);
-      expect(find.text('Related notes'), findsNothing);
+      expect(button(), findsNothing);
+      expect(find.text(buttonLabel), findsNothing);
       expect(find.byIcon(LucideIcons.chevron_right), findsNothing);
       expect(find.byType(RelatedNotesRegion), findsNothing);
       expect(find.byType(NoteCard), findsNothing);
     });
 
     testWidgets(
-      'one related note: the row, the label, a right chevron — no cards',
+      'one related note: the button, that exact label, no chevron — no cards',
       (tester) async {
         final database = createTestDatabase();
         addTearDown(database.close);
@@ -76,35 +78,35 @@ void main() {
         await pumpApp(tester, database, initialLocation: '/notes/$readId');
         await tester.pumpAndSettle();
 
-        expect(row(), findsOneWidget);
+        expect(button(), findsOneWidget);
 
         final labels = tester
             .widgetList<Text>(
-              find.descendant(of: row(), matching: find.byType(Text)),
+              find.descendant(of: button(), matching: find.byType(Text)),
             )
             .map((text) => text.data)
             .toList();
-        expect(labels, ['Related notes']);
+        expect(labels, [buttonLabel]);
 
         expect(
           find.descendant(
-            of: row(),
+            of: button(),
             matching: find.textContaining(RegExp(r'\d')),
           ),
           findsNothing,
         );
 
-        final chevron = tester.widget<Icon>(
-          find.descendant(of: row(), matching: find.byType(Icon)),
+        expect(
+          find.descendant(of: button(), matching: find.byType(Icon)),
+          findsNothing,
         );
-        expect(chevron.icon, LucideIcons.chevron_right);
 
         expect(find.byType(RelatedNotesRegion), findsNothing);
         expect(find.byType(NoteCard), findsNothing);
       },
     );
 
-    testWidgets('loading: the row is absent while the passages are read', (
+    testWidgets('loading: the button is absent while the passages are read', (
       tester,
     ) async {
       final database = createTestDatabase();
@@ -120,12 +122,12 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(row(), findsNothing);
-      expect(find.text('Related notes'), findsNothing);
+      expect(button(), findsNothing);
+      expect(find.text(buttonLabel), findsNothing);
       expect(find.byType(RelatedNotesRegion), findsNothing);
     });
 
-    testWidgets('failure: the row is absent when the index cannot be read', (
+    testWidgets('failure: the button is absent when the index cannot be read', (
       tester,
     ) async {
       final database = createTestDatabase();
@@ -141,13 +143,13 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(row(), findsNothing);
-      expect(find.text('Related notes'), findsNothing);
+      expect(button(), findsNothing);
+      expect(find.text(buttonLabel), findsNothing);
       expect(find.byType(RelatedNotesRegion), findsNothing);
     });
   });
 
-  group('the row opens the screen for the note it describes', () {
+  group('the button opens the screen for the note it describes', () {
     testWidgets(
       'the destination and the subject are the note the editor showed',
       (tester) async {
@@ -163,7 +165,7 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.tap(
-          find.descendant(of: row(), matching: find.text('Related notes')),
+          find.descendant(of: button(), matching: find.text(buttonLabel)),
         );
         await tester.pumpAndSettle();
 
@@ -209,7 +211,7 @@ void main() {
         );
 
         await tester.tap(
-          find.descendant(of: row(), matching: find.text('Related notes')),
+          find.descendant(of: button(), matching: find.text(buttonLabel)),
         );
         await tester.pumpAndSettle();
         expect(find.byType(RelatedNotesScreen), findsOneWidget);
@@ -218,14 +220,14 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(RelatedNotesScreen), findsNothing);
-        expect(row(), findsOneWidget);
+        expect(button(), findsOneWidget);
 
         expect(bodyText(tester), typed);
       },
     );
   });
 
-  group('the row is one announced control', () {
+  group('the button is one announced control', () {
     testWidgets('one node, named, with a target at the declared floor', (
       tester,
     ) async {
@@ -241,43 +243,43 @@ void main() {
       await pumpApp(tester, database, initialLocation: '/notes/$readId');
       await tester.pumpAndSettle();
 
-      final node = tester.getSemantics(row());
+      final node = tester.getSemantics(button());
       final data = node.getSemanticsData();
-      expect(data.label, 'Related notes');
+      expect(data.label, buttonLabel);
       expect(data.hasAction(SemanticsAction.tap), isTrue);
       expect(
         data.flagsCollection.isButton,
         isTrue,
-        reason: 'the row is a control, not a label that happens to be tapable',
+        reason: 'the label is a control, not a sentence that happens to be red',
       );
 
       expect(
         node.childrenCount,
         0,
-        reason: 'the chevron or the label announced itself as a second node',
+        reason: 'the label announced itself as a second node',
       );
-      expect(find.bySemanticsLabel('Related notes'), findsOneWidget);
+      expect(find.bySemanticsLabel(buttonLabel), findsOneWidget);
 
-      final size = tester.getSize(row());
+      final size = tester.getSize(button());
       expect(
         size.height,
         greaterThanOrEqualTo(SynapseSizing.tapTargetMin),
         reason:
-            'the row is ${size.height} tall, below the declared '
+            'the button is ${size.height} tall, below the declared '
             '${SynapseSizing.tapTargetMin}',
       );
       expect(
         size.width,
         greaterThanOrEqualTo(SynapseSizing.tapTargetMin),
         reason:
-            'the row is ${size.width} wide, below the declared '
+            'the button is ${size.width} wide, below the declared '
             '${SynapseSizing.tapTargetMin}',
       );
 
       expect(
         size.width,
-        tester.getSize(editorBodyField()).width,
-        reason: 'the tappable box is narrower than the row it draws',
+        lessThanOrEqualTo(tester.getSize(editorBodyField()).width),
+        reason: 'the button is wider than the page it sits on',
       );
       handle.dispose();
     });
