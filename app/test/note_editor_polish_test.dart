@@ -1,0 +1,388 @@
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:synapse_app/data/app_database.dart';
+import 'package:synapse_app/design/design.dart';
+import 'package:synapse_app/presentation/editor/note_editing_toolbar.dart';
+import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
+import 'package:synapse_app/presentation/notebook/note_tag_picker.dart';
+
+import 'note_editor_keyboard_inset_test.dart' show usePhoneScreen;
+import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbarKey;
+import 'notes_flow_test.dart' show cardTitled, editorBodyField, seedNote;
+import 'support/accessibility.dart';
+import 'support/note_body.dart';
+import 'support/test_harness.dart';
+
+const String _body =
+    'The spare key is under the third flowerpot.\n'
+    '\n'
+    'The boiler is serviced every autumn.';
+
+Future<void> seedTagged(
+  AppDatabase database,
+  String id,
+  List<String> names,
+) async {
+  await seedNote(database, id: id, title: 'Probe note', body: _body);
+  await repositoryOf(createTestContainer(database)).setTagsOn(id, names);
+}
+
+Finder tagRowControl(String label) =>
+    find.ancestor(of: find.text(label), matching: find.byType(TextButton));
+
+Future<void> expectControl(
+  WidgetTester tester,
+  Finder control,
+  String name, {
+  bool reachable = true,
+}) async {
+  expectAnnounced(tester, control, name);
+  if (reachable) await expectFocusable(tester, control);
+  final size = tester.getSize(control);
+  expect(
+    size.width,
+    greaterThanOrEqualTo(SynapseSizing.tapTargetMin),
+    reason:
+        '"$name" is ${size.width} wide, below the declared '
+        '${SynapseSizing.tapTargetMin}',
+  );
+  expect(
+    size.height,
+    greaterThanOrEqualTo(SynapseSizing.tapTargetMin),
+    reason:
+        '"$name" is ${size.height} tall, below the declared '
+        '${SynapseSizing.tapTargetMin}',
+  );
+}
+
+List<SemanticsNode> tappableNodes(WidgetTester tester) {
+  SemanticsNode? root;
+  for (final view in tester.binding.renderViews) {
+    root = view.owner?.semanticsOwner?.rootSemanticsNode;
+    if (root != null) break;
+  }
+  expect(root, isNotNull, reason: 'there is no semantics tree to read');
+  final found = <SemanticsNode>[];
+  void visit(SemanticsNode node) {
+    if (node.getSemanticsData().hasAction(SemanticsAction.tap)) {
+      found.add(node);
+    }
+    node.visitChildren((child) {
+      visit(child);
+      return true;
+    });
+  }
+
+  visit(root!);
+  return found;
+}
+
+void expectDisposed(ChangeNotifier notifier, String what) {
+  expect(
+    () => notifier.addListener(() {}),
+    throwsA(isA<FlutterError>()),
+    reason:
+        '$what is still usable after the editor closed, so it was not disposed',
+  );
+}
+
+void main() {
+  group('every control the editor draws', () {
+    testWidgets('is named, reachable and at least the declared target', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final semantics = tester.ensureSemantics();
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedTagged(database, 'probe', const ['kitchen', 'home']);
+
+      await pumpApp(tester, database, initialLocation: '/notes/probe');
+      await tester.pumpAndSettle();
+
+      await expectControl(tester, tagRowControl('2 tags'), '2 tags');
+
+      await expectControl(
+        tester,
+        tagRowControl('Related notes'),
+        'Related notes',
+      );
+
+      await tester.tap(tagRowControl('2 tags'));
+      await tester.pumpAndSettle();
+      await expectControl(tester, tagRowControl('Add'), 'Add');
+
+      await expectControl(tester, tagRowControl('Add image'), 'Add image');
+
+      await tester.tap(tagRowControl('Add'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NoteTagPickerSheet), findsOneWidget);
+      await expectControl(
+        tester,
+        find.byTooltip('Close the tag picker'),
+        'Close the tag picker',
+      );
+      await expectControl(
+        tester,
+        find.widgetWithText(CheckboxListTile, '#kitchen'),
+        '#kitchen',
+      );
+
+      await tester.tap(find.byTooltip('Close the tag picker'));
+      await tester.pumpAndSettle();
+
+      await focusAndRaiseKeyboard(tester);
+      for (final name in const [
+        'Checklist',
+        'Bulleted list',
+        'Image',
+        'Tags',
+        'More formatting',
+      ]) {
+        await expectControl(tester, toolbarKey(name), name, reachable: false);
+      }
+
+      semantics.dispose();
+    });
+
+    testWidgets('the three controls below the declared target are recorded', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final semantics = tester.ensureSemantics();
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedTagged(database, 'probe', const ['kitchen']);
+
+      await pumpApp(tester, database, initialLocation: '/notes/probe');
+      await tester.pumpAndSettle();
+
+      expectAnnounced(tester, find.byTooltip('Close note'), 'Close note');
+      await expectFocusable(tester, find.byTooltip('Close note'));
+      expect(
+        tester.getSize(find.byTooltip('Close note')),
+        const Size(40, 40),
+        reason:
+            'Close note measured 40×40 — Material\'s IconButton default — where '
+            'the app declares SynapseSizing.tapTargetMin = '
+            '${SynapseSizing.tapTargetMin}; this is the recorded shortfall, not '
+            'a passing target',
+      );
+      expect(
+        tester.getSize(find.byTooltip('More note actions')),
+        const Size(40, 40),
+        reason:
+            'More note actions measured 40×40, below the declared '
+            '${SynapseSizing.tapTargetMin}',
+      );
+      await tester.tap(tagRowControl('1 tag'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byTooltip('Remove the tag kitchen')).height,
+        36,
+        reason:
+            'a tag chip is 36 tall, below the declared '
+            '${SynapseSizing.tapTargetMin}; its width is fine, its height is not',
+      );
+
+      semantics.dispose();
+    });
+
+    testWidgets('the reading order within each region matches the page', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final semantics = tester.ensureSemantics();
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedTagged(database, 'probe', const ['kitchen']);
+
+      await pumpApp(tester, database, initialLocation: '/notes/probe');
+      await tester.pumpAndSettle();
+
+      final close = tester.getSemantics(find.byTooltip('Close note'));
+      final overflow = tester.getSemantics(find.byTooltip('More note actions'));
+      final tag = tester.getSemantics(tagRowControl('1 tag'));
+      final related = tester.getSemantics(tagRowControl('Related notes'));
+
+      final order = tappableNodes(tester);
+      int position(SemanticsNode node) =>
+          order.indexWhere((candidate) => candidate.id == node.id);
+      final closeAt = position(close);
+      final overflowAt = position(overflow);
+      final tagAt = position(tag);
+      final relatedAt = position(related);
+      expect(
+        [closeAt, overflowAt, tagAt, relatedAt],
+        isNot(contains(-1)),
+        reason:
+            'a control drawn on the page is not in the semantics tree at all, '
+            'so a reader cannot reach it: positions '
+            '[$closeAt, $overflowAt, $tagAt, $relatedAt] in a tree of '
+            '${order.length} tappable nodes',
+      );
+
+      expect(
+        closeAt,
+        lessThan(overflowAt),
+        reason: 'the bar offers its close control after its overflow menu',
+      );
+      expect(
+        tagAt,
+        lessThan(relatedAt),
+        reason:
+            'the page offers `Related notes` before the metadata row above it',
+      );
+
+      expect(
+        tagAt,
+        lessThan(closeAt),
+        reason:
+            'measured: the page\'s controls precede the bar\'s in the traversal '
+            '($tagAt < $closeAt); if that has changed, the sentence above this '
+            'assertion is what needs updating',
+      );
+
+      semantics.dispose();
+    });
+
+    testWidgets('the indexing indicator is named without being a target', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final semantics = tester.ensureSemantics();
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedTagged(database, 'probe', const []);
+
+      await pumpApp(tester, database, initialLocation: '/notes/probe');
+      await tester.pumpAndSettle();
+
+      final indicator = find.byWidgetPredicate(
+        (widget) =>
+            widget is Tooltip &&
+            (widget.message?.isNotEmpty ?? false) &&
+            (widget.message!.contains('searchable by meaning') ||
+                widget.message!.contains('awaiting embedding')),
+      );
+      expect(
+        indicator,
+        findsOneWidget,
+        reason: 'the indexing status is still announced rather than hidden',
+      );
+
+      semantics.dispose();
+    });
+  });
+
+  group('a large text scale', () {
+    testWidgets('at 2× the body survives and the metadata row overflows', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedTagged(database, 'probe', const ['kitchen', 'home']);
+
+      await pumpApp(tester, database, initialLocation: '/notes/probe');
+      await tester.pumpAndSettle();
+
+      final overflow = tester.takeException();
+
+      expect(find.byTooltip('Close note'), findsOneWidget);
+      expect(
+        tester.getSize(editorBodyField()).height,
+        greaterThanOrEqualTo(SynapseSizing.tapTargetMin),
+        reason:
+            'the body is ${tester.getSize(editorBodyField()).height} tall at 2×; '
+            'a reader who turned text up cannot hit it',
+      );
+      expect(find.text('2 tags'), findsOneWidget);
+
+      expect(
+        overflow,
+        isA<FlutterError>().having(
+          (error) => error.toString(),
+          'message',
+          contains('overflowed by 123 pixels'),
+        ),
+        reason:
+            'the metadata row no longer overflows by 123 pixels at 2× — if that '
+            'is a fix, say so and re-record this expectation; the finding is '
+            'that a reader at a large text scale loses the row\'s indicator',
+      );
+    });
+  });
+
+  group('open and close', () {
+    testWidgets('three cycles dispose the body, its document and its focus', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedTagged(database, 'probe', const ['kitchen']);
+
+      await pumpApp(tester, database);
+      await tester.pumpAndSettle();
+
+      for (var cycle = 1; cycle <= 3; cycle++) {
+        await tester.tap(cardTitled('Probe note'));
+        await tester.pumpAndSettle();
+
+        final controller = richBodyController(tester);
+        final focusNode = richBodyEditor(tester)?.focusNode;
+        expect(
+          controller,
+          isNotNull,
+          reason:
+              'cycle $cycle: the body is not the rich editor, so there is '
+              'nothing to assert disposal about',
+        );
+        expect(focusNode, isNotNull, reason: 'cycle $cycle: no focus node');
+
+        await typeBody(tester, 'x');
+        expect(
+          controller!.document.hasUndo,
+          isTrue,
+          reason:
+              'cycle $cycle: the edited document has no undo entry, so a closed '
+              'document could not be told from an open one',
+        );
+
+        await tester.tap(find.byTooltip('Close note'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byType(NoteEditorScreen, skipOffstage: false),
+          findsNothing,
+          reason:
+              'cycle $cycle: an editor mount survives the close, offstage or '
+              'not — the route is retained rather than disposed',
+        );
+        expect(
+          find.byKey(noteEditingToolbar),
+          findsNothing,
+          reason:
+              'cycle $cycle: the editing toolbar is still in the tree after the '
+              'editor closed',
+        );
+        expect(
+          controller.document.hasUndo,
+          isFalse,
+          reason:
+              'cycle $cycle: the document still has its undo history, so '
+              '`QuillController.dispose()` — which closes the document — never '
+              'ran',
+        );
+        expectDisposed(focusNode!, 'cycle $cycle: the body focus node');
+      }
+    });
+  });
+}

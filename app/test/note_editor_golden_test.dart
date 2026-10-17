@@ -1,0 +1,238 @@
+@Tags(['golden'])
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:synapse_app/data/app_database.dart';
+import 'package:synapse_app/domain/attachment_picker.dart';
+import 'package:synapse_app/main.dart';
+import 'package:synapse_app/presentation/editor/note_editing_toolbar.dart';
+import 'package:synapse_app/presentation/notebook/note_tag_picker.dart';
+
+import 'notes_flow_test.dart' show seedNote;
+import 'support/golden_support.dart';
+import 'support/image_bytes.dart';
+import 'support/note_body.dart';
+import 'support/test_harness.dart';
+
+const double _phoneWidth = 390;
+const double _phoneHeight = 780;
+
+const double _keyboardHeight = 300;
+
+const String _restBody =
+    'The chain is stretched past 0.75 percent, so it needs replacing '
+    'rather than adjusting.\n'
+    '\n'
+    'The rear cassette is fine. The waxed chain shed most of its grit on the '
+    'last wet ride, and the jockey wheels are still smooth.';
+
+void useGoldenPhone(
+  WidgetTester tester, {
+  Brightness brightness = Brightness.light,
+}) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(_phoneWidth, _phoneHeight);
+  tester.platformDispatcher.platformBrightnessTestValue = brightness;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+}
+
+Finder theScreen() => find.byType(SynapseApp);
+
+Future<void> record(WidgetTester tester, String name) async {
+  await expectLater(theScreen(), matchesGoldenFile('goldens/$name'));
+}
+
+Future<void> setKeyboardInset(WidgetTester tester, {required bool up}) async {
+  tester.view.viewInsets = FakeViewPadding(
+    bottom: up ? _keyboardHeight * tester.view.devicePixelRatio : 0,
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> openNote(
+  WidgetTester tester,
+  AppDatabase database,
+  String id,
+) async {
+  await pumpApp(tester, database, initialLocation: '/notes/$id');
+  await tester.pumpAndSettle();
+}
+
+Future<void> focusAndRaiseInset(WidgetTester tester) async {
+  richBodyEditor(tester)!.focusNode.requestFocus();
+  await tester.pump();
+  await setKeyboardInset(tester, up: true);
+}
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    ensureGoldenDirectory();
+    await loadTestFonts();
+  });
+
+  testWidgets('the editor at rest, light: keyboard down', (tester) async {
+    useGoldenPhone(tester);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(
+      database,
+      id: 'rest',
+      title: 'Bike maintenance',
+      body: _restBody,
+    );
+
+    await openNote(tester, database, 'rest');
+    await record(tester, 'note_editor_rest_light.png');
+  });
+
+  testWidgets('the editor at rest, dark: the same note, the other theme', (
+    tester,
+  ) async {
+    useGoldenPhone(tester, brightness: Brightness.dark);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(
+      database,
+      id: 'rest',
+      title: 'Bike maintenance',
+      body: _restBody,
+    );
+
+    await openNote(tester, database, 'rest');
+    await record(tester, 'note_editor_rest_dark.png');
+  });
+
+  testWidgets('the metadata row collapsed: the summary is all it says', (
+    tester,
+  ) async {
+    useGoldenPhone(tester);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(
+      database,
+      id: 'rows',
+      title: 'Move-in day',
+      body: 'The keys are in the third drawer of the kitchen dresser.',
+    );
+    await repositoryOf(createTestContainer(database))
+        .setTagsOn('rows', const ['kitchen', 'home']);
+
+    await openNote(tester, database, 'rows');
+    expect(
+      find.text('2 tags'),
+      findsOneWidget,
+      reason: 'the collapsed row summarises; this image is of that summary',
+    );
+    await record(tester, 'note_editor_metadata_collapsed.png');
+  });
+
+  testWidgets('the metadata row expanded: what was behind the summary', (
+    tester,
+  ) async {
+    useGoldenPhone(tester);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(
+      database,
+      id: 'rows',
+      title: 'Move-in day',
+      body: 'The keys are in the third drawer of the kitchen dresser.',
+    );
+    await repositoryOf(createTestContainer(database))
+        .setTagsOn('rows', const ['kitchen', 'home']);
+
+    await openNote(tester, database, 'rows');
+    await tester.tap(find.text('2 tags'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('#kitchen'), findsOneWidget);
+    expect(find.text('Add'), findsOneWidget);
+    await record(tester, 'note_editor_metadata_expanded.png');
+  });
+
+  testWidgets('the tag picker open over the editor', (tester) async {
+    useGoldenPhone(tester);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(
+      database,
+      id: 'rows',
+      title: 'Move-in day',
+      body: 'The keys are in the third drawer of the kitchen dresser.',
+    );
+    await repositoryOf(createTestContainer(database))
+        .setTagsOn('rows', const ['kitchen', 'home']);
+
+    await openNote(tester, database, 'rows');
+    await tester.tap(find.text('2 tags'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NoteTagPickerSheet), findsOneWidget);
+    await record(tester, 'note_editor_tag_picker_open.png');
+  });
+
+  testWidgets('a note with an inline image', (tester) async {
+    useGoldenPhone(tester);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(
+      database,
+      id: 'basil',
+      title: 'Basil on the sill',
+      body: 'The basil is thriving.',
+    );
+
+    final attached = await repositoryOf(
+      createTestContainer(database),
+    ).attachImage(noteId: 'basil', picked: ImagePickResult.picked(tinyPng()));
+    final attachmentId = attached.valueOrNull;
+    expect(attachmentId, isNotNull, reason: 'the image must be stored first');
+
+    await seedNote(
+      database,
+      id: 'basil',
+      title: 'Basil on the sill',
+      body:
+          'The basil on the windowsill is thriving.\n'
+          '\n'
+          '![image](synapse-attachment:$attachmentId)\n'
+          '\n'
+          'I moved it to the terracotta flowerpot.',
+    );
+
+    await pumpApp(tester, database, initialLocation: '/notes/basil');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+
+    await record(tester, 'note_editor_inline_image.png');
+  });
+
+  testWidgets('the toolbar up over a simulated keyboard inset', (tester) async {
+    useGoldenPhone(tester);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(
+      database,
+      id: 'rest',
+      title: 'Bike maintenance',
+      body: _restBody,
+    );
+
+    await openNote(tester, database, 'rest');
+    await focusAndRaiseInset(tester);
+
+    expect(
+      find.byKey(noteEditingToolbar),
+      findsOneWidget,
+      reason: 'the image is of the bar, so the bar has to be up in it',
+    );
+    await record(tester, 'note_editor_toolbar_simulated_keyboard.png');
+  });
+}

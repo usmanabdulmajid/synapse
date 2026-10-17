@@ -47,6 +47,58 @@ manifest is one the app does not bundle, and it stays a box in the image rather
 than being quietly substituted for. The golden images themselves are committed
 under `test/goldens/`.
 
+### The editor's goldens, and what they do not evidence
+
+`test/note_editor_golden_test.dart` records the note editor itself. That screen
+was the gap every ticket in this programme reported: the component goldens next
+door record a card, a chip and the answer panel, and the bar's golden records a
+surface, so a change to the editor's typography, its metadata row or its toolbar
+layout moved every pixel of it and failed nothing. Seven images, each named for
+the state it is the evidence for:
+
+| Golden | What it shows |
+|---|---|
+| `note_editor_rest_light.png` | the editor at rest, keyboard down, light: the close control and the overflow, the title, the body, the collapsed metadata row, the related-notes expander |
+| `note_editor_rest_dark.png` | the same screen and the same note in the dark theme |
+| `note_editor_metadata_collapsed.png` | a note that **has** tags, row collapsed: the summary reads `2 tags` |
+| `note_editor_metadata_expanded.png` | the same note, row expanded: the tag chips, their remove affordance and the `Add` control that opens the picker |
+| `note_editor_tag_picker_open.png` | the tag picker sheet open over the editor |
+| `note_editor_inline_image.png` | a note whose body carries an inline image, with the attachment stored: the picture is drawn in the note where it sits |
+| `note_editor_toolbar_simulated_keyboard.png` | the editing toolbar up over a **simulated** 300-pixel inset |
+
+**One of these simulates the keyboard, and the simulation is the limitation.**
+`note_editor_toolbar_simulated_keyboard.png` sets `viewInsets` the way
+`note_editor_keyboard_inset_test.dart` does. A widget test has **no IME**: the inset
+is the signal `MediaQuery` reacts to, not a keyboard, and whether a real IME
+produces that sequence, at those times, is in neither the image nor any test here.
+
+**The browser capture is not that state either.** `../docs/demo-editor.png`
+photographs the editor with the keyboard hidden, because **the web target has no
+keyboard at all** — a browser capture of the keyboard-visible state would be a
+capture of nothing real. So the editor **with the keyboard visible, over a real
+IME, is device-only**: the toolbar's position above a real keyboard is evidenced by
+a device pass (the procedure ticket 0031 established) and by nothing in this
+repository. The editor's browser capture is produced by
+`tool/capture_demo_shot.mjs`, which now writes **two** images and whose `--check`
+verifies both byte for byte; it also reads the app's semantics tree and requires the
+editor's own control to be announced (`Note body`) while **no** editing-toolbar name
+is — the positive control is what makes the bar's absence mean something.
+
+**A golden flattens a `BackdropFilter`.** The capture flattens the widget's own
+layer, so a filtered region records what the filter would have sampled as nothing.
+The frosting the editor inherits from the same material tokens as the nav bar is
+absent from these images too, exactly as it already is from the two bar goldens
+below; what the blur does over real content is a device check, not a golden.
+
+**A recorded golden is evidence of stability, not of correctness.** It is the app's
+own output checked against itself on the next run: a green golden says the screen
+still looks the way it did when someone last looked at it, and says nothing about
+whether that appearance is right. The images are machine-specific as well —
+recorded on macOS against the bundled Manrope and Lucide families through the test
+engine's own rasteriser — so a failure on another platform or after an
+antialiasing change is a diff to read, not necessarily a regression, and the
+answer to it is never to re-record quietly.
+
 `app/lib/data/app_database.g.dart` is drift's generated code and **is** committed,
 so a fresh clone can run `flutter test` without a code-generation step. After
 changing `lib/data/tables.dart` or `lib/data/fts.drift`, regenerate it:
@@ -265,7 +317,7 @@ diagram: there is no `screens/` or `widgets/` directory to search.
 | `lib/data/sample_notes.dart` | The curated sample notes: hand-written so specific retrieval behaviour is demonstrable |
 | `lib/presentation/notebook/startup_providers.dart` | Runs startup seeding on the web demo, and refreshes the list once it lands |
 | `../packages/synapse_core/` | The pure-Dart half — chunking, retrieval, context, citations, the eval metrics, the indexing planner and export/import serialization. No Flutter import is allowed there |
-| `tool/` | Helper scripts: web asset verification, the two browser harnesses (`verify_web_url.mjs` with the SPA fallback, `verify_static_host_fallback.mjs` with the 404 fallback), and `capture_nav_lens.mjs`, which photographs the glass bar's lens and measures it |
+| `tool/` | Helper scripts: web asset verification, the two browser harnesses (`verify_web_url.mjs` with the SPA fallback, `verify_static_host_fallback.mjs` with the 404 fallback), `capture_nav_lens.mjs`, which photographs the glass bar's lens and measures it, and `capture_demo_shot.mjs`, which writes the README's two committed screenshots (the notes list and the editor with the keyboard hidden) and checks both byte for byte |
 | `test/` | The suite: widget and repository tests run against a real in-memory SQLite, the rest are pure functions and goldens |
 
 ### What the glass bar's tests can and cannot see

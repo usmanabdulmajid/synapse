@@ -148,14 +148,22 @@ search and ask about without writing notes first:
 
 ![The web demo on first run: the sample notes and a banner explaining where they came from](docs/demo-notebook.png)
 
-`docs/demo-notebook.png` is produced by `app/tool/capture_demo_shot.mjs`, which
-serves the built web app, drives it in headless Chrome at the size above with a
-**fresh profile** — so the capture is the first run this paragraph describes —
-and writes the window to that path. It asserts the page's title names the app and
-that the image is not blank, because the screenshot it replaces spent two weeks
-saying "Recall" after the rename. `node app/tool/capture_demo_shot.mjs --check`
-re-captures without writing and fails when the committed image no longer matches
-the app, so a stale screenshot is something a command reports.
+![The same web demo's note editor, with the keyboard hidden](docs/demo-editor.png)
+
+`docs/demo-notebook.png` and `docs/demo-editor.png` are produced by
+`app/tool/capture_demo_shot.mjs`, which serves the built web app, drives it in
+headless Chrome at the size above with a **fresh profile** — so the first capture
+is the first run this paragraph describes — and writes the window to each path.
+It asserts the page's title names the app and that each image is not blank,
+because the screenshot it replaces spent two weeks saying "Recall" after the
+rename. The second capture deep-links to the sample notebook's first note and
+photographs the editor **with the keyboard hidden** — the only editor state a
+browser can honestly show, since **the web target has no on-screen keyboard**, and
+a browser capture of the keyboard-visible state would be a capture of nothing
+real. That state is therefore **device-only**, and `app/README.md` says where the
+rest of the evidence for it lives. `node app/tool/capture_demo_shot.mjs --check`
+re-captures without writing and fails when **either** committed image no longer
+matches the app, so a stale screenshot is something a command reports.
 
 The samples are ordinary notes in an ordinary local database — editable,
 deletable, and clearable in one tap from Settings — and the list says where they
