@@ -21,7 +21,7 @@ import '../notebook/note_attachments.dart';
 import '../notebook/note_tag_picker.dart';
 import '../notebook/notes_providers.dart';
 import '../notebook/save_failure_notice.dart';
-import '../notebook/related_notes_region.dart';
+import '../notebook/related_notes_providers.dart';
 import '../notes/note_delete.dart';
 import 'note_editing_toolbar.dart';
 import 'note_inline_image.dart';
@@ -29,6 +29,8 @@ import 'note_inline_image.dart';
 const Key noteBodyField = Key('note-body');
 
 const Key saveStatusNotice = Key('note-save-status');
+
+const Key relatedNotesRow = Key('related-notes-row');
 
 sealed class SaveOutcome {
   const factory SaveOutcome.saved() = NoteSaved;
@@ -875,7 +877,7 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
 
           const SizedBox(height: SynapseSpacing.md),
 
-          _RelatedNotesExpander(noteId: widget.noteId),
+          _RelatedNotesRow(noteId: widget.noteId),
         ],
       ),
     );
@@ -1320,41 +1322,67 @@ class _IndexIndicator extends ConsumerWidget {
   }
 }
 
-class _RelatedNotesExpander extends StatefulWidget {
-  const _RelatedNotesExpander({required this.noteId});
+class _RelatedNotesRow extends ConsumerWidget {
+  const _RelatedNotesRow({required this.noteId});
 
   final String noteId;
 
   @override
-  State<_RelatedNotesExpander> createState() => _RelatedNotesExpanderState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final related = ref.watch(relatedNotesProvider(noteId));
 
-class _RelatedNotesExpanderState extends State<_RelatedNotesExpander> {
-  bool _expanded = false;
+    if (related.hasError) return const SizedBox.shrink();
+    final notes = related.value;
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Align(
-          alignment: AlignmentDirectional.centerStart,
+    if (notes == null || notes.isEmpty) return const SizedBox.shrink();
 
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: SynapseSizing.tapTargetMin,
-            ),
-            child: TextButton.icon(
-              onPressed: () => setState(() => _expanded = !_expanded),
-              icon: Icon(
-                _expanded ? LucideIcons.chevron_up : LucideIcons.chevron_down,
+    void open() =>
+        context.push(RelatedNotesDestination(noteId: noteId).location);
+
+    final theme = Theme.of(context);
+    final foreground = context.synapseColors.primary;
+
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: SynapseSizing.tapTargetMin,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: open,
+              child: Padding(
+                key: relatedNotesRow,
+                padding: const EdgeInsets.symmetric(
+                  vertical: SynapseSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Related notes',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: foreground,
+                        ),
+                      ),
+                    ),
+
+                    ExcludeSemantics(
+                      child: Icon(
+                        LucideIcons.chevron_right,
+                        size: SynapseSizing.glyphMd,
+                        color: foreground,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              label: const Text('Related notes'),
             ),
           ),
         ),
-        if (_expanded) RelatedNotesRegion(noteId: widget.noteId),
-      ],
+      ),
     );
   }
 }

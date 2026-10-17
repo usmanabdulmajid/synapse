@@ -10,6 +10,7 @@ import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'package:synapse_app/presentation/notebook/note_tag_picker.dart';
 
 import 'note_editor_keyboard_inset_test.dart' show usePhoneScreen;
+import 'related_notes_screen_test.dart' show note, seedIndexed;
 import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbarKey;
 import 'notes_flow_test.dart' show cardTitled, editorBodyField, seedNote;
 import 'support/accessibility.dart';
@@ -30,8 +31,16 @@ Future<void> seedTagged(
   await repositoryOf(createTestContainer(database)).setTagsOn(id, names);
 }
 
-Finder tagRowControl(String label) =>
-    find.ancestor(of: find.text(label), matching: find.byType(TextButton));
+Future<void> seedTaggedWithRelated(
+  AppDatabase database,
+  String id,
+  List<String> names,
+) async {
+  await seedTagged(database, id, names);
+  await seedIndexed(createTestContainer(database), [
+    note('neighbour', 'Neighbour note', _body),
+  ]);
+}
 
 Future<void> expectControl(
   WidgetTester tester,
@@ -97,7 +106,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       final database = createTestDatabase();
       addTearDown(database.close);
-      await seedTagged(database, 'probe', const ['kitchen', 'home']);
+      await seedTaggedWithRelated(database, 'probe', const ['kitchen', 'home']);
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
       await tester.pumpAndSettle();
@@ -131,11 +140,7 @@ void main() {
         reason: 'the tag summary is a count, not an add control',
       );
 
-      await expectControl(
-        tester,
-        tagRowControl('Related notes'),
-        'Related notes',
-      );
+      await expectControl(tester, find.byKey(relatedNotesRow), 'Related notes');
 
       await focusAndRaiseKeyboard(tester);
       for (final name in const [
@@ -174,7 +179,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       final database = createTestDatabase();
       addTearDown(database.close);
-      await seedTagged(database, 'probe', const ['kitchen']);
+      await seedTaggedWithRelated(database, 'probe', const ['kitchen']);
 
       await pumpApp(tester, database, initialLocation: '/notes/probe');
       await tester.pumpAndSettle();
@@ -183,7 +188,7 @@ void main() {
       final overflow = tester.getSemantics(find.byTooltip('More note actions'));
 
       final tag = tester.getSemantics(find.text('1 tag'));
-      final related = tester.getSemantics(tagRowControl('Related notes'));
+      final related = tester.getSemantics(find.byKey(relatedNotesRow));
 
       final order = semanticsNodes(tester);
       int position(SemanticsNode node) =>

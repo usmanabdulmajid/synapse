@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:synapse_app/presentation/shell/home_screen.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'package:synapse_app/presentation/notebook/related_notes_region.dart';
+import 'package:synapse_app/presentation/notebook/related_notes_screen.dart';
 import 'package:synapse_app/core/failure.dart';
 import 'package:synapse_app/core/result.dart';
 import 'package:synapse_app/data/indexer.dart';
@@ -64,8 +65,15 @@ Future<void> seedIndexed(ProviderContainer container, List<Note> notes) async {
 }
 
 Future<void> revealRelatedNotes(WidgetTester tester) async {
-  await tester.tap(find.text('Related notes'));
+  await tester.tap(find.byKey(relatedNotesRow));
   await tester.pumpAndSettle();
+  expect(
+    find.byType(RelatedNotesScreen),
+    findsOneWidget,
+    reason:
+        'the row did not open the screen, so the rest of this file would '
+        'be asserting about the editor',
+  );
 }
 
 Finder region() => find.byType(RelatedNotesRegion);
@@ -80,12 +88,14 @@ List<String> regionTitles(WidgetTester tester) => [
 String locationOf(WidgetTester tester) {
   final anchor = find.byType(HomeScreen).evaluate().isNotEmpty
       ? find.byType(HomeScreen)
-      : find.byType(NoteEditorScreen);
+      : find.byType(NoteEditorScreen).evaluate().isNotEmpty
+      ? find.byType(NoteEditorScreen)
+      : find.byType(RelatedNotesScreen);
   return GoRouter.of(tester.element(anchor))
       .routerDelegate
       .currentConfiguration
-      .uri
-      .toString();
+      .last
+      .matchedLocation;
 }
 
 class UnreadablePassagesRepository implements NoteRepository {
@@ -193,7 +203,8 @@ void main() {
 
       await pumpApp(tester, database, initialLocation: '/notes/$readId');
       await revealRelatedNotes(tester);
-      expect(locationOf(tester), '/notes/$readId');
+
+      expect(locationOf(tester), '/notes/$readId/related');
 
       final entry = find.descendant(
         of: region(),
@@ -253,8 +264,11 @@ void main() {
         note(readId, readTitle, readBody),
       ]);
 
-      await pumpApp(tester, database, initialLocation: '/notes/$distantId');
-      await revealRelatedNotes(tester);
+      await pumpApp(
+        tester,
+        database,
+        initialLocation: '/notes/$distantId/related',
+      );
 
       expect(region(), findsOneWidget);
       expect(
@@ -275,10 +289,9 @@ void main() {
       await pumpApp(
         tester,
         database,
-        initialLocation: '/notes/$readId',
+        initialLocation: '/notes/$readId/related',
         repository: NeverAnsweringPassagesRepository(repositoryOf(container)),
       );
-      await revealRelatedNotes(tester);
 
       expect(region(), findsOneWidget);
       expect(find.text('Looking for related notes…'), findsOneWidget);
@@ -296,10 +309,9 @@ void main() {
       await pumpApp(
         tester,
         database,
-        initialLocation: '/notes/$readId',
+        initialLocation: '/notes/$readId/related',
         repository: UnreadablePassagesRepository(repositoryOf(container)),
       );
-      await revealRelatedNotes(tester);
 
       expect(region(), findsOneWidget);
       expect(

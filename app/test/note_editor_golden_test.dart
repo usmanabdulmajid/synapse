@@ -6,11 +6,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
 import 'package:synapse_app/main.dart';
+import 'package:synapse_app/design/design.dart';
+import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'package:synapse_app/presentation/editor/note_editing_toolbar.dart';
 import 'package:synapse_app/presentation/notebook/note_tag_picker.dart';
 
 import 'note_editor_toolbar_test.dart' show toolbarKey;
 import 'notes_flow_test.dart' show seedNote;
+import 'related_notes_screen_test.dart'
+    show
+        note,
+        readBody,
+        readId,
+        readTitle,
+        relatedBody,
+        relatedId,
+        relatedTitle,
+        seedIndexed;
 import 'support/golden_support.dart';
 import 'support/image_bytes.dart';
 import 'support/note_body.dart';
@@ -251,5 +263,35 @@ void main() {
           'very defect ticket 0070 exists to remove',
     );
     await record(tester, 'note_editor_metadata_large_text.png');
+  });
+
+  testWidgets('the related-notes row when one note is close', (tester) async {
+    useGoldenPhone(tester);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final container = createTestContainer(database);
+
+    await seedIndexed(container, [
+      note(readId, readTitle, readBody),
+      note(relatedId, relatedTitle, relatedBody),
+    ]);
+
+    await pumpApp(tester, database, initialLocation: '/notes/$readId');
+    await tester.pumpAndSettle();
+
+    final row = find.byKey(relatedNotesRow);
+    expect(
+      row,
+      findsOneWidget,
+      reason: 'the image is of the row, so the row has to be in it',
+    );
+    expect(
+      tester.getRect(row).bottom,
+      lessThanOrEqualTo(_phoneHeight),
+      reason: 'the row starts below the fold, so the image would not show it',
+    );
+
+    expect(find.byType(NoteCard), findsNothing);
+    await record(tester, 'note_editor_related_row.png');
   });
 }

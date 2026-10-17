@@ -9,6 +9,16 @@ import 'package:synapse_app/presentation/notebook/note_tag_picker.dart';
 import 'package:synapse_app/presentation/notebook/related_notes_region.dart';
 
 import 'notes_flow_test.dart' show editorBodyField, locationOf, seedNote;
+import 'related_notes_screen_test.dart'
+    show
+        note,
+        readBody,
+        readId,
+        readTitle,
+        relatedBody,
+        relatedId,
+        relatedTitle,
+        seedIndexed;
 import 'support/test_harness.dart';
 
 Rect bodyFieldRect(WidgetTester tester) => tester.getRect(editorBodyField());
@@ -258,14 +268,15 @@ void main() {
   ) async {
     final database = createTestDatabase();
     addTearDown(database.close);
-    await seedNote(
-      database,
-      id: 'probe',
-      title: 'Probe note',
-      body: 'Nothing close to this one.',
-    );
+    final container = createTestContainer(database);
 
-    await pumpApp(tester, database, initialLocation: '/notes/probe');
+    await seedIndexed(container, [
+      note(readId, readTitle, readBody),
+      note(relatedId, relatedTitle, relatedBody),
+    ]);
+
+    await pumpApp(tester, database, initialLocation: '/notes/$readId');
+    await tester.pumpAndSettle();
 
     expect(
       find.byType(RelatedNotesRegion),
@@ -274,10 +285,18 @@ void main() {
           'a region that is always in the writing flow is what this ticket '
           'removes',
     );
-    expect(find.text('Related notes'), findsOneWidget);
 
-    await tester.tap(find.text('Related notes'));
+    expect(find.byKey(relatedNotesRow), findsOneWidget);
+    expect(find.byType(NoteCard), findsNothing);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(relatedNotesRow),
+        matching: find.text('Related notes'),
+      ),
+    );
     await tester.pumpAndSettle();
+
     expect(find.byType(RelatedNotesRegion), findsOneWidget);
   });
 }
