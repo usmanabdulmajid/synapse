@@ -364,10 +364,7 @@ final class MarkdownParser {
     void flush() {
       final value = buffer.toString();
       buffer.clear();
-      if (value.trim().isEmpty) {
-        buffer.write(value);
-        return;
-      }
+      if (value.isEmpty) return;
       spans.add(InlineMarkdownSpan(value));
     }
 
@@ -385,29 +382,10 @@ final class MarkdownParser {
       final marker = _startsMarker(text, index);
       if (marker != null) {
         flush();
-        if (marker.startsWith('`')) {
-          spans.add(
-            InlineMarkdownSpan(
-              marker.substring(1, marker.length - 1),
-              code: true,
-            ),
-          );
-        } else if (marker.startsWith('**')) {
-          spans.add(
-            InlineMarkdownSpan(
-              marker.substring(2, marker.length - 2),
-              strong: true,
-            ),
-          );
-        } else if (marker.startsWith('*')) {
-          spans.add(
-            InlineMarkdownSpan(
-              marker.substring(1, marker.length - 1),
-              emphasis: true,
-            ),
-          );
+        if (marker.startsWith('`') || marker.startsWith(r'\')) {
+          spans.add(_literalSpan(marker));
         } else {
-          buffer.write(marker.substring(1));
+          spans.add(_emphasisSpan(marker));
         }
         index += marker.length;
         continue;
@@ -419,6 +397,49 @@ final class MarkdownParser {
 
     flush();
     return spans;
+  }
+
+  InlineMarkdownSpan _literalSpan(String marker) {
+    if (marker.startsWith('`')) {
+      return InlineMarkdownSpan(
+        marker.substring(1, marker.length - 1),
+        code: true,
+      );
+    }
+
+    return InlineMarkdownSpan(marker.substring(1));
+  }
+
+  InlineMarkdownSpan _emphasisSpan(String marker) {
+    final bool strong;
+    final bool emphasis;
+    final String inner;
+    if (marker.startsWith('***')) {
+      strong = true;
+      emphasis = true;
+      inner = marker.substring(3, marker.length - 3);
+    } else if (marker.startsWith('**')) {
+      strong = true;
+      emphasis = false;
+      inner = marker.substring(2, marker.length - 2);
+    } else {
+      strong = false;
+      emphasis = true;
+      inner = marker.substring(1, marker.length - 1);
+    }
+    final nested = parseInline(inner);
+    if (nested.length == 1) {
+      final only = nested.single;
+      if (only.strong || only.emphasis || only.code) {
+        return InlineMarkdownSpan(
+          only.text,
+          strong: strong || only.strong,
+          emphasis: emphasis || only.emphasis,
+          code: only.code,
+        );
+      }
+    }
+    return InlineMarkdownSpan(inner, strong: strong, emphasis: emphasis);
   }
 
   bool _isFence(String line) => line.trimLeft().startsWith('```');
@@ -499,6 +520,14 @@ String? _startsMarker(String line, int index) {
     return close == -1 ? null : line.substring(index, close + 1);
   }
   if (char == '*') {
+    if (line.startsWith('***', index)) {
+      final close = line.indexOf('***', index + 3);
+
+      if (close != -1 && close > index + 3) {
+        return line.substring(index, close + 3);
+      }
+      return null;
+    }
     if (line.startsWith('**', index)) {
       final close = line.indexOf('**', index + 2);
 

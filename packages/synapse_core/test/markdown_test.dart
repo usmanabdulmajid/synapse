@@ -220,6 +220,59 @@ void main() {
       expect(plain(blocks), ['*']);
     });
 
+    test('a run carrying two attributes reads as one span with both', () {
+      expect(firstParagraphSpans('a ***both*** word'), [
+        const Span('a '),
+        const Span('both', strong: true, emphasis: true),
+        const Span(' word'),
+      ]);
+      expect(firstParagraphSpans('a **`code`** word'), [
+        const Span('a '),
+        const Span('code', strong: true, code: true),
+        const Span(' word'),
+      ]);
+      expect(firstParagraphSpans('a *`code`* word'), [
+        const Span('a '),
+        const Span('code', emphasis: true, code: true),
+        const Span(' word'),
+      ]);
+      expect(firstParagraphSpans('a ***`code`*** word'), [
+        const Span('a '),
+        const Span('code', strong: true, emphasis: true, code: true),
+        const Span(' word'),
+      ]);
+
+      for (final source in const [
+        '***both***',
+        '**`code`**',
+        '*`code`*',
+        '***`code`***',
+      ]) {
+        final span = firstParagraphSpans(source).single;
+        final marks = [
+          if (span.strong) 'strong',
+          if (span.emphasis) 'emphasis',
+          if (span.code) 'code',
+        ];
+        expect(marks, isNotEmpty, reason: '$source lost every attribute');
+        expect(span.text, anyOf('both', 'code'));
+      }
+    });
+
+    test('a content that is not one styled span keeps the plain reading', () {
+      expect(firstParagraphSpans('**a *b* c**'), [
+        const Span('a *b* c', strong: true),
+      ]);
+    });
+
+    test('whitespace between two spans is kept, not swallowed', () {
+      expect(firstParagraphSpans('**a** *b*'), [
+        const Span('a', strong: true),
+        const Span(' '),
+        const Span('b', emphasis: true),
+      ]);
+    });
+
     test('a backslash escape keeps the marker as text', () {
       expect(plain(parse(r'\*not italic\*')), ['*not italic*']);
       expect(firstParagraphSpans(r'\*not italic\*'), [

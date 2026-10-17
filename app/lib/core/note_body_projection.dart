@@ -606,19 +606,30 @@ String markdownInline(quill.Line line) {
     if (child is! quill.QuillText) continue;
     final text = child.value;
     if (text.isEmpty) continue;
-
     final attributes = child.style.toJson();
-    if (_isOn(attributes, quill.Attribute.bold.key)) {
-      buffer.write('**${_escaped(text)}**');
-    } else if (_isOn(attributes, quill.Attribute.italic.key)) {
-      buffer.write('*${_escaped(text)}*');
-    } else if (_isOn(attributes, quill.Attribute.inlineCode.key)) {
-      buffer.write('`$text`');
-    } else {
-      buffer.write(_escaped(text));
-    }
+    buffer.write(
+      _inlineSpelling(
+        text,
+        strong: _isOn(attributes, quill.Attribute.bold.key),
+        emphasis: _isOn(attributes, quill.Attribute.italic.key),
+        code: _isOn(attributes, quill.Attribute.inlineCode.key),
+      ),
+    );
   }
   return buffer.toString();
+}
+
+String _inlineSpelling(
+  String text, {
+  required bool strong,
+  required bool emphasis,
+  required bool code,
+}) {
+  final body = code ? '`$text`' : _escaped(text);
+  if (strong && emphasis) return '***$body***';
+  if (strong) return '**$body**';
+  if (emphasis) return '*$body*';
+  return body;
 }
 
 String _escaped(String text) {
