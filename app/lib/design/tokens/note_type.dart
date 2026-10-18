@@ -27,6 +27,8 @@ abstract final class SynapseNoteType {
     height: titleLineHeight,
   );
 
+  static const double previewMarkerWidth = 20;
+
   static double lineHeight(TextStyle style) =>
       (style.fontSize ?? SynapseTypeScale.lg) *
       (style.height ?? bodyLineHeight);

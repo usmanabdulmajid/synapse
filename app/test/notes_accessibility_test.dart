@@ -6,6 +6,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/entities.dart';
+import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 
 import 'support/accessibility.dart';
@@ -29,12 +30,8 @@ Future<void> openEditorMenu(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Finder probeCard() => find.byWidgetPredicate(
-  (widget) =>
-      widget is ListTile &&
-      widget.title is Text &&
-      (widget.title! as Text).data == 'Probe note',
-);
+Finder probeCard() =>
+    find.ancestor(of: find.text('Probe note'), matching: find.byType(NoteCard));
 
 void main() {
   group('the delete confirmation names its confirming control', () {
@@ -149,10 +146,16 @@ void main() {
       expect(data.hasAction(SemanticsAction.longPress), isTrue);
 
       expect(find.bySemanticsLabel(RegExp('Probe note')), findsOneWidget);
+
       expect(
         tapTargetsInside(card),
-        1,
-        reason: 'the card is one focus stop, so the long press added no second',
+        0,
+        reason: 'a preview card adds no second ink well inside itself',
+      );
+      expect(
+        data.hasAction(SemanticsAction.tap),
+        isTrue,
+        reason: 'the card’s own node is the one tap target',
       );
       handle.dispose();
     });

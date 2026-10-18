@@ -51,6 +51,10 @@ enum SynapsePaperTone {
 
   Color get ink => Color.lerp(paper, _inkSeed, _inkDepth)!;
 
+  static const double quietInk = 0.55;
+
+  static const double faintInk = 0.75;
+
   static const double foldBackLift = 0.08;
 
   static const double foldCreaseOpacity = 0.18;

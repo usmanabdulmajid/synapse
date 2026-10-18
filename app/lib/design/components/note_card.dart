@@ -3,15 +3,19 @@ library;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:synapse_core/synapse_core.dart';
 
 import '../tokens/color_tokens.dart';
 import '../tokens/motion.dart';
+import '../tokens/note_type.dart';
 import '../tokens/paper.dart';
+import '../tokens/paper_palette.dart';
 import '../tokens/scales.dart';
 import 'citation_chip.dart';
 import 'marked_text.dart';
 import 'markdown_text.dart';
 import 'note_card_actions.dart';
+import 'note_card_preview.dart';
 
 const Key noteCardGestureKey = Key('note-card-gesture');
 
@@ -19,6 +23,8 @@ class NoteCard extends StatefulWidget {
   const NoteCard({
     required this.title,
     this.subtitle,
+    this.preview,
+    this.paper,
     this.titleMarks = const <TextRange>[],
     this.citation,
     this.onTap,
@@ -34,6 +40,10 @@ class NoteCard extends StatefulWidget {
   final List<TextRange> titleMarks;
 
   final String? subtitle;
+
+  final NotePreview? preview;
+
+  final SynapsePaperTone? paper;
 
   final CitationChip? citation;
 
@@ -131,43 +141,62 @@ class _NoteCardState extends State<NoteCard>
     final theme = Theme.of(context);
     final colors = context.synapseColors;
     final subtitle = widget.subtitle;
+    final preview = widget.preview;
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
 
     final geometry = _geometry;
 
-    final content = ListTile(
-      leading: widget.citation,
-      title: widget.titleMarks.isEmpty
-          ? Text(
-              widget.title,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
-            )
-          : MarkedText(
-              widget.title,
-              marks: widget.titleMarks,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
-            ),
-      subtitle: subtitle == null
-          ? null
-          : MarkdownText(
-              subtitle,
+    final tone = widget.paper;
+    final paperColor = tone?.paper ?? colors.surface;
+    final back = tone?.back ?? SynapsePaper.back(colors.surface, colors);
+    final crease = tone?.crease ?? SynapsePaper.crease(colors.surface, colors);
+    final creaseShadow =
+        tone?.creaseShadow ?? SynapsePaper.creaseShadow(colors.surface, colors);
 
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
-    );
+    final content = preview != null
+        ? _NotePreviewContent(
+            title: widget.title,
+            preview: preview,
+            ink: tone?.ink ?? colors.onSurface,
+            onTap: widget.onTap,
+          )
+        : ListTile(
+            leading: widget.citation,
+            title: widget.titleMarks.isEmpty
+                ? Text(
+                    widget.title,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  )
+                : MarkedText(
+                    widget.title,
+                    marks: widget.titleMarks,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+            subtitle: subtitle == null
+                ? null
+                : MarkdownText(
+                    subtitle,
+
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+            onTap: widget.onTap,
+            onLongPress: widget.onLongPress,
+          );
 
     return MergeSemantics(
       child: Semantics(
         value: _active?.label,
+
+        onTap: widget.onTap,
+
+        onLongPress: widget.onLongPress,
 
         customSemanticsActions: {
           for (final action in _actions)
@@ -212,24 +241,27 @@ class _NoteCardState extends State<NoteCard>
                       key: _paperKey,
                       painter: NoteCardPaperPainter(
                         geometry: geometry,
-                        paper: colors.surface,
-                        back: SynapsePaper.back(colors.surface, colors),
-                        crease: SynapsePaper.crease(colors.surface, colors),
-                        creaseShadow: SynapsePaper.creaseShadow(
-                          colors.surface,
-                          colors,
-                        ),
+                        paper: paperColor,
+                        back: back,
+                        crease: crease,
+                        creaseShadow: creaseShadow,
                         radius: const Radius.circular(SynapseRadius.lg),
                       ),
                       child: ClipPath(
                         clipper: NoteCardPaperClipper(_foldedCorner),
 
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: SynapsePaper.cardHeight,
-                          ),
-                          child: Align(heightFactor: 1, child: content),
-                        ),
+                        child: preview == null
+                            ? ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: SynapsePaper.cardHeight,
+                                ),
+                                child: Align(heightFactor: 1, child: content),
+                              )
+                            : SizedBox(
+                                width: double.infinity,
+                                height: SynapsePaper.cardHeight,
+                                child: content,
+                              ),
                       ),
                     ),
                   ),
@@ -258,7 +290,7 @@ class _NoteCardState extends State<NoteCard>
                     child: CustomPaint(
                       painter: _FoldOverlayPainter(
                         geometry: geometry,
-                        back: SynapsePaper.back(colors.surface, colors),
+                        back: back,
                         radius: const Radius.circular(SynapseRadius.lg),
                       ),
                     ),
@@ -359,6 +391,65 @@ class _NoteCardState extends State<NoteCard>
     }
     _resetFrom = Tween<Offset>(begin: from, end: resting);
     _foldReset.forward(from: 0);
+  }
+}
+
+class _NotePreviewContent extends StatelessWidget {
+  const _NotePreviewContent({
+    required this.title,
+    required this.preview,
+    required this.ink,
+    required this.onTap,
+  });
+
+  final String title;
+
+  final NotePreview preview;
+
+  final Color ink;
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    final titleStyle = SynapseNoteType.title(theme).copyWith(color: ink);
+    final bodyStyle = SynapseNoteType.body(theme).copyWith(color: ink);
+    final hasTitle = title.trim().isNotEmpty;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+
+      excludeFromSemantics: true,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          SynapseSpacing.lg,
+          SynapseSpacing.lg,
+          SynapseSpacing.lg,
+          SynapseSpacing.md,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (hasTitle)
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: titleStyle,
+              ),
+            if (hasTitle && preview.blocks.isNotEmpty)
+              const SizedBox(height: SynapseSpacing.sm),
+            if (preview.blocks.isNotEmpty)
+              Expanded(
+                child: NoteCardPreview(preview: preview, style: bodyStyle),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

@@ -1,6 +1,6 @@
 library;
 
-import 'package:flutter/material.dart';
+import 'package:synapse_app/design/design.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
@@ -29,7 +29,7 @@ Future<String> _storedBody(AppDatabase database, String id) async =>
 
 Future<void> _openFromTheList(WidgetTester tester, String title) async {
   await tester.tap(
-    find.ancestor(of: find.text(title), matching: find.byType(ListTile)),
+    find.ancestor(of: find.text(title), matching: find.byType(NoteCard)),
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));

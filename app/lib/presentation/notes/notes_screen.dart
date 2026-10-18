@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:synapse_core/synapse_core.dart';
 
 import '../../app/destinations.dart';
 import '../../design/design.dart';
@@ -242,7 +243,9 @@ class _NoteList extends ConsumerWidget {
               final note = notes[index];
               return NoteCard(
                 title: note.displayTitle,
-                subtitle: note.preview,
+
+                preview: NotePreview.of(note.body),
+                paper: SynapsePaperTone.byId(note.paper),
                 onTap: () => context.go(NoteDestination(id: note.id).location),
 
                 onLongPress: () => _confirmAndDelete(context, ref, note),

@@ -2,6 +2,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:synapse_app/design/design.dart';
 import 'package:go_router/go_router.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/note_repository_impl.dart';
@@ -54,12 +55,8 @@ Future<void> seedNote(
   );
 }
 
-Finder cardTitled(String title) => find.byWidgetPredicate(
-  (widget) =>
-      widget is ListTile &&
-      widget.title is Text &&
-      (widget.title! as Text).data == title,
-);
+Finder cardTitled(String title) =>
+    find.ancestor(of: find.text(title), matching: find.byType(NoteCard));
 
 Future<void> settleSave(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 650));
