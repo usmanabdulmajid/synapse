@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:synapse_core/synapse_core.dart';
 import 'package:synapse_app/design/design.dart';
 
 import 'support/golden_support.dart';
@@ -13,6 +14,18 @@ const sampleCard = NoteCard(
       'the left, behind the lavender.',
   subtitle: 'matched on keywords',
   citation: CitationChip(marker: 1),
+);
+
+final samplePreviewCard = NoteCard(
+  title: 'Weekend checklist',
+  preview: NotePreview.of(
+    '- [x] Call mom and dad\n'
+    '- [ ] Prep the meals for the week\n'
+    '- [ ] Tidy up living spaces\n'
+    '- [x] Plan the week + month ahead\n'
+    '- [ ] Reward yourself',
+  ),
+  paper: SynapsePaperTone.blue,
 );
 
 void main() {
@@ -34,6 +47,22 @@ void main() {
       await expectLater(
         find.byKey(goldenSurface),
         matchesGoldenFile('goldens/note_card_$mode.png'),
+      );
+    });
+
+    testWidgets('the note preview golden — $mode', (tester) async {
+      await tester.pumpWidget(
+        goldenSurfaceFor(
+          samplePreviewCard,
+          brightness,
+          size: const Size(360, 280),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byKey(goldenSurface),
+        matchesGoldenFile('goldens/note_card_preview_$mode.png'),
       );
     });
 

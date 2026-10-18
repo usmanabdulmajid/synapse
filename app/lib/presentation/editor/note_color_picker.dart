@@ -68,6 +68,7 @@ class _PaperSwatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.synapseColors;
     return Semantics(
       key: noteColorSwatchKey(tone),
 
@@ -87,7 +88,9 @@ class _PaperSwatch extends StatelessWidget {
               shape: BoxShape.circle,
               color: tone.paper,
 
-              border: selected ? Border.all(color: tone.ink) : null,
+              border: Border.all(
+                color: selected ? tone.ink : colors.outlineHairline,
+              ),
             ),
             child: selected
                 ? Icon(

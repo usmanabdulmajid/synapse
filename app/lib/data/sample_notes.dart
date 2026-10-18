@@ -6,6 +6,7 @@ class SampleNote {
     required this.title,
     required this.body,
     required this.daysAgo,
+    this.paper,
   });
 
   final String id;
@@ -15,6 +16,8 @@ class SampleNote {
   final String body;
 
   final int daysAgo;
+
+  final String? paper;
 }
 
 const List<SampleNote> sampleNotes = [
@@ -22,6 +25,7 @@ const List<SampleNote> sampleNotes = [
     id: 'demo-coffee',
     title: 'Coffee at home',
     daysAgo: 2,
+    paper: 'peach',
     body:
         'Espresso tastes sour when the water is too cold and bitter when it is '
         'too hot.\n\n'
@@ -33,6 +37,7 @@ const List<SampleNote> sampleNotes = [
     id: 'demo-tea',
     title: 'Tea temperatures',
     daysAgo: 9,
+    paper: 'sage',
     body:
         'Green tea is best at about 80 degrees. Boiling water on a green tea '
         'makes it bitter and grassy.\n\n'
@@ -43,6 +48,7 @@ const List<SampleNote> sampleNotes = [
     id: 'demo-espresso',
     title: 'Espresso dial-in notes',
     daysAgo: 4,
+    paper: 'lavender',
     body:
         'Aim for a 1:2 ratio in about 28 seconds. If it runs faster than 25 '
         'seconds the grind is too coarse and the shot will taste thin.\n\n'
@@ -64,6 +70,7 @@ const List<SampleNote> sampleNotes = [
     id: 'demo-bike',
     title: 'Bike maintenance',
     daysAgo: 16,
+    paper: 'pink',
     body:
         'Replace the chain at around two thousand kilometres, or sooner if a '
         'ruler shows more than half a percent of stretch.\n\n'
@@ -77,6 +84,7 @@ const List<SampleNote> sampleNotes = [
     id: 'demo-standup',
     title: 'Standup notes',
     daysAgo: 1,
+    paper: 'yellow',
     body:
         'Blocked on the staging database — the migration has not run yet, so '
         'the integration tests fail locally.\n\n'

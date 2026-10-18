@@ -149,6 +149,7 @@ class DemoNotes {
             body: sample.body,
             updatedAt: now.subtract(Duration(days: sample.daysAgo)),
             createdAt: now.subtract(Duration(days: sample.daysAgo)),
+            paper: sample.paper,
           ),
         );
       }
