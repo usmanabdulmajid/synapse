@@ -9,6 +9,7 @@ export 'src/images/image_format.dart';
 export 'src/indexing/indexing_planner.dart';
 export 'src/markdown/markdown.dart';
 export 'src/markdown/markdown_projection.dart';
+export 'src/markdown/note_preview.dart';
 export 'src/portable/notebook_export.dart';
 export 'src/portable/notebook_import.dart';
 export 'src/retrieval/hybrid.dart';
