@@ -86,7 +86,7 @@ Future<void> _openWithKeyboard(
 
 Future<void> _openFromList(WidgetTester tester, String title) async {
   await tester.tap(
-    find.ancestor(of: find.text(title), matching: find.byType(ListTile)),
+    find.ancestor(of: find.text(title), matching: find.byType(NoteCard)),
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
