@@ -285,6 +285,15 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
+  static const VerificationMeta _paperMeta = const VerificationMeta('paper');
+  @override
+  late final GeneratedColumn<String> paper = GeneratedColumn<String>(
+    'paper',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -293,6 +302,7 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
     updatedAt,
     createdAt,
     revision,
+    paper,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -347,6 +357,12 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
         revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
       );
     }
+    if (data.containsKey('paper')) {
+      context.handle(
+        _paperMeta,
+        paper.isAcceptableOrUnknown(data['paper']!, _paperMeta),
+      );
+    }
     return context;
   }
 
@@ -380,6 +396,10 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
         DriftSqlType.int,
         data['${effectivePrefix}revision'],
       )!,
+      paper: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}paper'],
+      ),
     );
   }
 
@@ -408,6 +428,16 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
   /// Bumped on every save. Lets a caller detect a concurrent edit instead of
   /// silently overwriting it.
   final int revision;
+
+  /// The paper the note chose, by palette id, or `null` when it never chose one.
+  ///
+  /// Nullable on purpose, and `null` is not a missing value: it means "never
+  /// chose a paper", which the palette resolves to its neutral default. That is
+  /// what lets every note written before this column existed read correctly
+  /// without being rewritten, and why the column is added rather than a table
+  /// rebuilt. The id is stored as an opaque string — the palette owns which ids
+  /// exist, and an id this build does not know is carried unharmed.
+  final String? paper;
   const NoteRow({
     required this.id,
     required this.title,
@@ -415,6 +445,7 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     required this.updatedAt,
     required this.createdAt,
     required this.revision,
+    this.paper,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -425,6 +456,9 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     map['updated_at'] = Variable<int>(updatedAt);
     map['created_at'] = Variable<int>(createdAt);
     map['revision'] = Variable<int>(revision);
+    if (!nullToAbsent || paper != null) {
+      map['paper'] = Variable<String>(paper);
+    }
     return map;
   }
 
@@ -436,6 +470,9 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       updatedAt: Value(updatedAt),
       createdAt: Value(createdAt),
       revision: Value(revision),
+      paper: paper == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paper),
     );
   }
 
@@ -451,6 +488,7 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       revision: serializer.fromJson<int>(json['revision']),
+      paper: serializer.fromJson<String?>(json['paper']),
     );
   }
   @override
@@ -463,6 +501,7 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       'updatedAt': serializer.toJson<int>(updatedAt),
       'createdAt': serializer.toJson<int>(createdAt),
       'revision': serializer.toJson<int>(revision),
+      'paper': serializer.toJson<String?>(paper),
     };
   }
 
@@ -473,6 +512,7 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     int? updatedAt,
     int? createdAt,
     int? revision,
+    Value<String?> paper = const Value.absent(),
   }) => NoteRow(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -480,6 +520,7 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
     updatedAt: updatedAt ?? this.updatedAt,
     createdAt: createdAt ?? this.createdAt,
     revision: revision ?? this.revision,
+    paper: paper.present ? paper.value : this.paper,
   );
   NoteRow copyWithCompanion(NotesCompanion data) {
     return NoteRow(
@@ -489,6 +530,7 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       revision: data.revision.present ? data.revision.value : this.revision,
+      paper: data.paper.present ? data.paper.value : this.paper,
     );
   }
 
@@ -500,14 +542,15 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
           ..write('body: $body, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('createdAt: $createdAt, ')
-          ..write('revision: $revision')
+          ..write('revision: $revision, ')
+          ..write('paper: $paper')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, title, body, updatedAt, createdAt, revision);
+      Object.hash(id, title, body, updatedAt, createdAt, revision, paper);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -517,7 +560,8 @@ class NoteRow extends DataClass implements Insertable<NoteRow> {
           other.body == this.body &&
           other.updatedAt == this.updatedAt &&
           other.createdAt == this.createdAt &&
-          other.revision == this.revision);
+          other.revision == this.revision &&
+          other.paper == this.paper);
 }
 
 class NotesCompanion extends UpdateCompanion<NoteRow> {
@@ -527,6 +571,7 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
   final Value<int> updatedAt;
   final Value<int> createdAt;
   final Value<int> revision;
+  final Value<String?> paper;
   final Value<int> rowid;
   const NotesCompanion({
     this.id = const Value.absent(),
@@ -535,6 +580,7 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     this.updatedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.revision = const Value.absent(),
+    this.paper = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   NotesCompanion.insert({
@@ -544,6 +590,7 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     required int updatedAt,
     required int createdAt,
     this.revision = const Value.absent(),
+    this.paper = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        body = Value(body),
@@ -556,6 +603,7 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     Expression<int>? updatedAt,
     Expression<int>? createdAt,
     Expression<int>? revision,
+    Expression<String>? paper,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -565,6 +613,7 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (revision != null) 'revision': revision,
+      if (paper != null) 'paper': paper,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -576,6 +625,7 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     Value<int>? updatedAt,
     Value<int>? createdAt,
     Value<int>? revision,
+    Value<String?>? paper,
     Value<int>? rowid,
   }) {
     return NotesCompanion(
@@ -585,6 +635,7 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
       updatedAt: updatedAt ?? this.updatedAt,
       createdAt: createdAt ?? this.createdAt,
       revision: revision ?? this.revision,
+      paper: paper ?? this.paper,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -610,6 +661,9 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
     if (revision.present) {
       map['revision'] = Variable<int>(revision.value);
     }
+    if (paper.present) {
+      map['paper'] = Variable<String>(paper.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -625,6 +679,7 @@ class NotesCompanion extends UpdateCompanion<NoteRow> {
           ..write('updatedAt: $updatedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('revision: $revision, ')
+          ..write('paper: $paper, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2557,6 +2612,7 @@ typedef $$NotesTableCreateCompanionBuilder = NotesCompanion Function({
   required int updatedAt,
   required int createdAt,
   Value<int> revision,
+  Value<String?> paper,
   Value<int> rowid,
 });
 typedef $$NotesTableUpdateCompanionBuilder = NotesCompanion Function({
@@ -2566,6 +2622,7 @@ typedef $$NotesTableUpdateCompanionBuilder = NotesCompanion Function({
   Value<int> updatedAt,
   Value<int> createdAt,
   Value<int> revision,
+  Value<String?> paper,
   Value<int> rowid,
 });
 
@@ -2627,6 +2684,11 @@ class $$NotesTableFilterComposer extends Composer<_$AppDatabase, $NotesTable> {
 
   ColumnFilters<int> get revision => $composableBuilder(
     column: $table.revision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get paper => $composableBuilder(
+    column: $table.paper,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2694,6 +2756,11 @@ class $$NotesTableOrderingComposer
     column: $table.revision,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get paper => $composableBuilder(
+    column: $table.paper,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$NotesTableAnnotationComposer
@@ -2722,6 +2789,9 @@ class $$NotesTableAnnotationComposer
 
   GeneratedColumn<int> get revision =>
       $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<String> get paper =>
+      $composableBuilder(column: $table.paper, builder: (column) => column);
 
   Expression<T> noteTagsRefs<T extends Object>(
     Expression<T> Function($$NoteTagsTableAnnotationComposer a) f,
@@ -2783,6 +2853,7 @@ class $$NotesTableTableManager
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> revision = const Value.absent(),
+                Value<String?> paper = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NotesCompanion(
                 id: id,
@@ -2791,6 +2862,7 @@ class $$NotesTableTableManager
                 updatedAt: updatedAt,
                 createdAt: createdAt,
                 revision: revision,
+                paper: paper,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2801,6 +2873,7 @@ class $$NotesTableTableManager
                 required int updatedAt,
                 required int createdAt,
                 Value<int> revision = const Value.absent(),
+                Value<String?> paper = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NotesCompanion.insert(
                 id: id,
@@ -2809,6 +2882,7 @@ class $$NotesTableTableManager
                 updatedAt: updatedAt,
                 createdAt: createdAt,
                 revision: revision,
+                paper: paper,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

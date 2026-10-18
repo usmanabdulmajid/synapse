@@ -14,7 +14,7 @@ import 'support/test_harness.dart';
 String bodyOf(String sentence, int sentences) =>
     List.filled(sentences, sentence).join(' ');
 
-Note noteWith(String id, String body, {DateTime? at}) {
+Note noteWith(String id, String body, {DateTime? at, String? paper}) {
   final when = at ?? DateTime(2026, 10, 3, 12);
   return Note(
     id: id,
@@ -22,6 +22,7 @@ Note noteWith(String id, String body, {DateTime? at}) {
     body: body,
     updatedAt: when,
     createdAt: when,
+    paper: paper,
   );
 }
 
@@ -87,6 +88,102 @@ void main() {
 
       expect(await database.allNotes(), isEmpty);
       expect(await database.chunkRowsByIds(['a#0']), isEmpty);
+    });
+  });
+
+  group('note paper', () {
+    test('a chosen colour round-trips through a fresh repository', () async {
+      final original = noteWith(
+        'a',
+        'The descaler is in the cupboard.',
+        paper: 'yellow',
+      );
+      await repository.saveNote(original);
+
+      final fresh = DriftNoteRepository(
+        database: database,
+        embeddingProviderId: 'test-embedder',
+      );
+      final loaded = (await fresh.getNote('a')).valueOrNull!;
+
+      expect(loaded.paper, 'yellow');
+
+      expect(loaded, original);
+      expect(loaded.hashCode, original.hashCode);
+      expect(loaded.toString(), contains('yellow'));
+    });
+
+    test('a note saved without a colour reads back null', () async {
+      final original = noteWith('a', 'A note with no colour chosen.');
+      await repository.saveNote(original);
+
+      final loaded = (await repository.getNote('a')).valueOrNull!;
+
+      expect(loaded.paper, isNull);
+      expect(loaded, original);
+    });
+
+    test('saving only a colour leaves the rest of the note alone', () async {
+      final body = bodyOf('A sentence long enough to be chunked.', 40);
+      final original = noteWith('a', body, at: DateTime(2026, 5, 4, 9, 30));
+      await repository.saveNote(original);
+
+      final chunkIds = List.generate(100, (i) => 'a#$i');
+      final chunksBefore = await database.chunkRowsByIds(chunkIds);
+      expect(chunksBefore, isNotEmpty);
+
+      await repository.saveNote(
+        noteWith('a', body, at: original.updatedAt, paper: 'yellow'),
+      );
+
+      final loaded = (await repository.getNote('a')).valueOrNull!;
+      expect(loaded.paper, 'yellow');
+      expect(loaded.title, original.title);
+      expect(loaded.body, original.body);
+      expect(loaded.createdAt, original.createdAt);
+      expect(loaded.updatedAt, original.updatedAt);
+
+      final chunksAfter = await database.chunkRowsByIds(chunkIds);
+      expect(
+        [
+          for (final chunk in chunksAfter)
+            (
+              chunk.id,
+              chunk.chunkIndex,
+              chunk.content,
+              chunk.startOffset,
+              chunk.endOffset,
+              chunk.contentHash,
+            ),
+        ],
+        [
+          for (final chunk in chunksBefore)
+            (
+              chunk.id,
+              chunk.chunkIndex,
+              chunk.content,
+              chunk.startOffset,
+              chunk.endOffset,
+              chunk.contentHash,
+            ),
+        ],
+      );
+    });
+
+    test('an unknown or empty id survives unchanged', () async {
+      for (final paper in ['chartreuse', '']) {
+        await repository.saveNote(
+          noteWith(
+            'a',
+            'A note whose colour this build does not know.',
+            paper: paper,
+          ),
+        );
+
+        final loaded = (await repository.getNote('a')).valueOrNull!;
+
+        expect(loaded.paper, paper);
+      }
     });
   });
 

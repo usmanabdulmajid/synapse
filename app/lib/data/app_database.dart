@@ -96,7 +96,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -123,12 +123,17 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(attachments);
       }
       if (from < 4) {
-        await m.alterTable(TableMigration(notes));
+        await m.alterTable(TableMigration(_NotesAtV4(this)));
 
         await customStatement('DROP TABLE IF EXISTS "notebooks"');
       }
       if (from < 5) {
         await m.alterTable(TableMigration(attachments));
+      }
+      if (from < 6) {
+        await customStatement(
+          'ALTER TABLE "notes" ADD COLUMN "paper" TEXT NULL',
+        );
       }
     },
   );
@@ -645,4 +650,89 @@ class AppDatabase extends _$AppDatabase {
     ).getSingleOrNull();
     return row?.read<int>('dimensions');
   }
+}
+
+class _NotesAtV4 extends Table with TableInfo {
+  _NotesAtV4(this.attachedDatabase, [this._alias]);
+
+  @override
+  final GeneratedDatabase attachedDatabase;
+
+  final String? _alias;
+
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+    'revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    body,
+    updatedAt,
+    createdAt,
+    revision,
+  ];
+
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+
+  @override
+  String get actualTableName => $name;
+
+  static const String $name = 'notes';
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError(
+      '$runtimeType is a migration shape, not a result set',
+    );
+  }
+
+  @override
+  _NotesAtV4 createAlias(String alias) => _NotesAtV4(attachedDatabase, alias);
 }

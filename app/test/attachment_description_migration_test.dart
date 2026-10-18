@@ -113,7 +113,8 @@ void main() {
       final database = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(
         database,
-        5,
+
+        database.schemaVersion,
         options: const ValidationOptions(validateDropped: true),
       );
 
@@ -156,7 +157,7 @@ void main() {
     },
   );
 
-  test('a version 1 file reaches version 5 through the whole chain', () async {
+  test('a version 1 file reaches today through the whole chain', () async {
     final schema = await verifier.schemaAt(1);
     schema.rawDatabase.execute(
       'INSERT INTO notes (id, title, body, updated_at, created_at, revision) '
@@ -167,13 +168,16 @@ void main() {
     final database = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(
       database,
-      5,
+
+      database.schemaVersion,
       options: const ValidationOptions(validateDropped: true),
     );
 
     final notes = await database.allNotes();
     expect(notes.map((note) => note.id), ['old-note']);
     expect(notes.single.body, 'A note from the very first schema.');
+
+    expect(notes.single.paper, isNull);
 
     final columns = await database
         .customSelect('PRAGMA table_info(attachments)')

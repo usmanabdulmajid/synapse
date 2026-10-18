@@ -83,6 +83,7 @@ class DriftNoteRepository implements NoteRepository {
             note.createdAt?.millisecondsSinceEpoch ??
             note.updatedAt.millisecondsSinceEpoch,
         revision: Value(revision),
+        paper: Value(note.paper),
       ),
       companions,
     );
@@ -93,6 +94,7 @@ class DriftNoteRepository implements NoteRepository {
       body: note.body,
       updatedAt: note.updatedAt,
       createdAt: note.createdAt,
+      paper: note.paper,
     );
   });
 
@@ -412,6 +414,7 @@ class DriftNoteRepository implements NoteRepository {
     body: row.body,
     updatedAt: DateTime.fromMillisecondsSinceEpoch(row.updatedAt),
     createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt),
+    paper: row.paper,
   );
 
   Chunk _toChunk(ChunkRow row, {Float32List? embedding}) => Chunk(

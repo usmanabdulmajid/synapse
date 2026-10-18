@@ -16,6 +16,8 @@ class Notes extends Table {
 
   IntColumn get revision => integer().withDefault(const Constant(1))();
 
+  TextColumn get paper => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }

@@ -105,6 +105,8 @@ void main() {
       expect(notes.single.title, 'Old note');
       expect(notes.single.body, oldBody);
 
+      expect(notes.single.paper, isNull);
+
       expect(readChunks(schema.rawDatabase), beforeChunks);
 
       final hits = await database.searchKeyword(oldKeyword, 20);
