@@ -9,6 +9,8 @@ import '../../design/design.dart';
 
 const Key noteEditingToolbar = Key('note-editing-toolbar');
 
+const Key notePaperKey = Key('note-paper');
+
 class NoteEditingToolbar extends StatelessWidget {
   const NoteEditingToolbar({
     required this.controller,
@@ -21,6 +23,7 @@ class NoteEditingToolbar extends StatelessWidget {
     required this.onChecklist,
     required this.onImage,
     required this.onTags,
+    required this.onPaper,
     super.key,
   });
 
@@ -43,6 +46,8 @@ class NoteEditingToolbar extends StatelessWidget {
   final VoidCallback onImage;
 
   final VoidCallback onTags;
+
+  final VoidCallback onPaper;
 
   @override
   Widget build(BuildContext context) {
@@ -128,6 +133,13 @@ class NoteEditingToolbar extends StatelessWidget {
                             icon: LucideIcons.tag,
                             name: tagsLabel,
                             onPressed: onTags,
+                          ),
+
+                          _ToolbarKey(
+                            key: notePaperKey,
+                            gradient: _paperKeyGradient,
+                            name: paperLabel,
+                            onPressed: onPaper,
                           ),
                         ],
                       ),
@@ -238,13 +250,20 @@ bool _isNumbered(quill.Line line) {
 
 class _ToolbarKey extends StatelessWidget {
   const _ToolbarKey({
-    required this.icon,
     required this.name,
     required this.onPressed,
+    this.icon,
+    this.gradient,
     this.active = false,
-  });
+    super.key,
+  }) : assert(
+         icon != null || gradient != null,
+         'a key draws a glyph or a gradient disc',
+       );
 
-  final IconData icon;
+  final IconData? icon;
+
+  final Gradient? gradient;
 
   final String name;
 
@@ -268,19 +287,31 @@ class _ToolbarKey extends StatelessWidget {
                 color: colors.primaryContainer,
               ),
             ),
+
+          if (gradient != null)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: gradient,
+              ),
+            ),
           IconButton(
             tooltip: name,
             isSelected: active,
-            icon: Icon(
-              icon,
-              size: SynapseSizing.glyphMd,
-              color: colors.onSurfaceVariant,
-            ),
-            selectedIcon: Icon(
-              icon,
-              size: SynapseSizing.glyphMd,
-              color: colors.onPrimaryContainer,
-            ),
+            icon: icon == null
+                ? const SizedBox.shrink()
+                : Icon(
+                    icon,
+                    size: SynapseSizing.glyphMd,
+                    color: colors.onSurfaceVariant,
+                  ),
+            selectedIcon: icon == null
+                ? const SizedBox.shrink()
+                : Icon(
+                    icon,
+                    size: SynapseSizing.glyphMd,
+                    color: colors.onPrimaryContainer,
+                  ),
             onPressed: onPressed,
           ),
         ],
@@ -288,6 +319,17 @@ class _ToolbarKey extends StatelessWidget {
     );
   }
 }
+
+const List<SynapsePaperTone> paperKeyTones = [
+  SynapsePaperTone.yellow,
+  SynapsePaperTone.pink,
+  SynapsePaperTone.lavender,
+  SynapsePaperTone.blue,
+];
+
+final SweepGradient _paperKeyGradient = SweepGradient(
+  colors: [for (final tone in paperKeyTones) tone.paper],
+);
 
 class _NeverNotifies implements Listenable {
   const _NeverNotifies();
@@ -335,3 +377,5 @@ const String checklistLabel = 'Checklist';
 const String imageLabel = 'Image';
 
 const String tagsLabel = 'Tags';
+
+const String paperLabel = 'Paper colour';

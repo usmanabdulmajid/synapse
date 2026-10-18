@@ -32,6 +32,7 @@ const List<String> _keyNames = [
   'Checklist',
   'Image',
   'Tags',
+  paperLabel,
 ];
 
 Future<void> openNote(
@@ -231,13 +232,13 @@ void main() {
         expect(size.height, SynapseSizing.toolbarKey);
       }
 
-      final before = tester.getRect(toolbarKey('Tags'));
+      final before = tester.getRect(toolbarKey(paperLabel));
       expect(
         before.center.dx,
         greaterThan(bar.right),
         reason:
-            'Tags is already reachable at ${before.center.dx}, so this test '
-            'is not measuring a scroll',
+            '$paperLabel is already reachable at ${before.center.dx}, so this '
+            'test is not measuring a scroll',
       );
 
       final scrollable = find.descendant(
@@ -260,12 +261,12 @@ void main() {
         reason: 'dragging the bar did not scroll it',
       );
 
-      final after = tester.getRect(toolbarKey('Tags'));
+      final after = tester.getRect(toolbarKey(paperLabel));
       expect(
         after.center.dx,
         lessThanOrEqualTo(bar.right),
         reason:
-            'Tags is still off the bar after scrolling: its centre is at '
+            '$paperLabel is still off the bar after scrolling: its centre is at '
             '${after.center.dx} and the bar ends at ${bar.right}',
       );
       expect(after.center.dx, greaterThanOrEqualTo(bar.left));
@@ -327,8 +328,8 @@ void main() {
     });
   });
 
-  group('the nine actions', () {
-    testWidgets('all nine are drawn, named, reachable and ≥48 dp', (
+  group('the ten actions', () {
+    testWidgets('all ten are drawn, named, reachable and ≥48 dp', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -360,6 +361,80 @@ void main() {
       }
 
       expect(toolbarKey('More formatting'), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('the tenth key is a circular sweep of palette tones, sized to '
+        'the other keys', (tester) async {
+      final handle = tester.ensureSemantics();
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'paper-key',
+        title: 'Paper key',
+        body: 'A short note.',
+      );
+      await pumpApp(tester, database, initialLocation: '/notes/paper-key');
+      await focusAndRaiseKeyboard(tester);
+
+      final paper = find.byKey(notePaperKey);
+      expect(paper, findsOneWidget, reason: 'the paper key is not drawn');
+      expect(
+        tester.getRect(paper).left,
+        greaterThanOrEqualTo(tester.getRect(toolbarKey('Tags')).right),
+        reason: 'the paper key must come after Tags',
+      );
+
+      expect(tester.getSize(paper).width, SynapseSizing.toolbarKey);
+      expect(tester.getSize(paper).height, SynapseSizing.toolbarKey);
+
+      expectAnnounced(tester, toolbarKey(paperLabel), paperLabel);
+
+      final disc = find.descendant(
+        of: paper,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).gradient != null,
+        ),
+      );
+      expect(disc, findsOneWidget);
+      final decoration =
+          tester.widget<DecoratedBox>(disc).decoration as BoxDecoration;
+      expect(decoration.shape, BoxShape.circle);
+
+      expect(tester.getSize(disc).width, SynapseSizing.toolbarKey);
+      expect(tester.getSize(disc).height, SynapseSizing.toolbarKey);
+
+      final gradient = decoration.gradient!;
+      final colors = switch (gradient) {
+        SweepGradient(:final colors) => colors,
+        LinearGradient(:final colors) => colors,
+        _ => fail('the paper key draws ${gradient.runtimeType}, not a sweep'),
+      };
+      expect(
+        colors.length,
+        greaterThanOrEqualTo(4),
+        reason: 'the key must sweep at least four palette tones',
+      );
+      final palettePapers = {
+        for (final tone in SynapsePaperPalette.tones) tone.paper.toARGB32(),
+      };
+      expect(
+        colors.map((color) => color.toARGB32()).toSet().length,
+        greaterThanOrEqualTo(4),
+        reason: 'four stops that are the same colour are not a multicolour key',
+      );
+      for (final color in colors) {
+        expect(
+          palettePapers,
+          contains(color.toARGB32()),
+          reason: 'the key introduced a colour the palette does not declare',
+        );
+      }
       handle.dispose();
     });
 

@@ -23,6 +23,7 @@ import '../notebook/notes_providers.dart';
 import '../notebook/save_failure_notice.dart';
 import '../notebook/related_notes_providers.dart';
 import '../notes/note_delete.dart';
+import 'note_color_picker.dart';
 import 'note_editing_toolbar.dart';
 import 'note_inline_image.dart';
 
@@ -109,6 +110,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Note? _note;
   _LoadState _state = _LoadState.loading;
   String _failureMessage = '';
+
+  SynapsePaperTone _paper = SynapsePaperTone.fallback;
 
   String _inlineImageFailure = '';
 
@@ -224,6 +227,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   void _adopt(Note note) {
     _note = note;
 
+    _paper = SynapsePaperTone.byId(note.paper);
+
     ref.read(saveFailureNoticeProvider.notifier).clear();
     _title.text = note.title;
     _editorBody?.dispose();
@@ -309,7 +314,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     if (note == null) return const SaveOutcome.nothingToSave();
 
     final body = _bodyText;
-    if (note.title == _title.text && note.body == body) {
+    final paperId = _paper.id;
+    if (note.title == _title.text &&
+        note.body == body &&
+        SynapsePaperTone.byId(note.paper).id == paperId) {
       return const SaveOutcome.nothingToSave();
     }
 
@@ -320,6 +328,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       body: body,
       updatedAt: DateTime.now(),
       createdAt: note.createdAt,
+
+      paper: paperId,
     );
     final result = await container
         .read(noteRepositoryProvider)
@@ -471,12 +481,28 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               setState(() => _showsEscapingHint = false),
 
           onTags: _openTagPicker,
+
+          onPaper: _openPaperPicker,
         ),
       },
     );
   }
 
   void _openTagPicker() => showNoteTagPicker(context, widget.noteId);
+
+  Future<void> _openPaperPicker() async {
+    final body = _bodyStateKey.currentState;
+    final selection = body?.captureSelection();
+    final tone = await showNoteColorPicker(context, selected: _paper);
+    if (!mounted) return;
+    if (tone != null) _setPaper(tone);
+    _bodyStateKey.currentState?.restoreEditingContext(selection);
+  }
+
+  void _setPaper(SynapsePaperTone tone) {
+    _paper = tone;
+    _scheduleSave();
+  }
 }
 
 class _EditorBody extends ConsumerStatefulWidget {
@@ -486,6 +512,7 @@ class _EditorBody extends ConsumerStatefulWidget {
     required this.title,
     required this.body,
     required this.onTags,
+    required this.onPaper,
     this.editorBody,
     this.highlightStart,
     this.reading = false,
@@ -501,6 +528,8 @@ class _EditorBody extends ConsumerStatefulWidget {
   final TextEditingController body;
 
   final VoidCallback onTags;
+
+  final VoidCallback onPaper;
 
   final EditorBody? editorBody;
 
@@ -732,9 +761,8 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     final theme = Theme.of(context);
     final colors = context.synapseColors;
 
-    final bodyStyle = theme.textTheme.bodyLarge?.copyWith(
-      color: colors.onSurfaceVariant,
-    );
+    final bodyStyle = SynapseNoteType.body(theme)
+        .copyWith(color: colors.onSurfaceVariant);
 
     return Column(
       children: [
@@ -762,6 +790,8 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
             onImage: _attachImage,
 
             onTags: widget.onTags,
+
+            onPaper: widget.onPaper,
           ),
       ],
     );
@@ -945,6 +975,11 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _revealNote();
     });
+  }
+
+  void restoreEditingContext(TextSelection? selection) {
+    _bodyFocus.requestFocus();
+    if (selection != null) revealSelection(selection);
   }
 
   void _toggleHeadingAtCaret() {
