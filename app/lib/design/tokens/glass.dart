@@ -102,6 +102,11 @@ abstract final class SynapseGlass {
   static double _tintOpacity(ColorScheme scheme) =>
       _isDark(scheme) ? tintOpacityDark : tintOpacityLight;
 
+  static Color foreground(Brightness brightness) =>
+      brightness == Brightness.dark
+      ? const Color(0xFFFFFFFF)
+      : const Color(0xFF000000);
+
   static double _borderOpacity(ColorScheme scheme) =>
       _isDark(scheme) ? borderOpacityDark : borderOpacityLight;
 

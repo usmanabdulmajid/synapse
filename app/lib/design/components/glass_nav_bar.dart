@@ -5,10 +5,9 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../tokens/color_tokens.dart';
 import '../tokens/glass.dart';
+import '../tokens/motion.dart';
 import '../tokens/scales.dart';
-import '../tokens/state_layers.dart';
 
 @immutable
 final class GlassNavItem {
@@ -144,7 +143,7 @@ class _AddGlyph extends StatelessWidget {
       Icon(LucideIcons.plus, size: SynapseGlass.icon);
 }
 
-class _NavItem extends StatelessWidget {
+class _NavItem extends StatefulWidget {
   const _NavItem({
     required this.item,
     required this.selected,
@@ -156,30 +155,60 @@ class _NavItem extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.synapseColors;
-    final scheme = Theme.of(context).colorScheme;
+  State<_NavItem> createState() => _NavItemState();
+}
 
-    final foreground = selected ? colors.primary : colors.onSurfaceVariant;
+class _NavItemState extends State<_NavItem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _label = AnimationController(
+    vsync: this,
+    duration: SynapseMotion.navLabel,
+    value: widget.selected ? 1 : 0,
+  );
+
+  late final Animation<double> _progress = CurvedAnimation(
+    parent: _label,
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
+
+  @override
+  void didUpdateWidget(covariant _NavItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected == widget.selected) return;
+    if (widget.selected) {
+      _label.forward();
+    } else {
+      _label.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _label.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = SynapseGlass.foreground(Theme.of(context).brightness);
 
     return Semantics(
       container: true,
       button: true,
-      selected: selected,
-      label: item.semanticsLabel,
-      onTap: onTap,
+      selected: widget.selected,
+      label: widget.item.semanticsLabel,
+      onTap: widget.onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           minWidth: SynapseGlass.itemMinWidth,
           minHeight: SynapseGlass.itemHeight,
         ),
         child: Material(
-          color: selected
-              ? scheme.primary.withValues(alpha: SynapseStateLayers.focus)
-              : SynapseGlass.none,
+          color: SynapseGlass.none,
           type: MaterialType.transparency,
           child: InkWell(
-            onTap: onTap,
+            onTap: widget.onTap,
             customBorder: const StadiumBorder(),
             child: Padding(
               padding: const EdgeInsets.symmetric(
@@ -192,26 +221,55 @@ class _NavItem extends StatelessWidget {
                 children: [
                   ExcludeSemantics(
                     child: Icon(
-                      item.icon,
+                      widget.item.icon,
                       size: SynapseGlass.icon,
                       color: foreground,
                     ),
                   ),
-                  if (selected) ...[
-                    const SizedBox(width: SynapseGlass.iconLabelGap),
 
-                    ExcludeSemantics(
-                      child: Text(
-                        item.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: foreground,
-                          fontWeight: FontWeight.w600,
+                  AnimatedBuilder(
+                    animation: _label,
+                    builder: (context, _) {
+                      if (_label.isDismissed) return const SizedBox.shrink();
+                      return SizeTransition(
+                        axis: Axis.horizontal,
+                        sizeFactor: _progress,
+                        alignment: Alignment.centerLeft,
+                        child: FadeTransition(
+                          opacity: _progress,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(-0.12, 0),
+                              end: Offset.zero,
+                            ).animate(_progress),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const SizedBox(
+                                  width: SynapseGlass.iconLabelGap,
+                                ),
+
+                                ExcludeSemantics(
+                                  child: Text(
+                                    widget.item.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: foreground,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
+                      );
+                    },
+                  ),
                 ],
               ),
             ),

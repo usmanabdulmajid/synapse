@@ -23,12 +23,15 @@ abstract final class SynapseMotion {
 
   static const Curve listDeparture = _QuadraticDeparture();
 
+  static const Duration navLabel = Duration(milliseconds: 250);
+
   static const List<MotionStep> steps = [
     MotionStep('highlight', highlight),
     MotionStep('foldReset', foldReset),
     MotionStep('actionArea', actionArea),
     MotionStep('foldArm', foldArm),
     MotionStep('listRemoval', listRemoval),
+    MotionStep('navLabel', navLabel),
   ];
 }
 
