@@ -111,21 +111,21 @@ void main() {
       expect(resultTitles(tester), hasLength(2));
 
       await tester.tap(scopeOption('#kitchen'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.pumpAndSettle();
 
       final narrowed = resultTitles(tester);
       expect(narrowed, hasLength(1));
-      expect(narrowed.single, contains('espresso'));
+
+      expect(narrowed.single, 'Espresso');
       expect(
         narrowed.single,
-        isNot(contains('kettle')),
+        isNot('Kettle'),
         reason: 'the kettle note carries no #kitchen tag',
       );
 
       await tester.tap(scopeOption('All notes'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
       expect(resultTitles(tester), hasLength(2));
     });
   });

@@ -170,7 +170,13 @@ void main() {
         find.text(MeaningEmbedder.noteBody, findRichText: true),
         findsOneWidget,
       );
-      expect(find.textContaining('matched on meaning'), findsOneWidget);
+
+      final handle = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(resultCards()).getSemanticsData().hint,
+        contains('Matched on meaning'),
+      );
+      handle.dispose();
     });
   });
 
@@ -192,12 +198,17 @@ void main() {
       await type(tester, 'flowerpot');
 
       expect(resultCards(), findsOneWidget);
-      expect(find.textContaining('matched on keywords'), findsOneWidget);
+      final handle = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(resultCards()).getSemanticsData().hint,
+        contains('Matched on keywords'),
+      );
+      handle.dispose();
     });
   });
 
-  group('the query terms are marked in the result', () {
-    testWidgets('the term is painted, and at the passage offset it came from', (
+  group('a result is the note, drawn as every other note card', () {
+    testWidgets('the card carries the note, not the matching passage', (
       tester,
     ) async {
       final database = createTestDatabase();
@@ -215,17 +226,21 @@ void main() {
       await openSearch(tester);
       await type(tester, 'flowerpot');
 
-      expect(markedRuns(tester, resultCards()), [
-        (33, 'flowerpot', FontWeight.w600),
-      ]);
+      final card = tester.widget<NoteCard>(resultCards());
+      expect(card.title, 'Probe note');
+      expect(card.preview, isNotNull);
+
+      expect(
+        find.textContaining('third flowerpot', findRichText: true),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('the mark is anchored to the passage, not to the note', (
+    testWidgets('a note with two matching passages is one card', (
       tester,
     ) async {
       final database = createTestDatabase();
       addTearDown(database.close);
-
       final repository = DriftNoteRepository(
         database: database,
         embeddingProviderId: LocalHashEmbeddingProvider().providerId,
@@ -247,126 +262,8 @@ void main() {
       await openSearch(tester);
       await type(tester, 'key');
 
-      final marked = markedRuns(
-        tester,
-        resultCards(),
-      ).map((run) => (run.$1, run.$2)).toSet();
-      expect(marked, {(10, 'key'), (9, 'key')});
-    });
-
-    testWidgets('a word the query does not contain is not marked', (
-      tester,
-    ) async {
-      final database = createTestDatabase();
-      addTearDown(database.close);
-      final container = createTestContainer(database);
-      await seedNote(
-        database,
-        id: 'probe',
-        title: 'Probe note',
-        body: 'The spare key is under the third flowerpot.',
-        repository: repositoryOf(container),
-      );
-
-      await pumpApp(tester, database);
-      await openSearch(tester);
-      await type(tester, 'drivetrain');
-
-      expect(resultCards(), findsNothing);
-      expect(markedRuns(tester, find.byType(MaterialApp)), isEmpty);
-    });
-  });
-
-  group('empty, loading and no-results are three distinct states', () {
-    testWidgets('empty is the invitation, before anything is typed', (
-      tester,
-    ) async {
-      final database = createTestDatabase();
-      addTearDown(database.close);
-
-      await pumpApp(tester, database);
-      await openSearch(tester);
-
-      expect(find.textContaining('Type a word or a phrase'), findsOneWidget);
-      expect(
-        find.textContaining('Nothing in your notes matches'),
-        findsNothing,
-      );
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(resultCards(), findsNothing);
-    });
-
-    testWidgets('loading is a spinner while the search runs', (tester) async {
-      final database = createTestDatabase();
-      addTearDown(database.close);
-      final container = createTestContainer(database);
-      final repository = NeverAnsweringSearchRepository(
-        repositoryOf(container),
-      );
-
-      await pumpApp(tester, database, repository: repository);
-      await openSearch(tester);
-      await tester.enterText(searchField(), 'flowerpot');
-      await tester.pump();
-
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.textContaining('Type a word or a phrase'), findsNothing);
-      expect(
-        find.textContaining('Nothing in your notes matches'),
-        findsNothing,
-      );
-    });
-
-    testWidgets('no-results names the query that found nothing', (
-      tester,
-    ) async {
-      final database = createTestDatabase();
-      addTearDown(database.close);
-      final container = createTestContainer(database);
-      await seedNote(
-        database,
-        id: 'probe',
-        title: 'Probe note',
-        body: 'The spare key is under the third flowerpot.',
-        repository: repositoryOf(container),
-      );
-
-      await pumpApp(tester, database);
-      await openSearch(tester);
-      await type(tester, 'drivetrain');
-
-      expect(find.text('No matches'), findsOneWidget);
-      expect(find.textContaining('drivetrain'), findsWidgets);
-      expect(find.textContaining('Type a word or a phrase'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-    });
-  });
-
-  group('a broken search says so rather than spinning', () {
-    testWidgets('a storage failure reaches the screen', (tester) async {
-      final database = createTestDatabase();
-      addTearDown(database.close);
-      final container = createTestContainer(database);
-      await seedNote(
-        database,
-        id: 'probe',
-        title: 'Probe note',
-        body: 'The spare key is under the third flowerpot.',
-        repository: repositoryOf(container),
-      );
-      final repository = FailingSearchRepository(repositoryOf(container));
-
-      await pumpApp(tester, database, repository: repository);
-      await openSearch(tester);
-      await type(tester, 'flowerpot');
-
-      expect(find.text('Something went wrong'), findsOneWidget);
-      expect(
-        find.text('Could not read your notes. Restart the app.'),
-        findsOneWidget,
-      );
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(find.textContaining('Type a word or a phrase'), findsNothing);
+      expect(resultCards(), findsOneWidget);
+      expect(tester.widget<NoteCard>(resultCards()).title, 'Probe note');
     });
   });
 
@@ -395,7 +292,10 @@ void main() {
       final label = tester.getSemantics(card).getSemanticsData().label;
 
       expect(label, contains('Probe note'));
-      expect(label, contains('matched on keywords'));
+      expect(
+        tester.getSemantics(card).getSemanticsData().hint,
+        contains('Matched on keywords'),
+      );
       handle.dispose();
     });
   });

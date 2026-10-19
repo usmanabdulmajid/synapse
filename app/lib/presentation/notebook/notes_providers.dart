@@ -109,6 +109,8 @@ class SearchResults {
 class SearchNotifier extends AsyncNotifier<SearchResults> {
   String _query = '';
 
+  String get query => _query;
+
   @override
   Future<SearchResults> build() async {
     final query = _query;

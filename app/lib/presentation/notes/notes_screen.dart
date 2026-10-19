@@ -245,67 +245,91 @@ class _NoteList extends ConsumerWidget {
 class _SearchResults extends ConsumerWidget {
   const _SearchResults();
 
+  Future<void> _delete(BuildContext context, WidgetRef ref, Note note) async {
+    final deleted = await confirmAndDeleteNote(context, ref, note);
+    if (!deleted) return;
+    await ref.read(searchProvider.notifier).rerun();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final search = ref.watch(searchProvider);
-    final notes = ref.watch(notesProvider).value ?? const <Note>[];
+    final notes = ref.watch(notesProvider).value;
 
     if (search.hasError) return _ErrorState(message: '${search.error}');
 
     final results = search.value;
-    if (search.isLoading || results == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    final ranked = _rankedNotes(results, notes);
 
-    if (results.passages.isEmpty) {
-      if (results.isUnsearched) {
-        return const _EmptyState(
-          icon: LucideIcons.search,
-          title: 'Search your notes',
-          message:
-              'Type a word or a phrase. Results are ranked by relevance and '
-              'open the note they came from.',
-        );
-      }
-      return _EmptyState(
-        icon: LucideIcons.search_x,
-        title: 'No matches',
-        message:
-            'Nothing in your notes matches “${results.query}”. Try different '
-            'words, or a phrase you remember writing.',
-      );
-    }
+    final answering =
+        results != null &&
+        results.query.trim() == ref.read(searchProvider.notifier).query.trim();
 
-    final titles = <String, String>{
-      for (final note in notes) note.id: note.displayTitle,
-    };
-
-    return ListView.builder(
+    return AnimatedItemList<Note>(
+      items: answering ? ranked : null,
+      idOf: (note) => note.id,
       padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.sm),
-      itemCount: results.passages.length,
-      itemBuilder: (context, index) {
-        final hit = results.passages[index];
-        final source = titles[hit.noteId] ?? hit.noteId;
-
-        final marks = <TextRange>[
-          for (final mark in hit.marksForQuery(results.query))
-            TextRange(start: mark.start - hit.start, end: mark.end - hit.start),
-        ];
-
+      loading: const Center(child: CircularProgressIndicator()),
+      empty: results == null
+          ? const SizedBox.shrink()
+          : results.isUnsearched
+          ? const _EmptyState(
+              icon: LucideIcons.search,
+              title: 'Search your notes',
+              message:
+                  'Type a word or a phrase. Results are ranked by relevance and '
+                  'open the note they came from.',
+            )
+          : _EmptyState(
+              icon: LucideIcons.search_x,
+              title: 'No matches',
+              message:
+                  'Nothing in your notes matches “${results.query}”. Try '
+                  'different words, or a phrase you remember writing.',
+            ),
+      itemBuilder: (context, note, animation) {
+        final hit = _bestHit(results, note.id);
         return NoteCard(
-          title: hit.text,
-          titleMarks: marks,
-          subtitle:
-              'From “$source” · matched on ${hit.matchReason} · score '
-              '${hit.score.toStringAsFixed(3)}',
+          title: note.displayTitle,
+          preview: NotePreview.of(note.body),
+          paper: SynapsePaperTone.byId(note.paper),
+
+          semanticsHint: hit == null
+              ? null
+              : 'Matched on ${hit.matchReason} · score '
+                    '${hit.score.toStringAsFixed(3)}',
           onTap: () => context.go(
-            '${NoteDestination(id: hit.noteId).location}'
-            '?start=${hit.start}&end=${hit.end}',
+            hit == null
+                ? NoteDestination(id: note.id).location
+                : '${NoteDestination(id: note.id).location}'
+                      '?start=${hit.start}&end=${hit.end}',
           ),
+          onLongPress: () => _delete(context, ref, note),
+          onDelete: () => _delete(context, ref, note),
+          onShare: () => shareNote(context, ref, note),
         );
       },
     );
   }
+}
+
+List<Note>? _rankedNotes(SearchResults? results, List<Note>? notes) {
+  if (results == null || notes == null) return null;
+  final byId = <String, Note>{for (final note in notes) note.id: note};
+  final seen = <String>{};
+  return [
+    for (final hit in results.passages)
+      if (byId[hit.noteId] case final note?)
+        if (seen.add(hit.noteId)) note,
+  ];
+}
+
+RetrievedPassage? _bestHit(SearchResults? results, String noteId) {
+  if (results == null) return null;
+  for (final hit in results.passages) {
+    if (hit.noteId == noteId) return hit;
+  }
+  return null;
 }
 
 class _PendingIndexBanner extends ConsumerWidget {

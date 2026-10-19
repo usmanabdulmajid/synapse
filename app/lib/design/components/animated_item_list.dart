@@ -1,5 +1,7 @@
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../tokens/motion.dart';
@@ -56,6 +58,17 @@ class _AnimatedItemListState<T> extends State<AnimatedItemList<T>> {
   List<T> _shown = <T>[];
 
   int _leaving = 0;
+
+  final Set<Timer> _settles = <Timer>{};
+
+  @override
+  void dispose() {
+    for (final timer in _settles) {
+      timer.cancel();
+    }
+    _settles.clear();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -155,9 +168,12 @@ class _AnimatedItemListState<T> extends State<AnimatedItemList<T>> {
   }
 
   void _settle(int count) {
-    Future<void>.delayed(SynapseMotion.listRemoval, () {
+    late final Timer timer;
+    timer = Timer(SynapseMotion.listRemoval, () {
+      _settles.remove(timer);
       if (!mounted) return;
       setState(() => _leaving -= count);
     });
+    _settles.add(timer);
   }
 }

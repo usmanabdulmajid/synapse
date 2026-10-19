@@ -25,6 +25,7 @@ class NoteCard extends StatefulWidget {
     this.subtitle,
     this.preview,
     this.paper,
+    this.semanticsHint,
     this.titleMarks = const <TextRange>[],
     this.citation,
     this.onTap,
@@ -42,6 +43,8 @@ class NoteCard extends StatefulWidget {
   final String? subtitle;
 
   final NotePreview? preview;
+
+  final String? semanticsHint;
 
   final SynapsePaperTone? paper;
 
@@ -193,6 +196,7 @@ class _NoteCardState extends State<NoteCard>
     return MergeSemantics(
       child: Semantics(
         value: _active?.label,
+        hint: widget.semanticsHint,
 
         onTap: widget.onTap,
 
