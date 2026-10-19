@@ -5,10 +5,8 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:synapse_app/app/destinations.dart';
-import 'package:synapse_app/core/result.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
-import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'package:synapse_app/presentation/notebook/related_notes_region.dart';
@@ -17,6 +15,7 @@ import 'package:synapse_app/presentation/notes/notes_screen.dart';
 
 import 'related_notes_screen_test.dart'
     show
+        CountingPassagesRepository,
         NeverAnsweringPassagesRepository,
         UnreadablePassagesRepository,
         distantId,
@@ -65,33 +64,6 @@ String locationOf(WidgetTester tester) =>
         .currentConfiguration
         .uri
         .toString();
-
-class CountingPassagesRepository implements NoteRepository {
-  CountingPassagesRepository(this.inner);
-
-  final NoteRepository inner;
-
-  int passageReads = 0;
-
-  @override
-  Future<Result<List<Note>>> listNotes() => inner.listNotes();
-
-  @override
-  Future<Result<Note>> getNote(String id) => inner.getNote(id);
-
-  @override
-  Future<Result<List<Chunk>>> pendingChunks({int limit = 64}) =>
-      inner.pendingChunks(limit: limit);
-
-  @override
-  Future<Result<List<Chunk>>> embeddedChunks() {
-    passageReads++;
-    return inner.embeddedChunks();
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 void main() {
   group('the address', () {
@@ -301,13 +273,15 @@ void main() {
 
       final entry = find.widgetWithText(NoteCard, relatedTitle);
       final entryData = tester.getSemantics(entry).getSemanticsData();
-      expect(entryData.label, relatedTitle);
+      expect(entryData.label, startsWith(relatedTitle));
       expect(entryData.hasAction(SemanticsAction.tap), isTrue);
+      expect(entryData.hasAction(SemanticsAction.longPress), isTrue);
 
       final duplicateData = tester
           .getSemantics(find.widgetWithText(NoteCard, duplicateTitle))
           .getSemanticsData();
-      expect(duplicateData.label, '$duplicateTitle\n$nearDuplicateLabel');
+      expect(duplicateData.label, startsWith(duplicateTitle));
+      expect(duplicateData.label, isNot(contains('Nearly the same')));
       handle.dispose();
     });
   });

@@ -20,6 +20,7 @@ import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/injection.dart';
 import 'package:synapse_app/presentation/notebook/related_notes_providers.dart';
 
+import 'notes_card_actions_test.dart' show RecordingNoteSharer, dragCardOnto;
 import 'support/note_body.dart';
 import 'support/test_harness.dart';
 
@@ -44,12 +45,13 @@ const distantBody =
     'Quarterly taxes are due in April. The accountant emails a reminder two '
     'weeks before.';
 
-Note note(String id, String title, String body) => Note(
+Note note(String id, String title, String body, {String? paper}) => Note(
   id: id,
   title: title,
   body: body,
   updatedAt: DateTime(2026, 10, 3),
   createdAt: DateTime(2026, 10, 3),
+  paper: paper,
 );
 
 Future<void> seedIndexed(ProviderContainer container, List<Note> notes) async {
@@ -84,6 +86,26 @@ Finder regionCards() =>
 List<String> regionTitles(WidgetTester tester) => [
   for (final card in tester.widgetList<NoteCard>(regionCards())) card.title,
 ];
+
+Finder cardTitled(String title) => find.descendant(
+  of: region(),
+  matching: find.widgetWithText(NoteCard, title),
+);
+
+const String emptyNotice =
+    'Nothing else in your notebook is close to this note yet.';
+
+Future<void> pumpUntilRemoval(WidgetTester tester) async {
+  final removal = find.descendant(
+    of: region(),
+    matching: find.byType(SizeTransition),
+  );
+  for (var frame = 0; frame < 120; frame++) {
+    await tester.pump(const Duration(milliseconds: 16));
+    if (removal.evaluate().isNotEmpty) return;
+  }
+  fail('the card never began its removal animation');
+}
 
 String locationOf(WidgetTester tester) {
   final anchor = find.byType(HomeScreen).evaluate().isNotEmpty
@@ -143,6 +165,71 @@ class NeverAnsweringPassagesRepository implements NoteRepository {
     await _never.future;
     return const Ok(<Chunk>[]);
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class CountingPassagesRepository implements NoteRepository {
+  CountingPassagesRepository(this.inner);
+
+  final NoteRepository inner;
+
+  int passageReads = 0;
+
+  @override
+  Future<Result<List<Note>>> listNotes() => inner.listNotes();
+
+  @override
+  Future<Result<Note>> getNote(String id) => inner.getNote(id);
+
+  @override
+  Future<Result<void>> deleteNote(String id) => inner.deleteNote(id);
+
+  @override
+  Future<Result<Note>> saveNote(Note note) => inner.saveNote(note);
+
+  @override
+  Future<Result<List<Chunk>>> pendingChunks({int limit = 64}) =>
+      inner.pendingChunks(limit: limit);
+
+  @override
+  Future<Result<List<Chunk>>> embeddedChunks() {
+    passageReads++;
+    return inner.embeddedChunks();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class NoteOmittedFromListRepository implements NoteRepository {
+  NoteOmittedFromListRepository(this.inner, this.omittedId);
+
+  final NoteRepository inner;
+
+  final String omittedId;
+
+  @override
+  Future<Result<List<Note>>> listNotes() async {
+    final result = await inner.listNotes();
+    return result.map(
+      (notes) => [
+        for (final note in notes)
+          if (note.id != omittedId) note,
+      ],
+    );
+  }
+
+  @override
+  Future<Result<Note>> getNote(String id) => inner.getNote(id);
+
+  @override
+  Future<Result<List<Chunk>>> pendingChunks({int limit = 64}) =>
+      inner.pendingChunks(limit: limit);
+
+  @override
+  Future<Result<List<Chunk>>> embeddedChunks() => inner.embeddedChunks();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -332,8 +419,8 @@ void main() {
     });
   });
 
-  group('near-duplicates are marked inside the same region', () {
-    testWidgets('the note written out twice carries the marking', (
+  group('near-duplicates rank first inside the same region', () {
+    testWidgets('the note written out twice is first and has no second line', (
       tester,
     ) async {
       final database = createTestDatabase();
@@ -349,21 +436,15 @@ void main() {
       await revealRelatedNotes(tester);
 
       expect(regionTitles(tester), [duplicateTitle, relatedTitle]);
-      expect(find.text(nearDuplicateLabel), findsOneWidget);
+      final cards = tester.widgetList<NoteCard>(regionCards()).toList();
+      expect(cards, hasLength(2));
+      expect(cards.every((card) => card.preview != null), isTrue);
       expect(
-        find.descendant(
-          of: find.widgetWithText(NoteCard, duplicateTitle),
-          matching: find.text(nearDuplicateLabel),
-        ),
-        findsOneWidget,
+        cards.every((card) => card.subtitle == null),
+        isTrue,
+        reason: 'a preview card drew a source card\'s secondary line',
       );
-      expect(
-        find.descendant(
-          of: find.widgetWithText(NoteCard, relatedTitle),
-          matching: find.text(nearDuplicateLabel),
-        ),
-        findsNothing,
-      );
+      expect(find.text('Nearly the same as this note'), findsNothing);
     });
   });
 
@@ -428,8 +509,10 @@ void main() {
         matching: find.widgetWithText(NoteCard, relatedTitle),
       );
       final entryData = tester.getSemantics(entry).getSemanticsData();
-      expect(entryData.label, relatedTitle);
+
+      expect(entryData.label, startsWith(relatedTitle));
       expect(entryData.hasAction(SemanticsAction.tap), isTrue);
+      expect(entryData.hasAction(SemanticsAction.longPress), isTrue);
 
       final duplicateData = tester
           .getSemantics(
@@ -439,10 +522,260 @@ void main() {
             ),
           )
           .getSemanticsData();
-      expect(duplicateData.label, '$duplicateTitle\n$nearDuplicateLabel');
+      expect(duplicateData.label, startsWith(duplicateTitle));
+      expect(duplicateData.label, isNot(contains('Nearly the same')));
 
       expect(find.bySemanticsLabel('Related notes'), findsWidgets);
       handle.dispose();
+    });
+  });
+
+  group('every related card is the shared note card', () {
+    testWidgets('a preview, on the note\'s own paper, with the peel actions', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final container = createTestContainer(database);
+      await seedIndexed(container, [
+        note(readId, readTitle, readBody),
+        note(relatedId, relatedTitle, relatedBody, paper: 'yellow'),
+        note(duplicateId, duplicateTitle, readBody, paper: 'pink'),
+      ]);
+
+      await pumpApp(
+        tester,
+        database,
+        initialLocation: '/notes/$readId/related',
+      );
+      await tester.pumpAndSettle();
+
+      expect(regionTitles(tester), [duplicateTitle, relatedTitle]);
+      final cards = tester.widgetList<NoteCard>(regionCards()).toList();
+      expect(cards.map((card) => card.title), [duplicateTitle, relatedTitle]);
+      expect(
+        cards.every((card) => card.preview != null),
+        isTrue,
+        reason: 'a related card is still a source card, not a note preview',
+      );
+
+      expect(cards[0].paper, SynapsePaperTone.pink);
+      expect(cards[1].paper, SynapsePaperTone.yellow);
+      expect(cards.every((card) => card.subtitle == null), isTrue);
+
+      for (final card in cards) {
+        expect(card.onTap, isNotNull);
+        expect(card.onLongPress, isNotNull);
+        expect(card.onDelete, isNotNull);
+        expect(card.onShare, isNotNull);
+      }
+
+      expect(find.text(relatedId), findsNothing);
+      expect(find.text(duplicateId), findsNothing);
+
+      expect(regionTitles(tester), isNot(contains(readTitle)));
+    });
+
+    testWidgets('a note missing from the notebook is skipped, not placeheld', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final container = createTestContainer(database);
+      await seedIndexed(container, [
+        note(readId, readTitle, readBody),
+        note(relatedId, relatedTitle, relatedBody),
+        note(duplicateId, duplicateTitle, readBody),
+      ]);
+
+      final repository = NoteOmittedFromListRepository(
+        repositoryOf(container),
+        relatedId,
+      );
+
+      await pumpApp(
+        tester,
+        database,
+        initialLocation: '/notes/$readId/related',
+        repository: repository,
+      );
+      await tester.pumpAndSettle();
+
+      expect(cardTitled(relatedTitle), findsNothing);
+      expect(find.text(relatedId), findsNothing);
+      expect(regionTitles(tester), [duplicateTitle]);
+    });
+  });
+
+  group('the peel deletes the related note, and the list animates it', () {
+    testWidgets(
+      'Delete deletes that note, animates it out, and re-runs the query',
+      (tester) async {
+        final database = createTestDatabase();
+        addTearDown(database.close);
+        final container = createTestContainer(database);
+        await seedIndexed(container, [
+          note(readId, readTitle, readBody),
+          note(relatedId, relatedTitle, relatedBody),
+          note(duplicateId, duplicateTitle, readBody),
+        ]);
+        final counting = CountingPassagesRepository(repositoryOf(container));
+
+        await pumpApp(
+          tester,
+          database,
+          initialLocation: '/notes/$readId/related',
+          repository: counting,
+        );
+        await tester.pumpAndSettle();
+        expect(regionTitles(tester), [duplicateTitle, relatedTitle]);
+        expect(counting.passageReads, 1);
+
+        await dragCardOnto(
+          tester,
+          cardTitled(relatedTitle),
+          NoteCardAction.delete,
+        );
+        expect(find.text('Delete this note?'), findsOneWidget);
+        expect(find.textContaining(relatedTitle), findsWidgets);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+
+        await pumpUntilRemoval(tester);
+        expect(cardTitled(relatedTitle), findsOneWidget);
+
+        await tester.pumpAndSettle();
+        expect(cardTitled(relatedTitle), findsNothing);
+        expect(regionTitles(tester), [duplicateTitle]);
+
+        expect(
+          (await repositoryOf(container).getNote(relatedId)).isErr,
+          isTrue,
+        );
+        expect(
+          (await repositoryOf(container).getNote(duplicateId)).isOk,
+          isTrue,
+        );
+        expect((await repositoryOf(container).getNote(readId)).isOk, isTrue);
+
+        expect(counting.passageReads, 2);
+      },
+    );
+
+    testWidgets('cancelling the confirmation deletes nothing', (tester) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final container = createTestContainer(database);
+      await seedIndexed(container, [
+        note(readId, readTitle, readBody),
+        note(relatedId, relatedTitle, relatedBody),
+        note(duplicateId, duplicateTitle, readBody),
+      ]);
+      final counting = CountingPassagesRepository(repositoryOf(container));
+
+      await pumpApp(
+        tester,
+        database,
+        initialLocation: '/notes/$readId/related',
+        repository: counting,
+      );
+      await tester.pumpAndSettle();
+
+      await dragCardOnto(
+        tester,
+        cardTitled(relatedTitle),
+        NoteCardAction.delete,
+      );
+      expect(find.text('Delete this note?'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(
+        (await repositoryOf(container).getNote(relatedId)).isOk,
+        isTrue,
+        reason: 'cancelling the confirmation deleted the note anyway',
+      );
+      expect(cardTitled(relatedTitle), findsOneWidget);
+      expect(regionTitles(tester), [duplicateTitle, relatedTitle]);
+
+      expect(counting.passageReads, 1);
+    });
+
+    testWidgets('deleting the last related note shows the empty notice after', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final container = createTestContainer(database);
+      await seedIndexed(container, [
+        note(readId, readTitle, readBody),
+        note(relatedId, relatedTitle, relatedBody),
+      ]);
+
+      await pumpApp(
+        tester,
+        database,
+        initialLocation: '/notes/$readId/related',
+      );
+      await tester.pumpAndSettle();
+      expect(regionTitles(tester), [relatedTitle]);
+
+      await dragCardOnto(
+        tester,
+        cardTitled(relatedTitle),
+        NoteCardAction.delete,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+
+      await pumpUntilRemoval(tester);
+      expect(cardTitled(relatedTitle), findsOneWidget);
+      expect(
+        find.text(emptyNotice),
+        findsNothing,
+        reason: 'the empty state cut the last card\'s departure short',
+      );
+
+      await tester.pumpAndSettle();
+      expect(cardTitled(relatedTitle), findsNothing);
+      expect(regionTitles(tester), isEmpty);
+      expect(find.text(emptyNotice), findsOneWidget);
+    });
+
+    testWidgets('Share hands over the related note and removes nothing', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final container = createTestContainer(database);
+      await seedIndexed(container, [
+        note(readId, readTitle, readBody),
+        note(relatedId, relatedTitle, relatedBody),
+        note(duplicateId, duplicateTitle, readBody),
+      ]);
+      final sharer = RecordingNoteSharer();
+
+      await pumpApp(
+        tester,
+        database,
+        initialLocation: '/notes/$readId/related',
+        noteSharer: sharer,
+      );
+      await tester.pumpAndSettle();
+
+      await dragCardOnto(
+        tester,
+        cardTitled(relatedTitle),
+        NoteCardAction.share,
+      );
+
+      expect(sharer.calls, hasLength(1));
+      expect(sharer.calls.single.title, relatedTitle);
+      expect(sharer.calls.single.body, relatedBody);
+
+      expect(cardTitled(relatedTitle), findsOneWidget);
+      expect((await repositoryOf(container).getNote(relatedId)).isOk, isTrue);
+      expect(find.text('Delete this note?'), findsNothing);
     });
   });
 }

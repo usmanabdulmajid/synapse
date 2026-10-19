@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/main.dart';
-import 'package:synapse_app/presentation/notebook/related_notes_region.dart';
 
 import 'related_notes_screen_test.dart'
     show
@@ -69,7 +68,9 @@ void main() {
 
     expect(find.text(duplicateTitle), findsOneWidget);
     expect(find.text(relatedTitle), findsOneWidget);
-    expect(find.text(nearDuplicateLabel), findsOneWidget);
+    expect(find.byType(NoteCard), findsNWidgets(2));
+
+    expect(find.text('Nearly the same as this note'), findsNothing);
     expect(
       find.text('Nothing else in your notebook is close to this note yet.'),
       findsNothing,

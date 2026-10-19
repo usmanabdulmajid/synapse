@@ -5,7 +5,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/destinations.dart';
-import '../../design/design.dart';
 import 'related_notes_region.dart';
 
 class RelatedNotesScreen extends StatelessWidget {
@@ -31,15 +30,7 @@ class RelatedNotesScreen extends StatelessWidget {
 
         title: Text(RelatedNotesDestination(noteId: noteId).displayTitle),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          SynapseSpacing.lg,
-          SynapseSpacing.lg,
-          SynapseSpacing.lg,
-          SynapseSpacing.xxl,
-        ),
-        children: [RelatedNotesRegion(noteId: noteId)],
-      ),
+      body: RelatedNotesRegion(noteId: noteId),
     );
   }
 }
