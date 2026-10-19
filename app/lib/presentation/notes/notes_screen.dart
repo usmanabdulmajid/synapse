@@ -10,13 +10,11 @@ import '../../app/destinations.dart';
 import '../../design/design.dart';
 import '../../domain/entities.dart';
 import '../../domain/library.dart';
-import '../../domain/note_sharing.dart';
-import '../../injection.dart';
 import '../notebook/library_providers.dart';
+import '../notebook/note_actions.dart';
 import '../notebook/notes_providers.dart';
 import '../notebook/save_failure_notice.dart';
 import '../notebook/startup_providers.dart';
-import 'note_delete.dart';
 
 class NotesScreen extends ConsumerStatefulWidget {
   const NotesScreen({super.key});
@@ -197,24 +195,13 @@ class _NoteList extends ConsumerWidget {
 
   final List<Note> notes;
 
-  Future<void> _share(BuildContext context, WidgetRef ref, Note note) async {
-    final outcome = await ref
-        .read(noteSharerProvider)
-        .share(title: note.displayTitle, body: note.body);
-    if (outcome is! NoteShareFailed) return;
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(outcome.message)));
-  }
-
-  Future<void> _confirmAndDelete(
+  Future<void> _deleteNote(
     BuildContext context,
     WidgetRef ref,
     Note note,
   ) async {
-    final confirmed = await confirmNoteDeletion(context, note);
-    if (!confirmed) return;
-    await ref.read(notesProvider.notifier).delete(note.id);
+    final deleted = await confirmAndDeleteNote(context, ref, note);
+    if (!deleted) return;
     if (!context.mounted) return;
 
     context.go(const NotesListDestination().location);
@@ -248,10 +235,10 @@ class _NoteList extends ConsumerWidget {
                 paper: SynapsePaperTone.byId(note.paper),
                 onTap: () => context.go(NoteDestination(id: note.id).location),
 
-                onLongPress: () => _confirmAndDelete(context, ref, note),
+                onLongPress: () => _deleteNote(context, ref, note),
 
-                onDelete: () => _confirmAndDelete(context, ref, note),
-                onShare: () => _share(context, ref, note),
+                onDelete: () => _deleteNote(context, ref, note),
+                onShare: () => shareNote(context, ref, note),
               );
             },
           ),

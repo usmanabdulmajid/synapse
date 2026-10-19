@@ -22,7 +22,7 @@ import '../notebook/note_tag_picker.dart';
 import '../notebook/notes_providers.dart';
 import '../notebook/save_failure_notice.dart';
 import '../notebook/related_notes_providers.dart';
-import '../notes/note_delete.dart';
+import '../notebook/note_delete.dart';
 import 'note_color_picker.dart';
 import 'note_editing_toolbar.dart';
 import 'note_inline_image.dart';
