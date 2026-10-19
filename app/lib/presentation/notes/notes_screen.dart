@@ -182,18 +182,15 @@ class _NotesBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (notes.hasError) return _ErrorState(message: '${notes.error}');
-    final list = notes.value;
-    if (list == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    return _NoteList(notes: list);
+
+    return _NoteList(notes: notes.value);
   }
 }
 
 class _NoteList extends ConsumerWidget {
   const _NoteList({required this.notes});
 
-  final List<Note> notes;
+  final List<Note>? notes;
 
   Future<void> _deleteNote(
     BuildContext context,
@@ -209,38 +206,35 @@ class _NoteList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (notes.isEmpty) {
-      return const _EmptyState(
-        icon: LucideIcons.file_plus,
-        title: 'No notes yet',
-        message:
-            'Write your first note. It is chunked and indexed on this device, '
-            'then you can search it and ask questions about it.',
-      );
-    }
-
     return Column(
       children: [
         const _PendingIndexBanner(),
         Expanded(
-          child: ListView.builder(
+          child: AnimatedItemList<Note>(
+            items: notes,
+            idOf: (note) => note.id,
+
             padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.sm),
-            itemCount: notes.length,
-            itemBuilder: (context, index) {
-              final note = notes[index];
-              return NoteCard(
-                title: note.displayTitle,
+            loading: const Center(child: CircularProgressIndicator()),
+            empty: const _EmptyState(
+              icon: LucideIcons.file_plus,
+              title: 'No notes yet',
+              message:
+                  'Write your first note. It is chunked and indexed on this '
+                  'device, then you can search it and ask questions about it.',
+            ),
+            itemBuilder: (context, note, animation) => NoteCard(
+              title: note.displayTitle,
 
-                preview: NotePreview.of(note.body),
-                paper: SynapsePaperTone.byId(note.paper),
-                onTap: () => context.go(NoteDestination(id: note.id).location),
+              preview: NotePreview.of(note.body),
+              paper: SynapsePaperTone.byId(note.paper),
+              onTap: () => context.go(NoteDestination(id: note.id).location),
 
-                onLongPress: () => _deleteNote(context, ref, note),
+              onLongPress: () => _deleteNote(context, ref, note),
 
-                onDelete: () => _deleteNote(context, ref, note),
-                onShare: () => shareNote(context, ref, note),
-              );
-            },
+              onDelete: () => _deleteNote(context, ref, note),
+              onShare: () => shareNote(context, ref, note),
+            ),
           ),
         ),
       ],
