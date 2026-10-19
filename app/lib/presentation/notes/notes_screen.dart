@@ -259,6 +259,8 @@ class _SearchResults extends ConsumerWidget {
     if (search.hasError) return _ErrorState(message: '${search.error}');
 
     final results = search.value;
+
+    final query = results?.query ?? '';
     final ranked = _rankedNotes(results, notes);
 
     final answering =
@@ -294,9 +296,22 @@ class _SearchResults extends ConsumerWidget {
           preview: NotePreview.of(note.body),
           paper: SynapsePaperTone.byId(note.paper),
 
-          semanticsHint: hit == null
+          snippet: hit == null
               ? null
-              : 'Matched on ${hit.matchReason} · score '
+              : CardSnippet(
+                  hit.text,
+                  marks: [
+                    for (final mark in hit.marksForQuery(query))
+                      TextRange(
+                        start: mark.start - hit.start,
+                        end: mark.end - hit.start,
+                      ),
+                  ],
+                ),
+
+          caption: hit == null
+              ? null
+              : 'Matched on ${hit.matchReason} · '
                     '${hit.score.toStringAsFixed(3)}',
           onTap: () => context.go(
             hit == null

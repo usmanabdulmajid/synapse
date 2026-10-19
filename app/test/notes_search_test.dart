@@ -171,12 +171,11 @@ void main() {
         findsOneWidget,
       );
 
-      final handle = tester.ensureSemantics();
       expect(
-        tester.getSemantics(resultCards()).getSemanticsData().hint,
+        tester.widget<NoteCard>(resultCards()).caption,
         contains('Matched on meaning'),
       );
-      handle.dispose();
+      expect(tester.widget<NoteCard>(resultCards()).semanticsHint, isNull);
     });
   });
 
@@ -198,17 +197,16 @@ void main() {
       await type(tester, 'flowerpot');
 
       expect(resultCards(), findsOneWidget);
-      final handle = tester.ensureSemantics();
       expect(
-        tester.getSemantics(resultCards()).getSemanticsData().hint,
+        tester.widget<NoteCard>(resultCards()).caption,
         contains('Matched on keywords'),
       );
-      handle.dispose();
+      expect(tester.widget<NoteCard>(resultCards()).semanticsHint, isNull);
     });
   });
 
   group('a result is the note, drawn as every other note card', () {
-    testWidgets('the card carries the note, not the matching passage', (
+    testWidgets('the card is the note, and quotes the passage it matched', (
       tester,
     ) async {
       final database = createTestDatabase();
@@ -230,9 +228,35 @@ void main() {
       expect(card.title, 'Probe note');
       expect(card.preview, isNotNull);
 
+      expect(card.snippet, isNotNull);
+      expect(card.snippet!.text, contains('flowerpot'));
+      expect(card.snippet!.marks, isNotEmpty);
+      expect(card.caption, contains('Matched on'));
+
+      final painted = <String>[];
+      void collect(InlineSpan span) {
+        if (span is TextSpan) {
+          if (span.text != null &&
+              span.style?.fontWeight == FontWeight.w600 &&
+              span.text!.trim().isNotEmpty) {
+            painted.add(span.text!);
+          }
+          for (final child in span.children ?? const <InlineSpan>[]) {
+            collect(child);
+          }
+        }
+      }
+
+      final snippet = tester
+          .widgetList<RichText>(
+            find.descendant(of: resultCards(), matching: find.byType(RichText)),
+          )
+          .firstWhere((rich) => rich.text.toPlainText().contains('flowerpot'));
+      collect(snippet.text);
       expect(
-        find.textContaining('third flowerpot', findRichText: true),
-        findsOneWidget,
+        painted.join(),
+        contains('flowerpot'),
+        reason: 'the query term is not painted in the snippet',
       );
     });
 
@@ -292,10 +316,8 @@ void main() {
       final label = tester.getSemantics(card).getSemanticsData().label;
 
       expect(label, contains('Probe note'));
-      expect(
-        tester.getSemantics(card).getSemanticsData().hint,
-        contains('Matched on keywords'),
-      );
+
+      expect(label, contains('Matched on keywords'));
       handle.dispose();
     });
   });

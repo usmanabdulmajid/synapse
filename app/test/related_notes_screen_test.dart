@@ -439,12 +439,10 @@ void main() {
       final cards = tester.widgetList<NoteCard>(regionCards()).toList();
       expect(cards, hasLength(2));
       expect(cards.every((card) => card.preview != null), isTrue);
-      expect(
-        cards.every((card) => card.subtitle == null),
-        isTrue,
-        reason: 'a preview card drew a source card\'s secondary line',
-      );
-      expect(find.text('Nearly the same as this note'), findsNothing);
+
+      expect(cards.first.caption, nearDuplicateLabel);
+      expect(cards.last.caption, isNull);
+      expect(find.text(nearDuplicateLabel), findsOneWidget);
     });
   });
 
@@ -523,7 +521,7 @@ void main() {
           )
           .getSemanticsData();
       expect(duplicateData.label, startsWith(duplicateTitle));
-      expect(duplicateData.label, isNot(contains('Nearly the same')));
+      expect(duplicateData.label, contains(nearDuplicateLabel));
 
       expect(find.bySemanticsLabel('Related notes'), findsWidgets);
       handle.dispose();

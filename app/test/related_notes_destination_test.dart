@@ -281,7 +281,8 @@ void main() {
           .getSemantics(find.widgetWithText(NoteCard, duplicateTitle))
           .getSemanticsData();
       expect(duplicateData.label, startsWith(duplicateTitle));
-      expect(duplicateData.label, isNot(contains('Nearly the same')));
+
+      expect(duplicateData.label, contains('Nearly the same as this note'));
       handle.dispose();
     });
   });

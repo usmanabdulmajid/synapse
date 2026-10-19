@@ -70,7 +70,7 @@ void main() {
     expect(find.text(relatedTitle), findsOneWidget);
     expect(find.byType(NoteCard), findsNWidgets(2));
 
-    expect(find.text('Nearly the same as this note'), findsNothing);
+    expect(find.text('Nearly the same as this note'), findsOneWidget);
     expect(
       find.text('Nothing else in your notebook is close to this note yet.'),
       findsNothing,

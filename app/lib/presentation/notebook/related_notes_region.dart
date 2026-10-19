@@ -12,6 +12,17 @@ import 'note_actions.dart';
 import 'notes_providers.dart';
 import 'related_notes_providers.dart';
 
+const String nearDuplicateLabel = 'Nearly the same as this note';
+
+@immutable
+final class RelatedCardItem {
+  const RelatedCardItem({required this.note, required this.isNearDuplicate});
+
+  final Note note;
+
+  final bool isNearDuplicate;
+}
+
 const EdgeInsets relatedNotesPadding = EdgeInsets.fromLTRB(
   SynapseSpacing.lg,
   SynapseSpacing.lg,
@@ -41,19 +52,23 @@ class RelatedNotesRegion extends ConsumerWidget {
 
     final entries = related.value;
 
-    final List<Note>? items;
+    final List<RelatedCardItem>? items;
     if (entries == null || notes == null) {
       items = null;
     } else {
       final notesById = <String, Note>{for (final note in notes) note.id: note};
-      items = <Note>[for (final entry in entries) ?notesById[entry.noteId]];
+      items = <RelatedCardItem>[
+        for (final entry in entries)
+          if (notesById[entry.noteId] case final note?)
+            RelatedCardItem(note: note, isNearDuplicate: entry.isNearDuplicate),
+      ];
     }
 
-    return AnimatedItemList<Note>(
+    return AnimatedItemList<RelatedCardItem>(
       items: items,
-      idOf: (note) => note.id,
+      idOf: (item) => item.note.id,
       padding: relatedNotesPadding,
-      itemBuilder: (context, note, _) => _card(context, ref, note),
+      itemBuilder: (context, item, _) => _card(context, ref, item),
 
       empty: const Padding(
         padding: relatedNotesPadding,
@@ -68,9 +83,12 @@ class RelatedNotesRegion extends ConsumerWidget {
     );
   }
 
-  Widget _card(BuildContext context, WidgetRef ref, Note note) {
+  Widget _card(BuildContext context, WidgetRef ref, RelatedCardItem item) {
+    final note = item.note;
     return NoteCard(
       title: note.displayTitle,
+
+      caption: item.isNearDuplicate ? nearDuplicateLabel : null,
 
       preview: NotePreview.of(note.body),
       paper: SynapsePaperTone.byId(note.paper),
