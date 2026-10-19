@@ -1,5 +1,7 @@
 library;
 
+import 'package:flutter/animation.dart';
+
 class MotionStep {
   const MotionStep(this.name, this.duration);
 
@@ -19,6 +21,8 @@ abstract final class SynapseMotion {
 
   static const Duration listRemoval = Duration(milliseconds: 220);
 
+  static const Curve listDeparture = _QuadraticDeparture();
+
   static const List<MotionStep> steps = [
     MotionStep('highlight', highlight),
     MotionStep('foldReset', foldReset),
@@ -26,4 +30,11 @@ abstract final class SynapseMotion {
     MotionStep('foldArm', foldArm),
     MotionStep('listRemoval', listRemoval),
   ];
+}
+
+final class _QuadraticDeparture extends Curve {
+  const _QuadraticDeparture();
+
+  @override
+  double transformInternal(double t) => t * t;
 }

@@ -7,13 +7,14 @@ import 'package:flutter/material.dart';
 import '../tokens/motion.dart';
 
 Widget noteRemovalTransition(Animation<double> animation, Widget child) {
+  final departure = CurvedAnimation(
+    parent: animation,
+    curve: SynapseMotion.listDeparture,
+  );
   return SizeTransition(
-    sizeFactor: CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeInOutCubic,
-    ),
+    sizeFactor: departure,
     alignment: Alignment.topCenter,
-    child: FadeTransition(opacity: animation, child: child),
+    child: FadeTransition(opacity: departure, child: child),
   );
 }
 
