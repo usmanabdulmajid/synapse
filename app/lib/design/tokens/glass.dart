@@ -22,23 +22,33 @@ final class GlassFill {
 }
 
 abstract final class SynapseGlass {
-  static const double blurRadius = 40;
+  static const double blurRadius = 24;
 
-  static const double fillOpacityLight = 0.35;
+  static const double fillOpacityLight = 0.42;
 
-  static const double fillOpacityDark = 0.4;
+  static const double fillOpacityDark = 0.45;
 
-  static const double tintOpacityLight = 0.12;
+  static const double tintOpacityLight = 0.03;
 
-  static const double tintOpacityDark = 0.16;
+  static const double tintOpacityDark = 0.08;
 
-  static const double borderOpacityLight = 0.45;
+  static const double borderOpacityLight = 0.32;
 
-  static const double borderOpacityDark = 0.35;
+  static const double borderOpacityDark = 0.2;
 
-  static const double highlightOpacityLight = 0.35;
+  static const double highlightOpacityLight = 0.55;
 
-  static const double highlightOpacityDark = 0.22;
+  static const double highlightOpacityDark = 0.32;
+
+  static const double shadowOpacityLight = 0.08;
+
+  static const double shadowOpacityDark = 0.28;
+
+  static const double shadowBlur = 16;
+
+  static const double shadowOffsetY = 3;
+
+  static const Color specular = Color(0xFFFFFFFF);
 
   static const double hairline = 1;
 
@@ -86,14 +96,15 @@ abstract final class SynapseGlass {
     );
   }
 
-  static Color border(ColorScheme scheme) => _translucent(
-    SynapseColors.of(scheme).outlineHairline,
-    _borderOpacity(scheme),
-  );
+  static Color border(ColorScheme scheme) =>
+      _translucent(specular, _borderOpacity(scheme));
 
-  static Color highlight(ColorScheme scheme) => _translucent(
-    SynapseColors.of(scheme).onSurface,
-    _highlightOpacity(scheme),
+  static Color highlight(ColorScheme scheme) =>
+      _translucent(specular, _highlightOpacity(scheme));
+
+  static Color shadow(ColorScheme scheme) => _translucent(
+    const Color(0xFF000000),
+    _isDark(scheme) ? shadowOpacityDark : shadowOpacityLight,
   );
 
   static double _fillOpacity(ColorScheme scheme) =>

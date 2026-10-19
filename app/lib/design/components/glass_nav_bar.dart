@@ -294,61 +294,102 @@ class _GlassSurface extends StatelessWidget {
 
     return RepaintBoundary(
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: ClipRRect(
-              borderRadius: clip,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: SynapseGlass.blurRadius,
-                  sigmaY: SynapseGlass.blurRadius,
-                ),
-                child: SizedBox.expand(),
-              ),
-            ),
-          ),
-
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: SynapseGlass.fill(scheme).color,
-                borderRadius: clip,
-              ),
-            ),
-          ),
-
-          Positioned.fill(
-            child: IgnorePointer(
+            child: ClipPath(
+              clipper: _OutsidePane(radius: clip),
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: clip,
-                  border: Border.all(
-                    color: SynapseGlass.border(scheme),
-                    width: SynapseGlass.hairline,
+                  boxShadow: [
+                    BoxShadow(
+                      color: SynapseGlass.shadow(scheme),
+                      blurRadius: SynapseGlass.shadowBlur,
+                      offset: const Offset(0, SynapseGlass.shadowOffsetY),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          Stack(
+            children: [
+              Positioned.fill(
+                child: ClipRRect(
+                  borderRadius: clip,
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(
+                      sigmaX: SynapseGlass.blurRadius,
+                      sigmaY: SynapseGlass.blurRadius,
+                    ),
+                    child: SizedBox.expand(),
                   ),
                 ),
               ),
-            ),
-          ),
 
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: clip,
-                  border: Border(
-                    top: BorderSide(
-                      color: SynapseGlass.highlight(scheme),
-                      width: SynapseGlass.hairline,
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: SynapseGlass.fill(scheme).color,
+                    borderRadius: clip,
+                  ),
+                ),
+              ),
+
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: clip,
+                      border: Border.all(
+                        color: SynapseGlass.border(scheme),
+                        width: SynapseGlass.hairline,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: clip,
+                      border: Border(
+                        top: BorderSide(
+                          color: SynapseGlass.highlight(scheme),
+                          width: SynapseGlass.hairline,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              child,
+            ],
           ),
-          child,
         ],
       ),
     );
   }
+}
+
+class _OutsidePane extends CustomClipper<Path> {
+  const _OutsidePane({required this.radius});
+
+  final BorderRadius radius;
+
+  @override
+  Path getClip(Size size) {
+    final pane = Path()..addRRect(radius.toRRect(Offset.zero & size));
+    final outside = Path()
+      ..addRect((Offset.zero & size).inflate(SynapseGlass.shadowBlur * 3));
+    return Path.combine(PathOperation.difference, outside, pane);
+  }
+
+  @override
+  bool shouldReclip(covariant _OutsidePane oldClipper) =>
+      oldClipper.radius != radius;
 }

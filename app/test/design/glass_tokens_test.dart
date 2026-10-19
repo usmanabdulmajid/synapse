@@ -2,7 +2,7 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' show Color, ColorScheme;
+import 'package:flutter/material.dart' show Brightness, Color, ColorScheme;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/design/design.dart';
 
@@ -60,15 +60,19 @@ void main() {
   group('the glass tokens', () {
     test('the inventory is exactly the published glass values', () {
       const expected = <String, double>{
-        'blurRadius': 40,
-        'fillOpacityLight': 0.35,
-        'fillOpacityDark': 0.4,
-        'tintOpacityLight': 0.12,
-        'tintOpacityDark': 0.16,
-        'borderOpacityLight': 0.45,
-        'borderOpacityDark': 0.35,
-        'highlightOpacityLight': 0.35,
-        'highlightOpacityDark': 0.22,
+        'blurRadius': 24,
+        'fillOpacityLight': 0.42,
+        'fillOpacityDark': 0.45,
+        'tintOpacityLight': 0.03,
+        'tintOpacityDark': 0.08,
+        'borderOpacityLight': 0.32,
+        'borderOpacityDark': 0.2,
+        'highlightOpacityLight': 0.55,
+        'highlightOpacityDark': 0.32,
+        'shadowOpacityLight': 0.08,
+        'shadowOpacityDark': 0.28,
+        'shadowBlur': 16,
+        'shadowOffsetY': 3,
         'hairline': 1,
         'ringInset': 1,
         'itemHeight': 48,
@@ -93,6 +97,10 @@ void main() {
         'borderOpacityDark': SynapseGlass.borderOpacityDark,
         'highlightOpacityLight': SynapseGlass.highlightOpacityLight,
         'highlightOpacityDark': SynapseGlass.highlightOpacityDark,
+        'shadowOpacityLight': SynapseGlass.shadowOpacityLight,
+        'shadowOpacityDark': SynapseGlass.shadowOpacityDark,
+        'shadowBlur': SynapseGlass.shadowBlur,
+        'shadowOffsetY': SynapseGlass.shadowOffsetY,
         'hairline': SynapseGlass.hairline,
         'ringInset': SynapseGlass.ringInset,
         'itemHeight': SynapseGlass.itemHeight,
@@ -124,6 +132,8 @@ void main() {
         SynapseGlass.borderOpacityDark,
         SynapseGlass.highlightOpacityLight,
         SynapseGlass.highlightOpacityDark,
+        SynapseGlass.shadowOpacityLight,
+        SynapseGlass.shadowOpacityDark,
       ]) {
         expect(opacity, greaterThan(0));
         expect(opacity, lessThanOrEqualTo(1));
@@ -144,10 +154,15 @@ void main() {
 
       expect(
         SynapseGlass.blurRadius,
-        greaterThanOrEqualTo(32),
+        inInclusiveRange(18, 32),
         reason:
-            'the sigma is too low to destroy the detail the fill lets through',
+            'the sigma is outside the range the reference shows: either the '
+            'page behind the pane is gone, or its text still competes with the '
+            'bar',
       );
+
+      expect(SynapseGlass.shadowBlur, greaterThan(0));
+      expect(SynapseGlass.shadowOffsetY, greaterThan(0));
 
       expect(SynapseGlass.tintOpacityLight, lessThan(0.5));
       expect(SynapseGlass.tintOpacityDark, lessThan(0.5));
@@ -305,20 +320,65 @@ void main() {
       },
     );
 
-    test('the border is perceivable against the fill it encloses', () {
+    test('the rim is specular light, not a drawn outline', () {
       for (final scheme in [
         SynapseTheme.lightScheme,
         SynapseTheme.darkScheme,
       ]) {
-        final colors = SynapseColors.of(scheme);
-        final composited = SynapseGlass.fill(scheme).over(colors.canvas);
-        final border = GlassFill(SynapseGlass.border(scheme)).over(composited);
+        final mode = scheme.brightness.name;
+        final rim = SynapseGlass.border(scheme);
+        final highlight = SynapseGlass.highlight(scheme);
         expect(
-          contrastRatio(border, composited),
-          greaterThanOrEqualTo(1.1),
+          (rim.r, rim.g, rim.b),
+          (1.0, 1.0, 1.0),
+          reason: '$mode: the rim is not the white of a lit edge',
+        );
+        expect(
+          (highlight.r, highlight.g, highlight.b),
+          (1.0, 1.0, 1.0),
+          reason: '$mode: the top highlight is not white',
+        );
+        expect(
+          rim.a,
+          scheme.brightness == Brightness.dark
+              ? SynapseGlass.borderOpacityDark
+              : SynapseGlass.borderOpacityLight,
+        );
+        final composited = SynapseGlass.fill(scheme)
+            .over(SynapseColors.of(scheme).canvas);
+        final lit = GlassFill(rim).over(composited);
+        expect(
+          lit.computeLuminance(),
+          greaterThanOrEqualTo(composited.computeLuminance()),
+          reason: '$mode: the rim darkens the edge instead of lighting it',
+        );
+
+        expect(highlight.a, greaterThan(rim.a));
+      }
+    });
+
+    test('the shadow is black, soft and short', () {
+      for (final scheme in [
+        SynapseTheme.lightScheme,
+        SynapseTheme.darkScheme,
+      ]) {
+        final mode = scheme.brightness.name;
+        final shadow = SynapseGlass.shadow(scheme);
+        expect(
+          (shadow.r, shadow.g, shadow.b),
+          (0.0, 0.0, 0.0),
+          reason: '$mode: the shadow is not black',
+        );
+        expect(shadow.a, greaterThan(0));
+        expect(
+          shadow.a,
+          lessThanOrEqualTo(0.4),
           reason:
-              '${scheme.brightness.name}: the glass hairline is invisible '
-              'against its own fill',
+              '$mode: the shadow is heavy enough to lift the bar off the page',
+        );
+        expect(
+          SynapseGlass.shadowBlur,
+          greaterThan(SynapseGlass.shadowOffsetY),
         );
       }
     });
