@@ -1,5 +1,6 @@
 library;
 
+export 'components/animated_item_list.dart';
 export 'components/answer_panel.dart';
 export 'components/citation_chip.dart';
 export 'components/glass_nav_bar.dart';

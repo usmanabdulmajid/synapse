@@ -11,6 +11,7 @@ void main() {
         'foldReset': 280,
         'actionArea': 240,
         'foldArm': 300,
+        'listRemoval': 220,
       };
       expect({
         for (final step in SynapseMotion.steps)
@@ -21,6 +22,7 @@ void main() {
       expect(SynapseMotion.foldReset.inMilliseconds, expected['foldReset']);
       expect(SynapseMotion.actionArea.inMilliseconds, expected['actionArea']);
       expect(SynapseMotion.foldArm.inMilliseconds, expected['foldArm']);
+      expect(SynapseMotion.listRemoval.inMilliseconds, expected['listRemoval']);
     });
 
     test('each duration is inside the range the brief gives', () {
@@ -44,6 +46,12 @@ void main() {
         SynapseMotion.foldArm.inMilliseconds,
         inInclusiveRange(250, 350),
         reason: 'the arming press left the owner\'s range',
+      );
+
+      expect(
+        SynapseMotion.listRemoval.inMilliseconds,
+        inInclusiveRange(200, 320),
+        reason: 'the removal left the brief\'s dismissal range',
       );
     });
 
