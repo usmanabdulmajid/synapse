@@ -148,7 +148,7 @@ void main() {
   });
 
   group('a reorder', () {
-    testWidgets('rebuilds to the new order rather than mislabeling rows', (
+    testWidgets('applies in place to the new order, without rebuilding', (
       tester,
     ) async {
       final harness = ListHarness(tester);
@@ -156,6 +156,29 @@ void main() {
       await harness.give(const ['c', 'a', 'b']);
       await harness.settle();
       expect(harness.visible, ['c', 'a', 'b']);
+    });
+
+    testWidgets('keeps the scroll position, which a rebuild would lose', (
+      tester,
+    ) async {
+      final harness = ListHarness(tester);
+      await harness.pump([for (var i = 0; i < 30; i++) 'n$i']);
+      final scroll = find.byType(Scrollable).last;
+      await tester.drag(scroll, const Offset(0, -600));
+      await tester.pump();
+      final offset =
+          tester.widget<Scrollable>(scroll).controller?.offset ??
+          Scrollable.of(tester.element(find.text('n3'))).position.pixels;
+
+      await harness.give([for (var i = 0; i < 30; i++) 'n${29 - i}']);
+      await harness.settle();
+
+      expect(
+        Scrollable.of(tester.element(find.text('n3'))).position.pixels,
+        closeTo(offset, 0.5),
+        reason: 'the reorder scrolled the list',
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 

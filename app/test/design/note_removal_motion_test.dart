@@ -137,6 +137,40 @@ void main() {
     expect(harness.top('b'), 0);
   });
 
+  testWidgets('a re-ranked collection does not interrupt the departure', (
+    tester,
+  ) async {
+    final harness = MotionHarness(tester);
+    await harness.pump(const ['a', 'b', 'c']);
+    await harness.give(const ['b', 'c']);
+    for (var frame = 0; frame < 5; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final mid = harness.top('b')!;
+    expect(mid, lessThan(100));
+
+    await harness.give(const ['c', 'b']);
+
+    var previous = mid;
+    for (var frame = 0; frame < 12; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final now = harness.top('b');
+      if (now == null) break;
+      expect(
+        now,
+        lessThanOrEqualTo(previous + 0.01),
+        reason:
+            'the coming card moved backwards at frame $frame: $previous → $now',
+      );
+      previous = now;
+    }
+    await tester.pump(SynapseMotion.listRemoval);
+    await tester.pump();
+
+    expect(harness.top('a'), isNull);
+    expect(harness.top('b'), isNotNull);
+  });
+
   testWidgets('the empty state waits for the departure, frame by frame', (
     tester,
   ) async {

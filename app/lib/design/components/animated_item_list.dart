@@ -58,6 +58,8 @@ class _AnimatedItemListState<T> extends State<AnimatedItemList<T>> {
 
   List<T> _shown = <T>[];
 
+  List<T>? _pendingOrder;
+
   int _leaving = 0;
 
   final Set<Timer> _settles = <Timer>{};
@@ -156,16 +158,32 @@ class _AnimatedItemListState<T> extends State<AnimatedItemList<T>> {
     }
 
     final settled = [for (final item in _shown) widget.idOf(item)];
-    if (settled.length != nextIds.length ||
-        !Iterable<int>.generate(nextIds.length)
-            .every((i) => settled[i] == nextIds[i])) {
-      _shown = List<T>.of(next, growable: true);
-      _listKey = GlobalKey<AnimatedListState>();
-
-      _leaving = 0;
-
-      setState(() {});
+    final inOrder =
+        settled.length == nextIds.length &&
+        Iterable<int>.generate(nextIds.length)
+            .every((i) => settled[i] == nextIds[i]);
+    if (inOrder) {
+      _pendingOrder = null;
+      return;
     }
+    if (_leaving > 0) {
+      _pendingOrder = next;
+      return;
+    }
+    _applyOrder(next);
+  }
+
+  void _applyOrder(List<T> next) {
+    _pendingOrder = null;
+    if (_shown.length == next.length) {
+      _shown = List<T>.of(next, growable: true);
+      setState(() {});
+      return;
+    }
+
+    _shown = List<T>.of(next, growable: true);
+    _listKey = GlobalKey<AnimatedListState>();
+    setState(() {});
   }
 
   void _settle(int count) {
@@ -174,6 +192,17 @@ class _AnimatedItemListState<T> extends State<AnimatedItemList<T>> {
       _settles.remove(timer);
       if (!mounted) return;
       setState(() => _leaving -= count);
+
+      final pending = _pendingOrder;
+      _pendingOrder = null;
+      if (_leaving == 0 && pending != null) {
+        final shownIds = {for (final item in _shown) widget.idOf(item)};
+        final pendingIds = {for (final item in pending) widget.idOf(item)};
+        final sameSet =
+            shownIds.length == pendingIds.length &&
+            shownIds.containsAll(pendingIds);
+        if (!sameSet) _reconcile(pending);
+      }
     });
     _settles.add(timer);
   }
