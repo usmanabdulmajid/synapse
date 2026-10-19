@@ -17,6 +17,32 @@ import 'markdown_text.dart';
 import 'note_card_actions.dart';
 import 'note_card_preview.dart';
 
+const int noteCardSnippetLines = 3;
+
+@immutable
+final class CardSnippet {
+  const CardSnippet(this.text, {this.marks = const <TextRange>[]});
+
+  final String text;
+
+  final List<TextRange> marks;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CardSnippet &&
+      other.text == text &&
+      other.marks.length == marks.length &&
+      Iterable<int>.generate(marks.length)
+          .every((i) => other.marks[i] == marks[i]);
+
+  @override
+  int get hashCode => Object.hash(text, Object.hashAll(marks));
+
+  @override
+  String toString() =>
+      'CardSnippet(${text.length} chars, ${marks.length} marks)';
+}
+
 const Key noteCardGestureKey = Key('note-card-gesture');
 
 class NoteCard extends StatefulWidget {
@@ -25,6 +51,8 @@ class NoteCard extends StatefulWidget {
     this.subtitle,
     this.preview,
     this.paper,
+    this.snippet,
+    this.caption,
     this.semanticsHint,
     this.titleMarks = const <TextRange>[],
     this.citation,
@@ -43,6 +71,10 @@ class NoteCard extends StatefulWidget {
   final String? subtitle;
 
   final NotePreview? preview;
+
+  final CardSnippet? snippet;
+
+  final String? caption;
 
   final String? semanticsHint;
 
@@ -163,6 +195,8 @@ class _NoteCardState extends State<NoteCard>
             preview: preview,
             ink: tone?.ink ?? colors.onSurface,
             onTap: widget.onTap,
+            snippet: widget.snippet,
+            caption: widget.caption,
           )
         : ListTile(
             leading: widget.citation,
@@ -404,6 +438,8 @@ class _NotePreviewContent extends StatelessWidget {
     required this.preview,
     required this.ink,
     required this.onTap,
+    this.snippet,
+    this.caption,
   });
 
   final String title;
@@ -411,6 +447,10 @@ class _NotePreviewContent extends StatelessWidget {
   final NotePreview preview;
 
   final Color ink;
+
+  final CardSnippet? snippet;
+
+  final String? caption;
 
   final VoidCallback? onTap;
 
@@ -421,6 +461,17 @@ class _NotePreviewContent extends StatelessWidget {
     final titleStyle = SynapseNoteType.title(theme).copyWith(color: ink);
     final bodyStyle = SynapseNoteType.body(theme).copyWith(color: ink);
     final hasTitle = title.trim().isNotEmpty;
+    final snippet = this.snippet;
+    final caption = this.caption;
+
+    final hasSnippet = snippet != null;
+    final hasPreview = !hasSnippet && preview.blocks.isNotEmpty;
+
+    final scaler = MediaQuery.textScalerOf(context);
+    final captionStyle = bodyStyle.copyWith(
+      fontSize: SynapseTypeScale.sm,
+      height: SynapseTypeScale.lg / SynapseTypeScale.sm,
+    );
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -434,27 +485,101 @@ class _NotePreviewContent extends StatelessWidget {
           SynapseSpacing.lg,
           SynapseSpacing.md,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (hasTitle)
-              Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: titleStyle,
-              ),
-            if (hasTitle && preview.blocks.isNotEmpty)
-              const SizedBox(height: SynapseSpacing.sm),
-            if (preview.blocks.isNotEmpty)
-              Expanded(
-                child: NoteCardPreview(preview: preview, style: bodyStyle),
-              ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final titleHeight = _titleHeight(
+              title: hasTitle ? title : null,
+              style: titleStyle,
+              width: width,
+              scaler: scaler,
+            );
+            final captionHeight = caption == null
+                ? 0.0
+                : _lineHeight(captionStyle, scaler) + SynapseSpacing.xs;
+            final bodyLine = _lineHeight(bodyStyle, scaler);
+            final showCaption =
+                caption != null &&
+                constraints.maxHeight -
+                        titleHeight -
+                        (hasTitle ? SynapseSpacing.sm : 0) -
+                        captionHeight -
+                        bodyLine >=
+                    0;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (hasTitle)
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: titleStyle,
+                  ),
+                if (hasTitle && (hasSnippet || hasPreview || caption != null))
+                  const SizedBox(height: SynapseSpacing.sm),
+                if (hasSnippet)
+                  Expanded(
+                    child: MarkedText(
+                      snippet.text,
+                      marks: snippet.marks,
+                      style: bodyStyle,
+
+                      markedStyle: bodyStyle.copyWith(
+                        color: ink,
+                        backgroundColor: ink.withValues(
+                          alpha: SynapsePaperTone.markWash,
+                        ),
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: noteCardSnippetLines,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  )
+                else if (hasPreview)
+                  Expanded(
+                    child: NoteCardPreview(preview: preview, style: bodyStyle),
+                  ),
+                if (showCaption)
+                  Padding(
+                    padding: const EdgeInsets.only(top: SynapseSpacing.xs),
+                    child: Text(
+                      caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+
+                      style: captionStyle,
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
+
+  static double _titleHeight({
+    required String? title,
+    required TextStyle style,
+    required double width,
+    required TextScaler scaler,
+  }) {
+    if (title == null || width <= 0) return 0;
+    final painter = TextPainter(
+      text: TextSpan(text: title, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: 2,
+    )..layout(maxWidth: width);
+    final height = painter.height;
+    painter.dispose();
+    return height;
+  }
+
+  static double _lineHeight(TextStyle style, TextScaler scaler) =>
+      scaler.scale(SynapseNoteType.lineHeight(style));
 }
 
 class NoteCardPaperClipper extends CustomClipper<Path> {

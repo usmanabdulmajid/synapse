@@ -11,6 +11,7 @@ class MarkedText extends StatelessWidget {
     this.source, {
     this.marks = const <TextRange>[],
     this.style,
+    this.markedStyle,
     this.maxLines,
     this.overflow,
     super.key,
@@ -22,6 +23,8 @@ class MarkedText extends StatelessWidget {
 
   final TextStyle? style;
 
+  final TextStyle? markedStyle;
+
   final int? maxLines;
 
   final TextOverflow? overflow;
@@ -30,11 +33,13 @@ class MarkedText extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.synapseColors;
     final base = style ?? DefaultTextStyle.of(context).style;
-    final marked = base.copyWith(
-      color: colors.onPrimaryContainer,
-      backgroundColor: colors.primaryContainer,
-      fontWeight: FontWeight.w600,
-    );
+    final marked =
+        markedStyle ??
+        base.copyWith(
+          color: colors.onPrimaryContainer,
+          backgroundColor: colors.primaryContainer,
+          fontWeight: FontWeight.w600,
+        );
 
     return Text.rich(
       TextSpan(children: _runs(marked)),

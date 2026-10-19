@@ -53,6 +53,8 @@ enum SynapsePaperTone {
 
   static const double quietInk = 0.55;
 
+  static const double markWash = 0.14;
+
   static const double faintInk = 0.75;
 
   static const double foldBackLift = 0.08;

@@ -28,6 +28,18 @@ final samplePreviewCard = NoteCard(
   paper: SynapsePaperTone.blue,
 );
 
+final sampleSearchCard = NoteCard(
+  title: 'Coffee at home',
+  preview: NotePreview.of('Espresso tastes sour when the water is too cold.'),
+  paper: SynapsePaperTone.yellow,
+  snippet: const CardSnippet(
+    'Espresso tastes sour when the water is too cold and bitter when it is too '
+    'hot. I settled on 93 degrees for the dark roast.',
+    marks: [TextRange(start: 0, end: 8)],
+  ),
+  caption: 'Matched on keywords · 0.412',
+);
+
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -63,6 +75,22 @@ void main() {
       await expectLater(
         find.byKey(goldenSurface),
         matchesGoldenFile('goldens/note_card_preview_$mode.png'),
+      );
+    });
+
+    testWidgets('the search card golden — $mode', (tester) async {
+      await tester.pumpWidget(
+        goldenSurfaceFor(
+          sampleSearchCard,
+          brightness,
+          size: const Size(360, 280),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byKey(goldenSurface),
+        matchesGoldenFile('goldens/note_card_search_$mode.png'),
       );
     });
 
