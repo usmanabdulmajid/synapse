@@ -52,34 +52,33 @@ class RelatedNotesRegion extends ConsumerWidget {
 
     final entries = related.value;
 
-    final List<RelatedCardItem>? items;
     if (entries == null || notes == null) {
-      items = null;
-    } else {
-      final notesById = <String, Note>{for (final note in notes) note.id: note};
-      items = <RelatedCardItem>[
-        for (final entry in entries)
-          if (notesById[entry.noteId] case final note?)
-            RelatedCardItem(note: note, isNearDuplicate: entry.isNearDuplicate),
-      ];
+      return const Padding(
+        padding: relatedNotesPadding,
+        child: InlineNotice(message: 'Looking for related notes…'),
+      );
     }
 
-    return AnimatedItemList<RelatedCardItem>(
-      items: items,
-      idOf: (item) => item.note.id,
-      padding: relatedNotesPadding,
-      itemBuilder: (context, item, _) => _card(context, ref, item),
+    final notesById = <String, Note>{for (final note in notes) note.id: note};
+    final items = <RelatedCardItem>[
+      for (final entry in entries)
+        if (notesById[entry.noteId] case final note?)
+          RelatedCardItem(note: note, isNearDuplicate: entry.isNearDuplicate),
+    ];
 
-      empty: const Padding(
+    if (items.isEmpty) {
+      return const Padding(
         padding: relatedNotesPadding,
         child: InlineNotice(
           message: 'Nothing else in your notebook is close to this note yet.',
         ),
-      ),
-      loading: const Padding(
-        padding: relatedNotesPadding,
-        child: InlineNotice(message: 'Looking for related notes…'),
-      ),
+      );
+    }
+
+    return ListView.builder(
+      padding: relatedNotesPadding,
+      itemCount: items.length,
+      itemBuilder: (context, index) => _card(context, ref, items[index]),
     );
   }
 

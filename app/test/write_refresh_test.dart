@@ -11,7 +11,6 @@ import 'package:synapse_core/synapse_core.dart';
 
 import 'support/file_store_fake.dart';
 import 'support/nav_bar.dart';
-import 'support/list_animation.dart';
 import 'support/test_harness.dart';
 
 void useTallSurface(WidgetTester tester) {
@@ -72,8 +71,6 @@ void main() {
     await pressSettingsControl(tester, 'Replace with sample notes');
 
     await openTab(tester, 'Notes');
-
-    await settleNoteRemoval(tester);
 
     expect(
       find.text('Probe note'),
@@ -137,8 +134,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     await openTab(tester, 'Notes');
-
-    await settleNoteRemoval(tester);
 
     expect(
       find.text('Probe note'),

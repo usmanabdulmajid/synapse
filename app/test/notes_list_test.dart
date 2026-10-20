@@ -10,7 +10,6 @@ import 'package:synapse_app/presentation/notebook/notes_providers.dart';
 import 'package:synapse_app/presentation/notes/notes_screen.dart';
 
 import 'notes_flow_test.dart' show cardTitled, repositoryFor;
-import 'support/list_animation.dart';
 import 'support/test_harness.dart';
 
 void useTallPhone(WidgetTester tester) {
@@ -52,10 +51,9 @@ void main() {
     ('a middle one', 'Bravo'),
     ('the last', 'Alpha'),
   ]) {
-    testWidgets('deleting $name animates that card out and keeps the rest', (
+    testWidgets('deleting $name removes that card and keeps the rest', (
       tester,
     ) async {
-      useTallPhone(tester);
       useTallPhone(tester);
       final database = createTestDatabase();
       addTearDown(database.close);
@@ -71,21 +69,19 @@ void main() {
 
       expect(
         cardTitles(tester),
-        contains(title),
-        reason: 'the deleted card vanished between frames instead of leaving',
+        isNot(contains(title)),
+        reason: 'the deleted card should not linger after the deletion',
       );
       final survivors = [
         for (final t in ['Charlie', 'Bravo', 'Alpha'])
           if (t != title) t,
       ];
-
-      await settleNoteRemoval(tester);
       expect(cardTitles(tester), survivors);
       expect(find.text('No notes yet'), findsNothing);
     });
   }
 
-  testWidgets('deleting the only note shows the empty state after it leaves', (
+  testWidgets('deleting the only note shows the empty state at once', (
     tester,
   ) async {
     useTallPhone(tester);
@@ -96,19 +92,11 @@ void main() {
     await pumpApp(tester, database);
     await deleteByLongPress(tester, 'Only note');
 
-    expect(
-      find.text('No notes yet'),
-      findsNothing,
-      reason: 'the empty state cut the last card’s departure short',
-    );
-    expect(cardTitles(tester), ['Only note']);
-
-    await settleNoteRemoval(tester);
     expect(cardTitles(tester), isEmpty);
     expect(find.text('No notes yet'), findsOneWidget);
   });
 
-  testWidgets('a refresh during the animation neither duplicates nor revives', (
+  testWidgets('a refresh around a deletion neither duplicates nor revives', (
     tester,
   ) async {
     useTallPhone(tester);
@@ -131,11 +119,8 @@ void main() {
     expect(
       cardTitles(tester).where((t) => t == 'Bravo').length,
       lessThanOrEqualTo(1),
-      reason: 'the note is leaving twice — one deletion, two removals',
+      reason: 'the note is listed twice: one deletion, two rows',
     );
-    expect(find.text('Bravo'), findsOneWidget);
-
-    await settleNoteRemoval(tester);
     expect(cardTitles(tester), ['Alpha']);
     expect(find.text('Bravo'), findsNothing);
   });
@@ -157,12 +142,11 @@ void main() {
 
     final firstTitle = cardTitles(tester).first;
     await deleteByLongPress(tester, firstTitle);
-    await settleNoteRemoval(tester);
 
     expect(
       tester.getRect(find.byType(NoteCard).first).top,
       closeTo(before, 1),
-      reason: 'the list scrolled itself while a card was leaving',
+      reason: 'the list scrolled itself while a card was deleted',
     );
   });
 }

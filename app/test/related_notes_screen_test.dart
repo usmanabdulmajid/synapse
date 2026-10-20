@@ -95,18 +95,6 @@ Finder cardTitled(String title) => find.descendant(
 const String emptyNotice =
     'Nothing else in your notebook is close to this note yet.';
 
-Future<void> pumpUntilRemoval(WidgetTester tester) async {
-  final removal = find.descendant(
-    of: region(),
-    matching: find.byType(SizeTransition),
-  );
-  for (var frame = 0; frame < 120; frame++) {
-    await tester.pump(const Duration(milliseconds: 16));
-    if (removal.evaluate().isNotEmpty) return;
-  }
-  fail('the card never began its removal animation');
-}
-
 String locationOf(WidgetTester tester) {
   final anchor = find.byType(HomeScreen).evaluate().isNotEmpty
       ? find.byType(HomeScreen)
@@ -605,9 +593,9 @@ void main() {
     });
   });
 
-  group('the peel deletes the related note, and the list animates it', () {
+  group('the peel deletes the related note, and the list drops it', () {
     testWidgets(
-      'Delete deletes that note, animates it out, and re-runs the query',
+      'Delete deletes that note, removes it at once, and re-runs the query',
       (tester) async {
         final database = createTestDatabase();
         addTearDown(database.close);
@@ -639,12 +627,15 @@ void main() {
 
         await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
 
-        await pumpUntilRemoval(tester);
-        expect(cardTitled(relatedTitle), findsOneWidget);
+        await tester.pump();
+        expect(
+          cardTitled(relatedTitle),
+          findsNothing,
+          reason: 'the deleted card should not linger after the deletion',
+        );
+        expect(regionTitles(tester), [duplicateTitle]);
 
         await tester.pumpAndSettle();
-        expect(cardTitled(relatedTitle), findsNothing);
-        expect(regionTitles(tester), [duplicateTitle]);
 
         expect(
           (await repositoryOf(container).getNote(relatedId)).isErr,
@@ -700,7 +691,7 @@ void main() {
       expect(counting.passageReads, 1);
     });
 
-    testWidgets('deleting the last related note shows the empty notice after', (
+    testWidgets('deleting the last related note shows the empty notice', (
       tester,
     ) async {
       final database = createTestDatabase();
@@ -726,16 +717,12 @@ void main() {
       );
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
 
-      await pumpUntilRemoval(tester);
-      expect(cardTitled(relatedTitle), findsOneWidget);
+      await tester.pump();
       expect(
-        find.text(emptyNotice),
+        cardTitled(relatedTitle),
         findsNothing,
-        reason: 'the empty state cut the last card\'s departure short',
+        reason: 'the deleted card should not linger after the deletion',
       );
-
-      await tester.pumpAndSettle();
-      expect(cardTitled(relatedTitle), findsNothing);
       expect(regionTitles(tester), isEmpty);
       expect(find.text(emptyNotice), findsOneWidget);
     });

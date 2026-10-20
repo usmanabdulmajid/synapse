@@ -206,36 +206,43 @@ class _NoteList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final notes = this.notes;
     return Column(
       children: [
         const _PendingIndexBanner(),
         Expanded(
-          child: AnimatedItemList<Note>(
-            items: notes,
-            idOf: (note) => note.id,
+          child: notes == null
+              ? const Center(child: CircularProgressIndicator())
+              : notes.isEmpty
+              ? const _EmptyState(
+                  icon: LucideIcons.file_plus,
+                  title: 'No notes yet',
+                  message:
+                      'Write your first note. It is chunked and indexed on this '
+                      'device, then you can search it and ask questions about it.',
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SynapseSpacing.sm,
+                  ),
+                  itemCount: notes.length,
+                  itemBuilder: (context, index) {
+                    final note = notes[index];
+                    return NoteCard(
+                      title: note.displayTitle,
 
-            padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.sm),
-            loading: const Center(child: CircularProgressIndicator()),
-            empty: const _EmptyState(
-              icon: LucideIcons.file_plus,
-              title: 'No notes yet',
-              message:
-                  'Write your first note. It is chunked and indexed on this '
-                  'device, then you can search it and ask questions about it.',
-            ),
-            itemBuilder: (context, note, animation) => NoteCard(
-              title: note.displayTitle,
+                      preview: NotePreview.of(note.body),
+                      paper: SynapsePaperTone.byId(note.paper),
+                      onTap: () =>
+                          context.go(NoteDestination(id: note.id).location),
 
-              preview: NotePreview.of(note.body),
-              paper: SynapsePaperTone.byId(note.paper),
-              onTap: () => context.go(NoteDestination(id: note.id).location),
+                      onLongPress: () => _deleteNote(context, ref, note),
 
-              onLongPress: () => _deleteNote(context, ref, note),
-
-              onDelete: () => _deleteNote(context, ref, note),
-              onShare: () => shareNote(context, ref, note),
-            ),
-          ),
+                      onDelete: () => _deleteNote(context, ref, note),
+                      onShare: () => shareNote(context, ref, note),
+                    );
+                  },
+                ),
         ),
       ],
     );
@@ -259,37 +266,46 @@ class _SearchResults extends ConsumerWidget {
     if (search.hasError) return _ErrorState(message: '${search.error}');
 
     final results = search.value;
+    if (results == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
 
-    final query = results?.query ?? '';
+    final query = results.query;
     final ranked = _rankedNotes(results, notes);
 
     final answering =
-        results != null &&
         results.query.trim() == ref.read(searchProvider.notifier).query.trim();
 
-    return AnimatedItemList<Note>(
-      items: answering ? ranked : null,
-      idOf: (note) => note.id,
+    if (ranked == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (!answering && ranked.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (answering && results.isUnsearched) {
+      return const _EmptyState(
+        icon: LucideIcons.search,
+        title: 'Search your notes',
+        message:
+            'Type a word or a phrase. Results are ranked by relevance and '
+            'open the note they came from.',
+      );
+    }
+    if (answering && ranked.isEmpty) {
+      return _EmptyState(
+        icon: LucideIcons.search_x,
+        title: 'No matches',
+        message:
+            'Nothing in your notes matches “${results.query}”. Try different '
+            'words, or a phrase you remember writing.',
+      );
+    }
+
+    return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.sm),
-      loading: const Center(child: CircularProgressIndicator()),
-      empty: results == null
-          ? const SizedBox.shrink()
-          : results.isUnsearched
-          ? const _EmptyState(
-              icon: LucideIcons.search,
-              title: 'Search your notes',
-              message:
-                  'Type a word or a phrase. Results are ranked by relevance and '
-                  'open the note they came from.',
-            )
-          : _EmptyState(
-              icon: LucideIcons.search_x,
-              title: 'No matches',
-              message:
-                  'Nothing in your notes matches “${results.query}”. Try '
-                  'different words, or a phrase you remember writing.',
-            ),
-      itemBuilder: (context, note, animation) {
+      itemCount: ranked.length,
+      itemBuilder: (context, index) {
+        final note = ranked[index];
         final hit = _bestHit(results, note.id);
         return NoteCard(
           title: note.displayTitle,

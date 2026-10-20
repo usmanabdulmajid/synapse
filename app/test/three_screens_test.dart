@@ -7,7 +7,6 @@ import 'notes_card_actions_test.dart' show dragCardOnto;
 import 'notes_flow_test.dart' show repositoryFor, seedNote;
 import 'notes_search_test.dart' show openSearch, resultCards, type;
 import 'related_notes_screen_test.dart' as related;
-import 'support/list_animation.dart';
 import 'support/test_harness.dart';
 
 void expectSharedCards(WidgetTester tester, Finder cards) {
@@ -111,7 +110,6 @@ void main() {
       );
       await tester.tap(find.text('Delete'));
       await tester.pump();
-      await settleNoteRemoval(tester);
 
       final repository = repositoryFor(database);
       expect((await repository.getNote('probe')).isErr, isTrue);
@@ -145,7 +143,6 @@ void main() {
       );
       await tester.tap(find.text('Delete'));
       await tester.pump();
-      await settleNoteRemoval(tester);
 
       final repository = repositoryFor(database);
 
@@ -176,7 +173,6 @@ void main() {
       await dragCardOnto(tester, resultCards(), NoteCardAction.delete);
       await tester.tap(find.text('Delete'));
       await tester.pump();
-      await settleNoteRemoval(tester);
 
       final repository = repositoryFor(database);
       expect((await repository.getNote('probe')).isErr, isTrue);

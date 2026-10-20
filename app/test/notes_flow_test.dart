@@ -15,7 +15,6 @@ import 'support/nav_bar.dart';
 import 'support/note_body.dart';
 
 export 'support/note_body.dart';
-import 'support/list_animation.dart';
 import 'support/test_harness.dart';
 
 String locationOf(WidgetTester tester) {
@@ -245,7 +244,7 @@ void main() {
 
       await tester.tap(find.text('Delete'));
 
-      await settleNoteRemoval(tester);
+      await tester.pump();
 
       expect(locationOf(tester), '/notes');
       expect((await repositoryFor(database).getNote('probe')).isErr, isTrue);

@@ -6,11 +6,10 @@ import 'package:synapse_app/design/design.dart';
 import 'notes_card_actions_test.dart' show dragCardOnto;
 import 'notes_flow_test.dart' show repositoryFor, seedNote;
 import 'notes_search_test.dart' show openSearch, resultCards, type;
-import 'support/list_animation.dart';
 import 'support/test_harness.dart';
 
 void main() {
-  testWidgets('the peel deletes the result’s note, and the card leaves', (
+  testWidgets('the peel deletes the result’s note, and the card goes at once', (
     tester,
   ) async {
     final database = createTestDatabase();
@@ -38,17 +37,14 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pump();
 
-    expect(resultCards(), findsOneWidget);
     expect(
-      tester.widget<NoteCard>(resultCards()).title,
-      'Probe note',
-      reason: 'the departing card must be the result the reader deleted',
+      resultCards(),
+      findsNothing,
+      reason: 'the deleted result should not linger after the deletion',
     );
 
-    await settleNoteRemoval(tester);
-
     expect((await repositoryFor(database).getNote('probe')).isErr, isTrue);
-    expect(resultCards(), findsNothing);
+    await tester.pumpAndSettle();
     expect(find.text('No matches'), findsOneWidget);
   });
 
@@ -85,7 +81,6 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pump();
 
-    await settleNoteRemoval(tester);
     expect(resultCards(), findsOneWidget);
     expect(
       tester.widget<NoteCard>(resultCards()).title,
@@ -94,9 +89,7 @@ void main() {
     );
 
     await type(tester, 'key');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    await settleNoteRemoval(tester);
+    await tester.pumpAndSettle();
     expect(resultCards(), findsOneWidget);
     expect(tester.widget<NoteCard>(resultCards()).title, survivor);
   });
@@ -125,10 +118,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Delete'));
     await tester.pump();
-    await settleNoteRemoval(tester);
 
     await type(tester, 'boiler');
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
     expect(resultCards(), findsOneWidget);
     expect(tester.widget<NoteCard>(resultCards()).title, 'Another note');
   });
