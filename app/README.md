@@ -85,11 +85,9 @@ verifies both byte for byte; it also reads the app's semantics tree and requires
 editor's own control to be announced (`Note body`) while **no** editing-toolbar name
 is — the positive control is what makes the bar's absence mean something.
 
-**A golden flattens a `BackdropFilter`.** The capture flattens the widget's own
-layer, so a filtered region records what the filter would have sampled as nothing.
-The frosting the editor inherits from the same material tokens as the nav bar is
-absent from these images too, exactly as it already is from the two bar goldens
-below; what the blur does over real content is a device check, not a golden.
+**A golden is the widget's own layer.** It records the tree at that surface, not
+what the platform would do around it; effects that only exist in a composited
+backdrop are outside what it can show.
 
 **A recorded golden is evidence of stability, not of correctness.** It is the app's
 own output checked against itself on the next run: a green golden says the screen
@@ -309,7 +307,7 @@ diagram: there is no `screens/` or `widgets/` directory to search.
 |---|---|
 | `lib/presentation/<feature>/` | One directory per user-facing feature — `notebook/`, `notes/`, `editor/`, `shell/`, `ask/`, `settings/` — each owning its screens, its widgets and its state. A screen belongs to the feature it serves; a target shared by two features gets a directory of its own here rather than a home in `lib/app/`. The word "notebook" here means the whole collection, as it does everywhere else in this repository — the `notebook/` directory holds the notes-list and note-editor state, not a folder feature, and there is no longer any folder concept in the schema, the ports or the UI |
 | `lib/app/` | Wiring, and nothing that renders: the router, the pure destination resolver, the back handler and the URL strategy. The router names screens and builds none, so no file here defines a widget class, and the token guard asserts it |
-| `lib/design/tokens/` | The semantic token tier: colour roles, spacing, radius, type and sizing, each declared for light and dark as a mandatory pair, plus `contrast.dart`, the ratio maths the token tests assert over those pairings, `glass.dart`, the blur, fill, border and highlight a translucent surface is made of, and `lottie.dart`, the measured visible box, scale and digest of each supplied action animation |
+| `lib/design/tokens/` | The semantic token tier: colour roles, spacing, radius, type and sizing, each declared for light and dark as a mandatory pair, plus `contrast.dart`, the ratio maths the token tests assert over those pairings, `ink.dart`, the literal black/white pair, `glass.dart`, the navigation bar's geometry — a legacy name, since the bar's glass material is gone — and `lottie.dart`, the measured visible box, scale and digest of each supplied action animation |
 | `lib/design/components/` | The shared widgets built from those tokens: answer panel, note card, citation chip, scope control, markdown, inline notice, the card's action targets — which draw the Delete and Share animations while they are the targeted one — and the shell's `glass_nav_bar`. A screen consumes tokens and components; it never introduces a literal |
 | `lib/domain/` | Entities, and the ports. `NoteRepository`, `EmbeddingProvider`, `LlmProvider`, `SecretStore` and `VectorSearch` live here, with the attachment, image-picker, file-store, library, passage-search, related-notes, notebook-transfer and text-extraction ports. Storage and Flutter are unknown at this layer |
 | `lib/data/` | drift schema and queries, FTS5 search, the embedding cache, the repository implementation, the provider adapters, the SSE parser and stemmer, and the conditional import that chooses the text-recognition implementation |
@@ -318,77 +316,31 @@ diagram: there is no `screens/` or `widgets/` directory to search.
 | `lib/data/sample_notes.dart` | The curated sample notes: hand-written so specific retrieval behaviour is demonstrable |
 | `lib/presentation/notebook/startup_providers.dart` | Runs startup seeding on the web demo, and refreshes the list once it lands |
 | `../packages/synapse_core/` | The pure-Dart half — chunking, retrieval, context, citations, the eval metrics, the indexing planner and export/import serialization. No Flutter import is allowed there |
-| `tool/` | Helper scripts: web asset verification, the two browser harnesses (`verify_web_url.mjs` with the SPA fallback, `verify_static_host_fallback.mjs` with the 404 fallback), the lens pair — `capture_nav_lens.mjs`, which photographs the glass bar's lens twice in one window and measures the difference, and the `lens_reference.sh` / `lens_check.sh` that build its two offline bundles and run it under the browser lock — and `capture_demo_shot.mjs`, which writes the README's two committed screenshots (the notes list and the editor with the keyboard hidden) and checks both byte for byte |
+| `tool/` | Helper scripts: web asset verification, the two browser harnesses (`verify_web_url.mjs` with the SPA fallback, `verify_static_host_fallback.mjs` with the 404 fallback), and `capture_demo_shot.mjs`, which writes the README's two committed screenshots (the notes list and the editor with the keyboard hidden) and checks both byte for byte |
 | `test/` | The suite: widget and repository tests run against a real in-memory SQLite, the rest are pure functions and goldens |
 
-### What the glass bar's tests can and cannot see
+### The shell bar's surface
 
-The shell's bar is a `BackdropFilter` behind a translucent fill, with its
-destinations and its add button drawn over it. Three claims about it are asserted
-without a device. `test/glass_nav_bar_test.dart` drives the real app: each
-destination still moves the location, each is announced by name and as selected
-or not, only the current one draws a label and it sits beside its icon, the add
-button carries a tooltip, no label, a name, focus and a 48dp target, and it opens
-a note from all three destinations. The bar's two ends are measured too, because
-"at opposite ends with the leftover between them" is a claim about geometry: at
-390px the separation is 74.5px of a 360px row, and on a 1024px window it is the
-same 74.5px rather than a chasm.
-`test/design/glass_tokens_test.dart` holds every blur, fill, border and highlight
-value to a written-out inventory and measures the bar's own label against the
-fill composited over the worst blurred backdrop the theme can leave — the
-scheme's own surfaces and the two ends of their luminance range, 4.75:1 or better
-in light mode and 6.89:1 in dark.
+The shell's bar is one opaque surface — the theme's `surface` role inside an
+`outlineHairline` — with its destinations and its add button drawn on it. It is
+not a `BackdropFilter` and has no translucency, rim or highlight to measure.
+
+`test/design/nav_bar_surface_test.dart` asserts, in both modes, that the tree
+contains no filter, that every fill in the bar is opaque, and that the pill and
+the add button both paint the surface role. `test/glass_nav_bar_test.dart` drives
+the real app: each destination still moves the location, each is announced by
+name and as selected or not, only the current one draws a label and it sits
+beside its icon, the add button carries a tooltip, no label, a name, focus and a
+48dp target, and it opens a note from all three destinations. The bar's two ends
+are measured too, because "at opposite ends with the leftover between them" is a
+claim about geometry: at 390px the separation is 74.5px of a 360px row, and on a
+1024px window it is the same 74.5px rather than a chasm.
 `test/glass_bar_golden_test.dart` records the surface in both modes over a
-patterned page.
+patterned page, so a change to its layout, colour or spacing is a pixel diff.
 
-Two things are therefore *unverified* by `flutter test`, and one of them is now
-covered in a browser:
-
-1. **What the blur does to a real backdrop, and what it costs.** The host tests
-   cannot rasterise a `BackdropFilter`: the golden capture flattens the layer the
-   filter samples, so the two bar goldens contain the fill, the hairline, the
-   highlight and the layout, and the frosting itself is absent from both. The
-   **appearance** half is measured in a browser instead —
-   `tool/capture_nav_lens.mjs` photographs the same band of the same page twice
-   in one window: once from the shipped build, once from a build of the *same
-   source* with the bar's four glass layers lifted by the compile-time seam
-   `lensAblated`. The difference between the two captures is the glass, and the
-   bar's own icons and labels — drawn above the glass, at the same pixels in both
-   — cancel in it by construction rather than being cropped around. Over the
-   columns the glass covers, with the band's ink excluded, that difference
-   carries 0.11/255 of horizontal edge energy in light mode and 0.15/255 in dark,
-   against 4.72/255 and 11.14/255 for the same band with the glass lifted. A tint
-   alone would put *no* step into the difference — a uniform blend moves every
-   pixel by the same amount — so every step there is the blur's. The **raster
-   cost** is not measured anywhere: the build/pump timings a test harness can
-   produce are dominated by harness overhead, so nothing here claims a number for
-   it. What is asserted structurally is the region: two filters, each clipped to
-   its own rounded element, over the bar's pixels rather than the screen's.
-2. **Legibility over real content.** The label's contrast is now measured against
-   the blurred backdrop rather than the canvas, and the blur's own bound is
-   stated: a blurred backdrop is the *mean* of its neighbourhood, and a mean
-   cannot leave the range of the surfaces the theme draws. Over content outside
-   that range — a full-bleed white page behind a dark-theme bar, say — no alpha in
-   the translucent range keeps a light label at 4.5:1, which is a property of
-   translucency rather than of these numbers. The floor asserted is the one the
-   app can actually guarantee, over its own palette.
-
-The lens capture is a browser check with a real exit code, not a golden. Both of
-its builds are made **offline**, and that is not optional:
-
-```bash
-./tool/lens_reference.sh          # both builds, each with --no-web-resources-cdn
-./tool/lens_check.sh              # waits for the machine-wide browser lock, then runs it
-```
-
-`--no-web-resources-cdn` is what keeps CanvasKit out of `gstatic.com`. Without
-it the run fetches its engine over the network, and a network interruption leaves
-a **blank page** — which behind the bar is indistinguishable from a glass that
-shows nothing. Both of ticket 0047's failing runs were that, and the first was
-written down as "cards are mostly empty paper" before the owner found the
-network. The harness refuses a build whose bootstrap does not set
-`useLocalCanvasKit`, and says so, rather than reporting a figure from a page that
-never rendered.
+No browser check is needed for the surface: an opaque fill and a static layout
+are fully exercised by the host tests and the golden. The glass lens harness and
+its committed difference images were retired with the effect.
 
 ### Two non-obvious constraints
 

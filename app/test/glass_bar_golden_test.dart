@@ -34,41 +34,35 @@ void main() {
         ? SynapseTheme.light
         : SynapseTheme.dark;
 
-    testWidgets('the glass bar golden — $mode', (tester) async {
-      final shadowsWere = debugDisableShadows;
-      debugDisableShadows = false;
-      try {
-        await tester.pumpWidget(
-          MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: base,
-            home: Scaffold(
-              body: Center(
-                child: RepaintBoundary(
-                  key: goldenSurface,
-                  child: SizedBox.fromSize(
-                    size: _surface,
-                    child: Stack(
-                      children: [
-                        const Positioned.fill(child: _Checkers()),
-                        Align(alignment: Alignment.bottomCenter, child: _bar()),
-                      ],
-                    ),
+    testWidgets('the bar golden — $mode', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: base,
+          home: Scaffold(
+            body: Center(
+              child: RepaintBoundary(
+                key: goldenSurface,
+                child: SizedBox.fromSize(
+                  size: _surface,
+                  child: Stack(
+                    children: [
+                      const Positioned.fill(child: _Checkers()),
+                      Align(alignment: Alignment.bottomCenter, child: _bar()),
+                    ],
                   ),
                 ),
               ),
             ),
           ),
-        );
-        await tester.pumpAndSettle();
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        await expectLater(
-          find.byKey(goldenSurface),
-          matchesGoldenFile('goldens/glass_bar_$mode.png'),
-        );
-      } finally {
-        debugDisableShadows = shadowsWere;
-      }
+      await expectLater(
+        find.byKey(goldenSurface),
+        matchesGoldenFile('goldens/glass_bar_$mode.png'),
+      );
     });
   }
 }

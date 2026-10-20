@@ -80,7 +80,7 @@ class BarHarness {
 void main() {
   for (final brightness in Brightness.values) {
     final name = brightness.name;
-    final expected = SynapseGlass.foreground(brightness);
+    final expected = SynapseInk.foreground(brightness);
 
     group('in the $name theme', () {
       testWidgets('every destination icon is the one foreground colour', (

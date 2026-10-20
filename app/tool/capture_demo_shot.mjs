@@ -295,7 +295,8 @@ async function settle(v, timeoutMs = 45000) {
   }
   // The app seeds its seven sample notes and indexes them, and opens its
   // database, all asynchronously. There is no event to wait for, so this is a
-  // settle rather than a race won — the same choice the nav-lens capture makes.
+  // settle rather than a race won — the same choice the other browser
+  // harnesses make.
   await sleep(7000);
   return booted;
 }

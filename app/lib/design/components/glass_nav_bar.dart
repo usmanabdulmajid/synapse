@@ -1,11 +1,11 @@
 library;
 
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
+import '../tokens/color_tokens.dart';
 import '../tokens/glass.dart';
+import '../tokens/ink.dart';
 import '../tokens/motion.dart';
 import '../tokens/scales.dart';
 
@@ -21,8 +21,6 @@ final class GlassNavItem {
 }
 
 const Key navDestinationsKey = Key('glass-nav-destinations');
-
-const bool lensAblated = bool.fromEnvironment('synapse.lens.ablate');
 
 class GlassNavBar extends StatelessWidget {
   const GlassNavBar({
@@ -69,7 +67,7 @@ class GlassNavBar extends StatelessWidget {
                 children: [
                   Flexible(
                     key: navDestinationsKey,
-                    child: _GlassSurface(
+                    child: _NavSurface(
                       clip: _pill,
                       child: Padding(
                         padding: const EdgeInsets.all(SynapseGlass.barPadding),
@@ -94,7 +92,7 @@ class GlassNavBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                  _GlassSurface(
+                  _NavSurface(
                     clip: _round,
 
                     child: Semantics(
@@ -191,7 +189,7 @@ class _NavItemState extends State<_NavItem>
 
   @override
   Widget build(BuildContext context) {
-    final foreground = SynapseGlass.foreground(Theme.of(context).brightness);
+    final foreground = SynapseInk.foreground(Theme.of(context).brightness);
 
     return Semantics(
       container: true,
@@ -280,116 +278,25 @@ class _NavItemState extends State<_NavItem>
   }
 }
 
-class _GlassSurface extends StatelessWidget {
-  const _GlassSurface({required this.clip, required this.child});
+class _NavSurface extends StatelessWidget {
+  const _NavSurface({required this.clip, required this.child});
 
   final BorderRadius clip;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    if (lensAblated) return child;
-
-    final scheme = Theme.of(context).colorScheme;
-
-    return RepaintBoundary(
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            child: ClipPath(
-              clipper: _OutsidePane(radius: clip),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: clip,
-                  boxShadow: [
-                    BoxShadow(
-                      color: SynapseGlass.shadow(scheme),
-                      blurRadius: SynapseGlass.shadowBlur,
-                      offset: const Offset(0, SynapseGlass.shadowOffsetY),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          Stack(
-            children: [
-              Positioned.fill(
-                child: ClipRRect(
-                  borderRadius: clip,
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(
-                      sigmaX: SynapseGlass.blurRadius,
-                      sigmaY: SynapseGlass.blurRadius,
-                    ),
-                    child: SizedBox.expand(),
-                  ),
-                ),
-              ),
-
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: SynapseGlass.fill(scheme).color,
-                    borderRadius: clip,
-                  ),
-                ),
-              ),
-
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: clip,
-                      border: Border.all(
-                        color: SynapseGlass.border(scheme),
-                        width: SynapseGlass.hairline,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: clip,
-                      border: Border(
-                        top: BorderSide(
-                          color: SynapseGlass.highlight(scheme),
-                          width: SynapseGlass.hairline,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              child,
-            ],
-          ),
-        ],
+    final colors = context.synapseColors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: clip,
+        border: Border.all(
+          color: colors.outlineHairline,
+          width: SynapseGlass.hairline,
+        ),
       ),
+      child: ClipRRect(borderRadius: clip, child: child),
     );
   }
-}
-
-class _OutsidePane extends CustomClipper<Path> {
-  const _OutsidePane({required this.radius});
-
-  final BorderRadius radius;
-
-  @override
-  Path getClip(Size size) {
-    final pane = Path()..addRRect(radius.toRRect(Offset.zero & size));
-    final outside = Path()
-      ..addRect((Offset.zero & size).inflate(SynapseGlass.shadowBlur * 3));
-    return Path.combine(PathOperation.difference, outside, pane);
-  }
-
-  @override
-  bool shouldReclip(covariant _OutsidePane oldClipper) =>
-      oldClipper.radius != radius;
 }
