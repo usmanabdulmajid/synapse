@@ -98,8 +98,9 @@ void main() {
       findsOneWidget,
     );
 
-    expect(find.byType(AnswerCitationSummary), findsNothing);
-    expect(find.byType(NoteCard), findsNothing);
+    expect(find.text('Based on information in your notes.'), findsNothing);
+    expect(find.byType(AnswerSourceCard), findsNothing);
+    expect(find.text('Sources'), findsNothing);
 
     llm.emit('under the flowerpot [1].');
     await llm.finish();
@@ -111,6 +112,8 @@ void main() {
       findsOneWidget,
     );
 
-    expect(find.byType(AnswerCitationSummary), findsOneWidget);
+    expect(find.text('Based on information in your notes.'), findsOneWidget);
+    expect(find.byType(AnswerSourceCard), findsOneWidget);
+    expect(find.text('Supports the answer'), findsOneWidget);
   });
 }

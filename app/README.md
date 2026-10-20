@@ -27,9 +27,9 @@ What each level covers, the counts the gate reports and the floors are in the
 ### Golden tests
 
 `test/component_golden_test.dart` records the note card and the citation chip,
-and `test/answer_panel_golden_test.dart` records the answer panel's four states
-the UI must keep distinct — cited, uncited, ungrounded and the refusal — each in
-light and dark. They run in the default `flutter test` as well, not only under
+and `test/answer_panel_golden_test.dart` records the answer panel's five states
+the UI must keep distinct — cited, cited with other retrieved passages, uncited,
+ungrounded and the refusal — each in light and dark. They run in the default `flutter test` as well, not only under
 their tag, so a layout regression fails the ordinary gate. After an intended
 layout change, re-record them:
 

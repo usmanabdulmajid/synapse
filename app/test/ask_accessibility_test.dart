@@ -126,11 +126,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     final label = tester
-        .getSemantics(find.byType(NoteCard))
+        .getSemantics(find.byType(AnswerSourceCard))
         .getSemanticsData()
         .label;
+    expect(label, contains('Move-in day'));
     expect(label, contains('flowerpot'));
     expect(label, contains('Citation 1'));
+    expect(label, contains('Supports the answer'));
 
     handle.dispose();
   });

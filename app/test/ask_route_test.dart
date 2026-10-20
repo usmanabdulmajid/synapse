@@ -91,7 +91,7 @@ void main() {
     expect(find.text('The key is under the flowerpot [1].'), findsOneWidget);
     expect(locationOf(tester), '/ask');
 
-    await tester.tap(find.byType(NoteCard));
+    await tester.tap(find.byType(AnswerSourceCard));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));

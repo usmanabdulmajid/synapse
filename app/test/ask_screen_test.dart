@@ -90,7 +90,7 @@ Future<void> pumpAskScreen(
 }
 
 void main() {
-  testWidgets('a grounded answer shows its citation count', (tester) async {
+  testWidgets('a grounded answer shows its supporting source', (tester) async {
     final database = createTestDatabase();
     addTearDown(database.close);
 
@@ -100,8 +100,14 @@ void main() {
       llm: FixedReplyLlm('Under the flowerpot [1].'),
     );
 
+    expect(find.widgetWithText(AnswerPanel, 'Answer'), findsOneWidget);
+    expect(find.text('Based on information in your notes.'), findsOneWidget);
     expect(find.text('Sources'), findsOneWidget);
+    expect(find.text('1 supporting note'), findsOneWidget);
+    expect(find.text('House'), findsOneWidget);
+    expect(find.text('Note · Saved October 3'), findsOneWidget);
     expect(find.textContaining('flowerpot'), findsWidgets);
+    expect(find.text('Supports the answer'), findsOneWidget);
     expect(find.text('1'), findsWidgets);
 
     expect(find.textContaining('never in the notes searched'), findsNothing);
@@ -182,7 +188,8 @@ void main() {
         llm: FixedReplyLlm('Under the flowerpot [1].'),
       );
 
-      expect(find.byType(AnswerCitationSummary), findsOneWidget);
+      expect(find.text('Based on information in your notes.'), findsOneWidget);
+      expect(find.byType(AnswerSourceCard), findsOneWidget);
       expect(sourcedChips(), findsWidgets);
       expect(find.byType(AnswerUnsourcedNotice), findsNothing);
     });
@@ -200,10 +207,11 @@ void main() {
       );
 
       expect(
-        find.byType(AnswerCitationSummary),
+        find.text('Based on information in your notes.'),
         findsNothing,
         reason: 'an uncited answer was presented with a citation affordance',
       );
+      expect(find.byType(AnswerSourceCard), findsNothing);
       expect(sourcedChips(), findsNothing);
       expect(find.byType(AnswerUnsourcedNotice), findsOneWidget);
     });
@@ -220,7 +228,8 @@ void main() {
         llm: FixedReplyLlm('The key is in the shed [7].'),
       );
 
-      expect(find.byType(AnswerCitationSummary), findsNothing);
+      expect(find.text('Based on information in your notes.'), findsNothing);
+      expect(find.byType(AnswerSourceCard), findsNothing);
       expect(sourcedChips(), findsNothing);
       expect(find.byType(AnswerUnsourcedNotice), findsOneWidget);
     });

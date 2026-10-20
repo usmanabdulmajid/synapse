@@ -6,7 +6,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/scales.dart';
 import 'citation_chip.dart';
-import 'note_card.dart';
 
 enum AnswerVerdict { cited, uncited, ungrounded, refusal }
 
@@ -15,6 +14,8 @@ class AnswerSource {
   const AnswerSource({
     required this.marker,
     required this.title,
+    this.excerpt = '',
+    this.metadata,
     this.subtitle,
     this.onTap,
   });
@@ -23,9 +24,105 @@ class AnswerSource {
 
   final String title;
 
+  final String excerpt;
+
+  final String? metadata;
+
   final String? subtitle;
 
   final VoidCallback? onTap;
+}
+
+class AnswerSourceCard extends StatelessWidget {
+  const AnswerSourceCard({
+    required this.source,
+    this.supportsAnswer = false,
+    super.key,
+  });
+
+  final AnswerSource source;
+
+  final bool supportsAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.synapseColors;
+    final marker = source.marker;
+    final metadata = source.metadata;
+    final subtitle = source.subtitle;
+
+    return MergeSemantics(
+      child: Card(
+        margin: EdgeInsets.zero,
+        elevation: 0,
+        color: colors.surface,
+        surfaceTintColor: colors.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(
+            Radius.circular(SynapseRadius.md),
+          ),
+        ),
+        child: InkWell(
+          onTap: source.onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(SynapseSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        source.title,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    if (marker != null) ...[
+                      const SizedBox(width: SynapseSpacing.sm),
+                      CitationChip(marker: marker),
+                    ],
+                  ],
+                ),
+                if (metadata != null) ...[
+                  const SizedBox(height: SynapseSpacing.xs),
+                  Text(
+                    metadata,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (source.excerpt.isNotEmpty) ...[
+                  const SizedBox(height: SynapseSpacing.md),
+                  Text(source.excerpt, style: theme.textTheme.bodyMedium),
+                ],
+                if (supportsAnswer) ...[
+                  const SizedBox(height: SynapseSpacing.md),
+                  Text(
+                    'Supports the answer',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ] else if (subtitle != null) ...[
+                  const SizedBox(height: SynapseSpacing.md),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class AnswerText extends StatelessWidget {
@@ -36,43 +133,9 @@ class AnswerText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      container: true,
       liveRegion: true,
       child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
-    );
-  }
-}
-
-class AnswerCitationSummary extends StatelessWidget {
-  const AnswerCitationSummary({required this.markers, super.key});
-
-  final List<int> markers;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.synapseColors;
-
-    return MergeSemantics(
-      child: Row(
-        children: [
-          Icon(
-            LucideIcons.badge_check,
-            size: SynapseSizing.glyphSm,
-            color: colors.primary,
-          ),
-          const SizedBox(width: SynapseSpacing.sm),
-          Expanded(
-            child: Text(
-              'Traceable to your notes',
-              style: theme.textTheme.labelSmall,
-            ),
-          ),
-          for (final marker in markers) ...[
-            const SizedBox(width: SynapseSpacing.xs),
-            CitationChip(marker: marker),
-          ],
-        ],
-      ),
     );
   }
 }
@@ -170,10 +233,10 @@ class AnswerPanel extends StatelessWidget {
   const AnswerPanel({
     required this.text,
     required this.verdict,
-    this.citedMarkers = const <int>[],
     this.rejectedMarkers = const <int>[],
     this.sources = const <AnswerSource>[],
     this.isStreaming = false,
+    this.onViewOtherSources,
     super.key,
   });
 
@@ -181,63 +244,103 @@ class AnswerPanel extends StatelessWidget {
 
   final AnswerVerdict verdict;
 
-  final List<int> citedMarkers;
-
   final List<int> rejectedMarkers;
 
   final List<AnswerSource> sources;
 
   final bool isStreaming;
 
+  final VoidCallback? onViewOtherSources;
+
   bool get isSourced => verdict == AnswerVerdict.cited && !isStreaming;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = context.synapseColors;
+    final cited = <AnswerSource>[
+      for (final source in sources)
+        if (source.marker != null) source,
+    ];
+    final answer = text.isEmpty && isStreaming ? 'Thinking…' : text;
 
     if (verdict == AnswerVerdict.refusal && !isStreaming) {
-      return const AnswerRefusalNotice();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Answer', style: theme.textTheme.titleMedium),
+          const SizedBox(height: SynapseSpacing.sm),
+          const AnswerRefusalNotice(),
+        ],
+      );
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(SynapseSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AnswerText(
-                  text: text.isEmpty && isStreaming ? 'Thinking…' : text,
-                ),
-                if (isStreaming) ...[
-                  const SizedBox(height: SynapseSpacing.md),
-                  const LinearProgressIndicator(),
-                ] else if (isSourced) ...[
-                  const SizedBox(height: SynapseSpacing.md),
-                  AnswerCitationSummary(markers: citedMarkers),
-                ] else if (verdict == AnswerVerdict.uncited ||
-                    verdict == AnswerVerdict.ungrounded) ...[
-                  const SizedBox(height: SynapseSpacing.md),
-                  AnswerUnsourcedNotice(rejectedMarkers: rejectedMarkers),
-                ],
-              ],
+        Text('Answer', style: theme.textTheme.titleMedium),
+        const SizedBox(height: SynapseSpacing.sm),
+        AnswerText(text: answer),
+        if (isStreaming) ...[
+          const SizedBox(height: SynapseSpacing.md),
+          const LinearProgressIndicator(),
+        ] else if (isSourced) ...[
+          const SizedBox(height: SynapseSpacing.sm),
+          Text(
+            'Based on information in your notes.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
             ),
           ),
-        ),
-
-        if (isSourced && sources.isNotEmpty) ...[
+        ] else ...[
+          const SizedBox(height: SynapseSpacing.md),
+          AnswerUnsourcedNotice(rejectedMarkers: rejectedMarkers),
+        ],
+        if (!isStreaming) ...[
           const SizedBox(height: SynapseSpacing.xl),
           Text('Sources', style: theme.textTheme.titleSmall),
           const SizedBox(height: SynapseSpacing.sm),
-          for (final source in sources)
-            NoteCard(
-              citation: CitationChip(marker: source.marker),
-              title: source.title,
-              subtitle: source.subtitle,
-              onTap: source.onTap,
+          if (!isSourced || cited.isEmpty)
+            Text(
+              'No supporting notes were cited by this answer.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            )
+          else ...[
+            Text(
+              '${cited.length} supporting note${cited.length == 1 ? '' : 's'}',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
+            const SizedBox(height: SynapseSpacing.md),
+            for (var index = 0; index < cited.length; index++) ...[
+              if (index > 0) const SizedBox(height: SynapseSpacing.md),
+              AnswerSourceCard(source: cited[index], supportsAnswer: true),
+            ],
+          ],
+          if (onViewOtherSources != null) ...[
+            const SizedBox(height: SynapseSpacing.xl),
+            Text('Retrieval transparency', style: theme.textTheme.titleSmall),
+            const SizedBox(height: SynapseSpacing.sm),
+            Text(
+              "Other notes were considered but weren't used to support this "
+              'answer.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: SynapseSpacing.sm),
+            TextButton(
+              onPressed: onViewOtherSources,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, SynapseSizing.tapTargetMin),
+                alignment: AlignmentDirectional.centerStart,
+              ),
+              child: const Text('View other retrieved notes'),
+            ),
+          ],
         ],
       ],
     );

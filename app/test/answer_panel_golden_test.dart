@@ -28,17 +28,35 @@ final List<_State> _states = [
     AnswerPanel(
       text: 'The spare key is under the flowerpot [1].',
       verdict: AnswerVerdict.cited,
-      citedMarkers: const [1],
       sources: const [
         AnswerSource(
           marker: 1,
-          title: _passage,
-          subtitle: 'matched on keywords',
+          title: 'Move-in day',
+          excerpt: _passage,
+          metadata: 'Note · Saved October 3',
+          subtitle: 'Matched on keywords',
         ),
       ],
     ),
-
-    const Size(400, 460),
+    const Size(400, 520),
+  ),
+  _State(
+    'cited_with_other',
+    AnswerPanel(
+      text: 'The spare key is under the flowerpot [1].',
+      verdict: AnswerVerdict.cited,
+      sources: const [
+        AnswerSource(
+          marker: 1,
+          title: 'Move-in day',
+          excerpt: _passage,
+          metadata: 'Note · Saved October 3',
+          subtitle: 'Matched on keywords',
+        ),
+      ],
+      onViewOtherSources: _noop,
+    ),
+    const Size(400, 720),
   ),
   _State(
     'uncited',
@@ -46,7 +64,7 @@ final List<_State> _states = [
       text: 'The key is somewhere in the house, I think.',
       verdict: AnswerVerdict.uncited,
     ),
-    const Size(400, 200),
+    const Size(400, 260),
   ),
   _State(
     'ungrounded',
@@ -55,14 +73,16 @@ final List<_State> _states = [
       verdict: AnswerVerdict.ungrounded,
       rejectedMarkers: [7],
     ),
-    const Size(400, 240),
+    const Size(400, 300),
   ),
   _State(
     'not_in_notes',
     const AnswerPanel(text: notInNotesSentinel, verdict: AnswerVerdict.refusal),
-    const Size(400, 160),
+    const Size(400, 220),
   ),
 ];
+
+void _noop() {}
 
 void main() {
   setUpAll(() async {

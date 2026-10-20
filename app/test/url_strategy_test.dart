@@ -15,12 +15,20 @@ void main() {
         'Related notes',
       );
       expect(const AskDestination().displayTitle, 'Ask');
+      expect(
+        const OtherRetrievedNotesDestination().displayTitle,
+        'Other Retrieved Notes',
+      );
       expect(const SettingsDestination().displayTitle, 'Settings');
     });
 
     test('the browser tab title names the app as well as the screen', () {
       expect(pageTitleFor(const NotesListDestination()), 'Notes · Synapse');
       expect(pageTitleFor(const AskDestination()), 'Ask · Synapse');
+      expect(
+        pageTitleFor(const OtherRetrievedNotesDestination()),
+        'Other Retrieved Notes · Synapse',
+      );
       expect(pageTitleFor(const SettingsDestination()), 'Settings · Synapse');
       expect(
         pageTitleFor(const NoteDestination(id: 'house')),

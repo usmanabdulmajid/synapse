@@ -17,36 +17,64 @@ Finder numberedChips() => find.byWidgetPredicate(
   description: 'a numbered CitationChip',
 );
 
-Finder uncitedChips() => find.byWidgetPredicate(
-  (widget) => widget is CitationChip && widget.marker == null,
-  description: 'an uncited CitationChip',
-);
-
-AnswerSource source({int? marker = 1}) => AnswerSource(
-  marker: marker,
-  title: 'The spare key is under the third flowerpot.',
-  subtitle: 'matched on keywords',
-);
+AnswerSource source({int? marker = 1, String title = 'Move-in day'}) =>
+    AnswerSource(
+      marker: marker,
+      title: title,
+      excerpt: 'The spare key is under the third flowerpot.',
+      metadata: 'Note · Saved October 12',
+      subtitle: 'Matched on keywords',
+    );
 
 void main() {
-  testWidgets('a cited answer is presented as sourced', (tester) async {
+  testWidgets('a cited answer shows its answer, subtitle, count and card', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       hosted(
         AnswerPanel(
           text: 'The spare key is under the flowerpot [1].',
           verdict: AnswerVerdict.cited,
-          citedMarkers: const [1],
           sources: [source()],
         ),
       ),
     );
 
-    expect(find.byType(AnswerCitationSummary), findsOneWidget);
-    expect(numberedChips(), findsWidgets);
-
+    expect(find.widgetWithText(AnswerPanel, 'Answer'), findsOneWidget);
+    expect(
+      find.text('The spare key is under the flowerpot [1].'),
+      findsOneWidget,
+    );
+    expect(find.text('Based on information in your notes.'), findsOneWidget);
+    expect(find.text('Sources'), findsOneWidget);
+    expect(find.text('1 supporting note'), findsOneWidget);
+    expect(find.byType(AnswerSourceCard), findsOneWidget);
+    expect(find.text('Supports the answer'), findsOneWidget);
+    expect(numberedChips(), findsOneWidget);
     expect(find.byType(AnswerUnsourcedNotice), findsNothing);
+  });
 
-    expect(find.byType(NoteCard), findsOneWidget);
+  testWidgets('two cited passages produce two cards and a plural count', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      hosted(
+        AnswerPanel(
+          text:
+              'The key is under the flowerpot [1] and the shed key is in the '
+              'tin [2].',
+          verdict: AnswerVerdict.cited,
+          sources: [
+            source(),
+            source(marker: 2, title: 'Shed notes'),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.text('2 supporting notes'), findsOneWidget);
+    expect(find.byType(AnswerSourceCard), findsNWidgets(2));
+    expect(find.text('Supports the answer'), findsNWidgets(2));
   });
 
   testWidgets('an uncited answer is never presented as sourced', (
@@ -63,14 +91,15 @@ void main() {
       ),
     );
 
-    expect(find.byType(AnswerCitationSummary), findsNothing);
-    expect(
-      numberedChips(),
-      findsNothing,
-      reason: 'an uncited answer rendered with a numbered citation marker',
-    );
-
+    expect(find.text('Based on information in your notes.'), findsNothing);
+    expect(find.byType(AnswerSourceCard), findsNothing);
+    expect(numberedChips(), findsNothing);
     expect(find.byType(AnswerUnsourcedNotice), findsOneWidget);
+    expect(find.text('Sources'), findsOneWidget);
+    expect(
+      find.text('No supporting notes were cited by this answer.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an ungrounded answer is never presented as sourced', (
@@ -87,12 +116,9 @@ void main() {
       ),
     );
 
-    expect(find.byType(AnswerCitationSummary), findsNothing);
-    expect(
-      numberedChips(),
-      findsNothing,
-      reason: 'a hallucinated citation was rendered as a real one',
-    );
+    expect(find.text('Based on information in your notes.'), findsNothing);
+    expect(find.byType(AnswerSourceCard), findsNothing);
+    expect(numberedChips(), findsNothing);
     expect(find.byType(AnswerUnsourcedNotice), findsOneWidget);
 
     expect(find.textContaining('[7]'), findsWidgets);
@@ -110,10 +136,10 @@ void main() {
       ),
     );
 
+    expect(find.widgetWithText(AnswerPanel, 'Answer'), findsOneWidget);
     expect(find.byType(AnswerRefusalNotice), findsOneWidget);
-
     expect(find.text(notInNotesSentinel), findsNothing);
-    expect(find.byType(AnswerCitationSummary), findsNothing);
+    expect(find.text('Sources'), findsNothing);
     expect(find.byType(AnswerUnsourcedNotice), findsNothing);
   });
 
@@ -132,13 +158,14 @@ void main() {
     );
 
     expect(find.text('The spare key is '), findsOneWidget);
-
-    expect(find.byType(AnswerCitationSummary), findsNothing);
+    expect(find.text('Based on information in your notes.'), findsNothing);
+    expect(find.byType(AnswerSourceCard), findsNothing);
     expect(numberedChips(), findsNothing);
-    expect(find.byType(NoteCard), findsNothing);
+    expect(find.text('Sources'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
   });
 
-  testWidgets('an untraceable answer shows no source cards at all', (
+  testWidgets('an uncited candidate is never drawn as a source card', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -151,7 +178,51 @@ void main() {
       ),
     );
 
-    expect(find.byType(NoteCard), findsNothing);
-    expect(uncitedChips(), findsNothing);
+    expect(find.byType(AnswerSourceCard), findsNothing);
+    expect(numberedChips(), findsNothing);
+  });
+
+  testWidgets('retrieval transparency appears only when there is an action', (
+    tester,
+  ) async {
+    var opened = 0;
+    await tester.pumpWidget(
+      hosted(
+        AnswerPanel(
+          text: 'The spare key is under the flowerpot [1].',
+          verdict: AnswerVerdict.cited,
+          sources: [source()],
+          onViewOtherSources: () => opened++,
+        ),
+      ),
+    );
+
+    expect(find.text('Retrieval transparency'), findsOneWidget);
+    expect(
+      find.text(
+        "Other notes were considered but weren't used to support this answer.",
+      ),
+      findsOneWidget,
+    );
+    final action = find.text('View other retrieved notes');
+    expect(action, findsOneWidget);
+
+    await tester.tap(action);
+    expect(opened, 1);
+  });
+
+  testWidgets('no action means no retrieval section', (tester) async {
+    await tester.pumpWidget(
+      hosted(
+        AnswerPanel(
+          text: 'The spare key is under the flowerpot [1].',
+          verdict: AnswerVerdict.cited,
+          sources: [source()],
+        ),
+      ),
+    );
+
+    expect(find.text('Retrieval transparency'), findsNothing);
+    expect(find.text('View other retrieved notes'), findsNothing);
   });
 }

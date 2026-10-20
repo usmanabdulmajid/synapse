@@ -7,9 +7,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/destinations.dart';
 import '../../design/design.dart';
-import '../../domain/entities.dart';
 import '../../injection.dart';
+import '../notebook/notes_providers.dart';
 import 'ask_providers.dart';
+import 'ask_sources.dart';
 
 class AskScreen extends ConsumerStatefulWidget {
   const AskScreen({super.key});
@@ -30,6 +31,9 @@ class _AskScreenState extends ConsumerState<AskScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(askProvider);
+    final notes = ref.watch(notesProvider).value;
+    final cited = citedSources(state, notes);
+    final other = uncitedSources(state, notes);
 
     return Column(
       children: [
@@ -75,12 +79,21 @@ class _AskScreenState extends ConsumerState<AskScreen> {
                     AnswerPanel(
                       text: state.answerText,
                       verdict: state.verdict,
-                      citedMarkers: [
-                        for (final citation in state.citations) citation.marker,
-                      ],
                       rejectedMarkers: state.rejectedMarkers,
-                      sources: _sourcesFor(state),
+                      sources: [
+                        for (final source in cited)
+                          source.toAnswerSource(
+                            onTap: source.note == null
+                                ? null
+                                : () => _open(source),
+                          ),
+                      ],
                       isStreaming: state.isStreaming,
+                      onViewOtherSources: state.isStreaming || other.isEmpty
+                          ? null
+                          : () => context.push(
+                              const OtherRetrievedNotesDestination().location,
+                            ),
                     ),
                   ],
                 ),
@@ -89,30 +102,8 @@ class _AskScreenState extends ConsumerState<AskScreen> {
     );
   }
 
-  List<AnswerSource> _sourcesFor(AskState state) {
-    final sources = <AnswerSource>[];
-    for (final passage in state.sources) {
-      final citations = state.citations.where(
-        (citation) => citation.chunkId == passage.chunkId,
-      );
-      final marker = citations.isEmpty ? null : citations.first.marker;
-      sources.add(
-        AnswerSource(
-          marker: marker,
-          title: passage.text,
-          subtitle: 'matched on ${passage.matchReason}',
-          onTap: marker == null ? null : () => _open(passage),
-        ),
-      );
-    }
-    return sources;
-  }
-
-  void _open(RetrievedPassage passage) {
-    context.go(
-      '${NoteDestination(id: passage.noteId).location}'
-      '?start=${passage.start}&end=${passage.end}',
-    );
+  void _open(AskSource source) {
+    context.go(source.location);
   }
 
   void _ask(String question) {

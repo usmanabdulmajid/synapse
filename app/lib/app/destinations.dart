@@ -110,6 +110,25 @@ class AskDestination extends Destination {
   String toString() => 'AskDestination()';
 }
 
+class OtherRetrievedNotesDestination extends Destination {
+  const OtherRetrievedNotesDestination();
+
+  @override
+  String get location => '/ask/other';
+
+  @override
+  String get displayTitle => 'Other Retrieved Notes';
+
+  @override
+  bool operator ==(Object other) => other is OtherRetrievedNotesDestination;
+
+  @override
+  int get hashCode => (OtherRetrievedNotesDestination).hashCode;
+
+  @override
+  String toString() => 'OtherRetrievedNotesDestination()';
+}
+
 class SettingsDestination extends Destination {
   const SettingsDestination();
 
@@ -181,6 +200,7 @@ class RouteResolver {
 
       ['notes', final id, 'related'] => RelatedNotesDestination(noteId: id),
       ['notes', final id] => NoteDestination(id: id),
+      ['ask', 'other'] => const OtherRetrievedNotesDestination(),
       ['ask'] => const AskDestination(),
       ['settings'] => const SettingsDestination(),
       _ => defaultDestination,
@@ -191,7 +211,12 @@ class RouteResolver {
 
   BackOutcome back(String location, {required bool canPop}) {
     if (canPop) return const PopBack();
-    if (resolve(location) == defaultDestination) return const LeaveApp();
+    final destination = resolve(location);
+
+    if (destination is OtherRetrievedNotesDestination) {
+      return const GoBack(AskDestination());
+    }
+    if (destination == defaultDestination) return const LeaveApp();
     return const GoBack(defaultDestination);
   }
 }

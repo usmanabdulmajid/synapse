@@ -33,6 +33,10 @@ void main() {
         const NoteDestination(id: 'house'),
       );
       expect(resolver.resolve('/ask'), const AskDestination());
+      expect(
+        resolver.resolve('/ask/other'),
+        const OtherRetrievedNotesDestination(),
+      );
       expect(resolver.resolve('/settings'), const SettingsDestination());
 
       expect(resolver.resolve('/notes/house/extra'), defaultDestination);
@@ -40,6 +44,10 @@ void main() {
 
     test('ask is addressable', () {
       expect(resolver.resolve('/ask'), const AskDestination());
+      expect(
+        resolver.resolve('/ask/other'),
+        const OtherRetrievedNotesDestination(),
+      );
     });
 
     test('settings is addressable', () {
@@ -84,6 +92,7 @@ void main() {
         '/notes/house/related',
       );
       expect(const AskDestination().location, '/ask');
+      expect(const OtherRetrievedNotesDestination().location, '/ask/other');
       expect(const SettingsDestination().location, '/settings');
     });
 
@@ -109,6 +118,7 @@ void main() {
         RelatedNotesDestination(noteId: 'house'),
         RelatedNotesDestination(noteId: 'a b'),
         AskDestination(),
+        OtherRetrievedNotesDestination(),
         SettingsDestination(),
       ];
       for (final destination in destinations) {
@@ -122,6 +132,7 @@ void main() {
       expect(resolver.isKnown('/notes/house'), isTrue);
 
       expect(resolver.isKnown('/notes/house/related'), isTrue);
+      expect(resolver.isKnown('/ask/other'), isTrue);
       expect(resolver.isKnown('/does-not-exist'), isFalse);
     });
 
@@ -157,6 +168,13 @@ void main() {
       expect(
         resolver.back('/settings', canPop: false),
         const GoBack(NotesListDestination()),
+      );
+    });
+
+    test('the other retrieved notes go back to the answer, not the list', () {
+      expect(
+        resolver.back('/ask/other', canPop: false),
+        const GoBack(AskDestination()),
       );
     });
 

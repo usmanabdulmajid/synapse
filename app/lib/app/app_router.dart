@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../presentation/ask/ask_screen.dart';
+import '../presentation/ask/other_retrieved_notes_screen.dart';
 import '../presentation/editor/note_editor_screen.dart';
 import '../presentation/notebook/related_notes_screen.dart';
 import '../presentation/notes/notes_screen.dart';
@@ -63,6 +64,12 @@ SynapseRouter createAppRouter({String? initialLocation}) {
             ],
           ),
         ],
+      ),
+
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/ask/other',
+        builder: (context, state) => const OtherRetrievedNotesScreen(),
       ),
 
       GoRoute(
