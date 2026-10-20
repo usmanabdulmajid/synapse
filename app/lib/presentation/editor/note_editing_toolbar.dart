@@ -14,6 +14,7 @@ const Key notePaperKey = Key('note-paper');
 class NoteEditingToolbar extends StatelessWidget {
   const NoteEditingToolbar({
     required this.controller,
+    required this.tone,
     required this.onBold,
     required this.onItalic,
     required this.onCode,
@@ -28,6 +29,8 @@ class NoteEditingToolbar extends StatelessWidget {
   });
 
   final quill.QuillController? controller;
+
+  final SynapsePaperTone tone;
 
   final VoidCallback onBold;
 
@@ -65,7 +68,7 @@ class NoteEditingToolbar extends StatelessWidget {
             height: SynapseSizing.toolbarHeight,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: colors.canvas,
+                color: tone.paper,
                 border: Border(top: BorderSide(color: colors.outlineHairline)),
               ),
 
@@ -83,59 +86,69 @@ class NoteEditingToolbar extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           _ToolbarKey(
+                            ink: tone.ink,
                             icon: LucideIcons.bold,
                             name: boldLabel,
                             active: state.bold,
                             onPressed: onBold,
                           ),
                           _ToolbarKey(
+                            ink: tone.ink,
                             icon: LucideIcons.italic,
                             name: italicLabel,
                             active: state.italic,
                             onPressed: onItalic,
                           ),
                           _ToolbarKey(
+                            ink: tone.ink,
                             icon: LucideIcons.code,
                             name: codeLabel,
                             active: state.code,
                             onPressed: onCode,
                           ),
                           _ToolbarKey(
+                            ink: tone.ink,
                             icon: LucideIcons.heading_2,
                             name: headingLabel,
                             active: state.heading,
                             onPressed: onHeading,
                           ),
                           _ToolbarKey(
+                            ink: tone.ink,
                             icon: LucideIcons.list,
                             name: bulletedListLabel,
                             active: state.bulletedList,
                             onPressed: onBulletedList,
                           ),
                           _ToolbarKey(
+                            ink: tone.ink,
                             icon: LucideIcons.list_ordered,
                             name: numberedListLabel,
                             active: state.numberedList,
                             onPressed: onNumberedList,
                           ),
                           _ToolbarKey(
+                            ink: tone.ink,
                             icon: LucideIcons.list_checks,
                             name: checklistLabel,
                             active: state.checklist,
                             onPressed: onChecklist,
                           ),
                           _ToolbarKey(
+                            ink: tone.ink,
                             icon: LucideIcons.image,
                             name: imageLabel,
                             onPressed: onImage,
                           ),
                           _ToolbarKey(
+                            ink: tone.ink,
                             icon: LucideIcons.tag,
                             name: tagsLabel,
                             onPressed: onTags,
                           ),
 
                           _ToolbarKey(
+                            ink: tone.ink,
                             key: notePaperKey,
                             gradient: _paperKeyGradient,
                             name: paperLabel,
@@ -252,6 +265,7 @@ class _ToolbarKey extends StatelessWidget {
   const _ToolbarKey({
     required this.name,
     required this.onPressed,
+    required this.ink,
     this.icon,
     this.gradient,
     this.active = false,
@@ -266,6 +280,8 @@ class _ToolbarKey extends StatelessWidget {
   final Gradient? gradient;
 
   final String name;
+
+  final Color ink;
 
   final VoidCallback onPressed;
 
@@ -300,11 +316,7 @@ class _ToolbarKey extends StatelessWidget {
             isSelected: active,
             icon: icon == null
                 ? const SizedBox.shrink()
-                : Icon(
-                    icon,
-                    size: SynapseSizing.glyphMd,
-                    color: colors.onSurfaceVariant,
-                  ),
+                : Icon(icon, size: SynapseSizing.glyphMd, color: ink),
             selectedIcon: icon == null
                 ? const SizedBox.shrink()
                 : Icon(

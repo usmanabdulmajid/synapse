@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -192,14 +193,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   Future<void> _load() async {
-    if (NoteEditorScreen.isNew(widget.noteId)) {
+    final noteId = widget.noteId;
+    if (NoteEditorScreen.isNew(noteId)) {
       await _create();
       return;
     }
-    final result = await ref
-        .read(noteRepositoryProvider)
-        .getNote(widget.noteId);
-    if (!mounted) return;
+    final result = await ref.read(noteRepositoryProvider).getNote(noteId);
+    if (!mounted || widget.noteId != noteId) return;
 
     if (result.failureOrNull case final NoteNotFoundFailure _) {
       setState(() => _state = _LoadState.missing);
@@ -218,8 +218,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   Future<void> _create() async {
+    final noteId = widget.noteId;
     final note = await ref.read(notesProvider.notifier).createNote();
-    if (!mounted) return;
+    if (!mounted || widget.noteId != noteId) return;
 
     context.pushReplacement(NoteDestination(id: note.id).location);
   }
@@ -411,8 +412,21 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tone = _state == _LoadState.ready
+        ? _paper
+        : SynapsePaperTone.fallback;
     return Scaffold(
+      backgroundColor: tone.paper,
       appBar: AppBar(
+        backgroundColor: tone.paper,
+        foregroundColor: tone.ink,
+        surfaceTintColor: tone.paper,
+        systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
+          statusBarColor: tone.paper,
+          systemNavigationBarColor: tone.paper,
+          systemNavigationBarIconBrightness: Brightness.dark,
+        ),
+
         leading: Center(
           child: SizedBox(
             width: SynapseSizing.tapTargetMin,
@@ -454,21 +468,24 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       ),
       body: switch (_state) {
         _LoadState.loading => const Center(child: CircularProgressIndicator()),
-        _LoadState.missing => const _EditorMessage(
+        _LoadState.missing => _EditorMessage(
           icon: LucideIcons.search_x,
           title: 'Note not found',
           message:
               'This note is not in your notebook. It may have been deleted, or '
               'the link may be out of date.',
+          ink: tone.ink,
         ),
         _LoadState.failed => _EditorMessage(
           icon: LucideIcons.circle_alert,
           title: 'Something went wrong',
           message: _failureMessage,
+          ink: tone.ink,
         ),
         _LoadState.ready => _EditorBody(
           key: _bodyStateKey,
           noteId: widget.noteId,
+          tone: tone,
           title: _title,
           body: _body,
           editorBody: _editorBody,
@@ -491,16 +508,18 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   void _openTagPicker() => showNoteTagPicker(context, widget.noteId);
 
   Future<void> _openPaperPicker() async {
+    final noteId = widget.noteId;
+
     final body = _bodyStateKey.currentState;
     final selection = body?.captureSelection();
     final tone = await showNoteColorPicker(context, selected: _paper);
-    if (!mounted) return;
+    if (!mounted || widget.noteId != noteId) return;
     if (tone != null) _setPaper(tone);
     _bodyStateKey.currentState?.restoreEditingContext(selection);
   }
 
   void _setPaper(SynapsePaperTone tone) {
-    _paper = tone;
+    setState(() => _paper = tone);
     _scheduleSave();
   }
 }
@@ -509,6 +528,7 @@ class _EditorBody extends ConsumerStatefulWidget {
   const _EditorBody({
     super.key,
     required this.noteId,
+    required this.tone,
     required this.title,
     required this.body,
     required this.onTags,
@@ -523,6 +543,8 @@ class _EditorBody extends ConsumerStatefulWidget {
   });
 
   final String noteId;
+
+  final SynapsePaperTone tone;
 
   final TextEditingController title;
   final TextEditingController body;
@@ -759,47 +781,63 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = context.synapseColors;
+    final tone = widget.tone;
+    final ink = tone.ink;
 
-    final bodyStyle = SynapseNoteType.body(theme)
-        .copyWith(color: colors.onSurfaceVariant);
+    final bodyStyle = SynapseNoteType.body(theme).copyWith(color: ink);
 
-    return Column(
-      children: [
-        Expanded(child: _page(context, bodyStyle)),
-        KeyedSubtree(
-          key: _stripKey,
-          child: _EditorBottomStrip(noteId: widget.noteId),
+    return TextSelectionTheme(
+      data: TextSelectionThemeData(
+        cursorColor: ink,
+        selectionColor: ink.withValues(alpha: SynapsePaperTone.selectionWash),
+        selectionHandleColor: ink,
+      ),
+      child: ColoredBox(
+        color: tone.paper,
+        child: Column(
+          children: [
+            Expanded(child: _page(context, bodyStyle, tone)),
+            KeyedSubtree(
+              key: _stripKey,
+              child: _EditorBottomStrip(noteId: widget.noteId, tone: tone),
+            ),
+            if (_showsToolbar)
+              NoteEditingToolbar(
+                key: _toolbarKey,
+                tone: tone,
+
+                controller: switch (editorBody) {
+                  final RichTextBody rich => rich.controller,
+                  _ => null,
+                },
+
+                onBold: () => _toggleInline(quill.Attribute.bold),
+                onItalic: () => _toggleInline(quill.Attribute.italic),
+                onCode: () => _toggleInline(quill.Attribute.inlineCode),
+                onHeading: _toggleHeadingAtCaret,
+                onBulletedList: () => _shapeSelection(BlockMarker.bulleted),
+                onNumberedList: () => _shapeSelection(BlockMarker.numbered),
+                onChecklist: _toggleChecklist,
+                onImage: _attachImage,
+
+                onTags: widget.onTags,
+
+                onPaper: widget.onPaper,
+              ),
+          ],
         ),
-        if (_showsToolbar)
-          NoteEditingToolbar(
-            key: _toolbarKey,
-
-            controller: switch (editorBody) {
-              final RichTextBody rich => rich.controller,
-              _ => null,
-            },
-
-            onBold: () => _toggleInline(quill.Attribute.bold),
-            onItalic: () => _toggleInline(quill.Attribute.italic),
-            onCode: () => _toggleInline(quill.Attribute.inlineCode),
-            onHeading: _toggleHeadingAtCaret,
-            onBulletedList: () => _shapeSelection(BlockMarker.bulleted),
-            onNumberedList: () => _shapeSelection(BlockMarker.numbered),
-            onChecklist: _toggleChecklist,
-            onImage: _attachImage,
-
-            onTags: widget.onTags,
-
-            onPaper: widget.onPaper,
-          ),
-      ],
+      ),
     );
   }
 
-  Widget _page(BuildContext context, TextStyle? bodyStyle) {
+  Widget _page(
+    BuildContext context,
+    TextStyle? bodyStyle,
+    SynapsePaperTone tone,
+  ) {
     final reading = this.reading;
     final theme = Theme.of(context);
+    final ink = tone.ink;
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.lg),
       child: Column(
@@ -816,18 +854,24 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
                 ? Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Text.rich(
-                      renderedInline(widget.title.text, _titleStyle(theme)),
+                      renderedInline(
+                        widget.title.text,
+                        _titleStyle(theme, ink),
+                      ),
                     ),
                   )
                 : TextField(
                     controller: widget.title,
 
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'Title',
                       labelText: 'Note title',
+                      hintStyle: TextStyle(color: ink),
+                      labelStyle: TextStyle(color: ink),
+                      floatingLabelStyle: TextStyle(color: ink),
                       border: InputBorder.none,
                     ),
-                    style: _titleStyle(theme),
+                    style: _titleStyle(theme, ink),
                   ),
           ),
           const SizedBox(height: SynapseSpacing.sm),
@@ -836,7 +880,7 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
               padding: const EdgeInsets.only(bottom: SynapseSpacing.sm),
               child: Text(
                 'Opened at the cited passage.',
-                style: theme.textTheme.labelSmall,
+                style: theme.textTheme.labelSmall?.copyWith(color: ink),
               ),
             ),
 
@@ -846,7 +890,7 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
               minHeight: SynapseSizing.tapTargetMin,
             ),
             child: reading
-                ? _RenderedNote(body: widget.body.text)
+                ? _RenderedNote(body: widget.body.text, ink: ink)
                 : switch (editorBody) {
                     final RichTextBody body => _RichBodyEditor(
                       noteId: widget.noteId,
@@ -864,9 +908,12 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
                       focusNode: _bodyFocus,
                       maxLines: null,
                       keyboardType: TextInputType.multiline,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'Write a note…',
                         labelText: 'Note body',
+                        hintStyle: TextStyle(color: ink),
+                        labelStyle: TextStyle(color: ink),
+                        floatingLabelStyle: TextStyle(color: ink),
                         border: InputBorder.none,
                       ),
                       style: bodyStyle,
@@ -898,8 +945,10 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     );
   }
 
-  TextStyle? _titleStyle(ThemeData theme) =>
-      theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700);
+  TextStyle? _titleStyle(ThemeData theme, Color ink) => theme
+      .textTheme
+      .headlineSmall
+      ?.copyWith(fontWeight: FontWeight.w700, color: ink);
 
   void _shapeSelection(BlockMarker marker, [TextSelection? at]) {
     final editorBody = this.editorBody;
@@ -1078,28 +1127,31 @@ class _RichBodyEditor extends StatelessWidget {
       textField: true,
 
       onTap: focusNode.requestFocus,
-      child: quill.QuillEditor.basic(
-        controller: controller,
-        focusNode: focusNode,
-        scrollController: scrollController,
-        config: quill.QuillEditorConfig(
-          scrollable: false,
-          expands: false,
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: style?.color),
+        child: quill.QuillEditor.basic(
+          controller: controller,
+          focusNode: focusNode,
+          scrollController: scrollController,
+          config: quill.QuillEditorConfig(
+            scrollable: false,
+            expands: false,
 
-          enableSelectionToolbar: false,
+            enableSelectionToolbar: false,
 
-          embedBuilders: [
-            InlineImageEmbedBuilder(noteId: noteId, onRemove: onRemoveMarker),
-          ],
-          placeholder: 'Write a note…',
-          padding: EdgeInsets.zero,
-          customStyles: quill.DefaultStyles(
-            paragraph: quill.DefaultTextBlockStyle(
-              style ?? const TextStyle(),
-              const quill.HorizontalSpacing(0, 0),
-              const quill.VerticalSpacing(0, 0),
-              const quill.VerticalSpacing(0, 0),
-              null,
+            embedBuilders: [
+              InlineImageEmbedBuilder(noteId: noteId, onRemove: onRemoveMarker),
+            ],
+            placeholder: 'Write a note…',
+            padding: EdgeInsets.zero,
+            customStyles: quill.DefaultStyles(
+              paragraph: quill.DefaultTextBlockStyle(
+                style ?? const TextStyle(),
+                const quill.HorizontalSpacing(0, 0),
+                const quill.VerticalSpacing(0, 0),
+                const quill.VerticalSpacing(0, 0),
+                null,
+              ),
             ),
           ),
         ),
@@ -1109,19 +1161,25 @@ class _RichBodyEditor extends StatelessWidget {
 }
 
 class _RenderedNote extends StatelessWidget {
-  const _RenderedNote({required this.body});
+  const _RenderedNote({required this.body, required this.ink});
 
   final String body;
 
+  final Color ink;
+
   @override
   Widget build(BuildContext context) {
-    final rendered = renderedBody(body);
+    final rendered = renderedBody(body, ink: ink);
     return SingleChildScrollView(
       child: Align(
         alignment: AlignmentDirectional.topStart,
         child:
             rendered ??
-            Text(body, style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              body,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: ink),
+            ),
       ),
     );
   }
@@ -1150,34 +1208,35 @@ class _EditorMessage extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.message,
+    required this.ink,
   });
 
   final IconData icon;
   final String title;
   final String message;
 
+  final Color ink;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = context.synapseColors;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.huge),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: SynapseSizing.glyphLg,
-              color: colors.onSurfaceVariant,
-            ),
+            Icon(icon, size: SynapseSizing.glyphLg, color: ink),
             const SizedBox(height: SynapseSpacing.lg),
-            Text(title, style: theme.textTheme.titleMedium),
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(color: ink),
+            ),
             const SizedBox(height: SynapseSpacing.sm),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall,
+              style: theme.textTheme.bodySmall?.copyWith(color: ink),
             ),
           ],
         ),
@@ -1194,24 +1253,28 @@ bool _hasRelatedNotes(WidgetRef ref, String noteId) {
 }
 
 class _TagCount extends StatelessWidget {
-  const _TagCount({required this.count});
+  const _TagCount({required this.count, required this.ink});
 
   final int count;
+
+  final Color ink;
 
   @override
   Widget build(BuildContext context) {
     if (count == 0) return const SizedBox.shrink();
     return Text(
       '$count tag${count == 1 ? '' : 's'}',
-      style: Theme.of(context).textTheme.labelSmall,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(color: ink),
     );
   }
 }
 
 class _SeeRelatedNotesButton extends StatelessWidget {
-  const _SeeRelatedNotesButton({required this.noteId});
+  const _SeeRelatedNotesButton({required this.noteId, required this.ink});
 
   final String noteId;
+
+  final Color ink;
 
   @override
   Widget build(BuildContext context) {
@@ -1224,7 +1287,7 @@ class _SeeRelatedNotesButton extends StatelessWidget {
         minimumSize: const Size(0, SynapseSizing.tapTargetMin),
         alignment: AlignmentDirectional.centerStart,
 
-        foregroundColor: SynapseInk.foreground(Theme.of(context).brightness),
+        foregroundColor: ink,
       ),
       child: const Text('See related notes'),
     );
@@ -1232,9 +1295,11 @@ class _SeeRelatedNotesButton extends StatelessWidget {
 }
 
 class _EditorBottomStrip extends ConsumerWidget {
-  const _EditorBottomStrip({required this.noteId});
+  const _EditorBottomStrip({required this.noteId, required this.tone});
 
   final String noteId;
+
+  final SynapsePaperTone tone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1249,7 +1314,7 @@ class _EditorBottomStrip extends ConsumerWidget {
     return ColoredBox(
       key: noteEditorBottomStrip,
 
-      color: context.synapseColors.canvas,
+      color: tone.paper,
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           SynapseSpacing.lg,
@@ -1263,12 +1328,14 @@ class _EditorBottomStrip extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             if (count > 0) ...[
-              _TagCount(count: count),
+              _TagCount(count: count, ink: tone.ink),
               const SizedBox(width: SynapseSpacing.md),
             ],
 
             if (related)
-              Expanded(child: _SeeRelatedNotesButton(noteId: noteId)),
+              Expanded(
+                child: _SeeRelatedNotesButton(noteId: noteId, ink: tone.ink),
+              ),
           ],
         ),
       ),

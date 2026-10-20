@@ -13,17 +13,23 @@ typedef MarkdownImageBuilder = Widget? Function(
   MarkdownImage image,
 );
 
-Widget? renderedBody(String source, {MarkdownImageBuilder? imageBuilder}) {
+Widget? renderedBody(
+  String source, {
+  MarkdownImageBuilder? imageBuilder,
+  Color? ink,
+}) {
   if (!containsMarkup(source)) return null;
-  return MarkdownView(source, imageBuilder: imageBuilder);
+  return MarkdownView(source, imageBuilder: imageBuilder, ink: ink);
 }
 
 class MarkdownView extends StatelessWidget {
-  const MarkdownView(this.source, {super.key, this.imageBuilder});
+  const MarkdownView(this.source, {super.key, this.imageBuilder, this.ink});
 
   final String source;
 
   final MarkdownImageBuilder? imageBuilder;
+
+  final Color? ink;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +37,10 @@ class MarkdownView extends StatelessWidget {
     try {
       blocks = const MarkdownParser().parse(source);
     } on Object {
-      return Text(source);
+      return Text(
+        source,
+        style: _withInk(Theme.of(context).textTheme.bodyMedium, ink),
+      );
     }
     if (blocks.isEmpty) return const SizedBox.shrink();
 
@@ -41,7 +50,11 @@ class MarkdownView extends StatelessWidget {
       children: [
         for (var index = 0; index < blocks.length; index++) ...[
           if (index > 0) const SizedBox(height: SynapseSpacing.md),
-          _MarkdownBlockView(blocks[index], imageBuilder: imageBuilder),
+          _MarkdownBlockView(
+            blocks[index],
+            imageBuilder: imageBuilder,
+            ink: ink,
+          ),
         ],
       ],
     );
@@ -49,20 +62,28 @@ class MarkdownView extends StatelessWidget {
 }
 
 class _MarkdownBlockView extends StatelessWidget {
-  const _MarkdownBlockView(this.block, {this.imageBuilder});
+  const _MarkdownBlockView(this.block, {this.imageBuilder, this.ink});
 
   final MarkdownBlock block;
 
   final MarkdownImageBuilder? imageBuilder;
 
+  final Color? ink;
+
   @override
   Widget build(BuildContext context) {
     return switch (block) {
       MarkdownHeading(:final level, :final spans) => Text.rich(
-        inlineText(spans, _headingStyle(Theme.of(context), level)),
+        inlineText(
+          spans,
+          _withInk(_headingStyle(Theme.of(context), level), ink),
+        ),
       ),
       MarkdownParagraph(:final spans) => Text.rich(
-        inlineText(spans, Theme.of(context).textTheme.bodyMedium),
+        inlineText(
+          spans,
+          _withInk(Theme.of(context).textTheme.bodyMedium, ink),
+        ),
       ),
       MarkdownListItem(:final spans, :final ordered, :final ordinal) => Padding(
         padding: const EdgeInsets.only(bottom: SynapseSpacing.xs),
@@ -73,12 +94,15 @@ class _MarkdownBlockView extends StatelessWidget {
               width: SynapseSizing.controlSm,
               child: Text(
                 ordered ? '${ordinal ?? 1}.' : '•',
-                style: Theme.of(context).textTheme.bodyMedium,
+                style: _withInk(Theme.of(context).textTheme.bodyMedium, ink),
               ),
             ),
             Expanded(
               child: Text.rich(
-                inlineText(spans, Theme.of(context).textTheme.bodyMedium),
+                inlineText(
+                  spans,
+                  _withInk(Theme.of(context).textTheme.bodyMedium, ink),
+                ),
               ),
             ),
           ],
@@ -94,14 +118,19 @@ class _MarkdownBlockView extends StatelessWidget {
               child: Icon(
                 checked ? LucideIcons.square_check : LucideIcons.square,
                 size: SynapseSizing.glyphSm,
-                color: checked
-                    ? Theme.of(context).colorScheme.primary
-                    : context.synapseColors.onSurfaceVariant,
+                color:
+                    ink ??
+                    (checked
+                        ? Theme.of(context).colorScheme.primary
+                        : context.synapseColors.onSurfaceVariant),
               ),
             ),
             Expanded(
               child: Text.rich(
-                inlineText(spans, Theme.of(context).textTheme.bodyMedium),
+                inlineText(
+                  spans,
+                  _withInk(Theme.of(context).textTheme.bodyMedium, ink),
+                ),
               ),
             ),
           ],
@@ -118,8 +147,10 @@ class _MarkdownBlockView extends StatelessWidget {
         ),
         child: Text(
           code,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(fontFamily: 'monospace'),
+          style: _withInk(
+            Theme.of(context).textTheme.bodySmall,
+            ink,
+          )?.copyWith(fontFamily: 'monospace'),
         ),
       ),
       MarkdownImage image => _PositionedImageView(image, builder: imageBuilder),
@@ -152,6 +183,9 @@ TextStyle? _headingStyle(ThemeData theme, int level) => switch (level) {
   3 => theme.textTheme.titleMedium,
   _ => theme.textTheme.titleSmall,
 };
+
+TextStyle? _withInk(TextStyle? style, Color? ink) =>
+    ink == null ? style : style?.copyWith(color: ink);
 
 InlineSpan inlineText(List<InlineMarkdownSpan> spans, TextStyle? base) {
   return TextSpan(

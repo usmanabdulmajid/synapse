@@ -89,6 +89,11 @@ void main() {
         expect(tone.ink.b, lessThan(tone.paper.b), reason: tone.id);
       }
     });
+
+    test('the editor selection is a wash of the ink, not the ink itself', () {
+      expect(SynapsePaperTone.selectionWash, greaterThan(0));
+      expect(SynapsePaperTone.selectionWash, lessThan(0.5));
+    });
   });
 
   group('the fold a tone implies', () {

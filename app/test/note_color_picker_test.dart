@@ -7,6 +7,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/indexer.dart';
 import 'package:synapse_app/data/providers.dart';
@@ -14,11 +15,13 @@ import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/presentation/editor/note_color_picker.dart';
+import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'package:synapse_app/presentation/editor/note_editing_toolbar.dart';
 import 'package:synapse_app/presentation/notebook/indexing_providers.dart';
 
-import 'note_editor_keyboard_inset_test.dart' show usePhoneScreen;
+import 'note_editor_keyboard_inset_test.dart' show setKeyboard, usePhoneScreen;
 import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbar;
+import 'note_markdown_test.dart' show tapRead;
 import 'notes_flow_test.dart'
     show
         cardTitled,
@@ -97,6 +100,49 @@ Future<void> _focusBody(WidgetTester tester) async {
   richBodyEditor(tester)!.focusNode.requestFocus();
   await tester.pump();
   expect(toolbar(), findsOneWidget);
+}
+
+Scaffold _editorScaffold(WidgetTester tester) => tester.widget<Scaffold>(
+  find.descendant(
+    of: find.byType(NoteEditorScreen),
+    matching: find.byType(Scaffold),
+  ),
+);
+
+AppBar _editorAppBar(WidgetTester tester) => tester.widget<AppBar>(
+  find.descendant(
+    of: find.byType(NoteEditorScreen),
+    matching: find.byType(AppBar),
+  ),
+);
+
+void _expectPaper(
+  WidgetTester tester,
+  SynapsePaperTone tone, {
+  bool body = true,
+}) {
+  expect(
+    _editorScaffold(tester).backgroundColor,
+    tone.paper,
+    reason: 'the editor scaffold is not the note paper',
+  );
+  expect(
+    _editorAppBar(tester).backgroundColor,
+    tone.paper,
+    reason: 'the editor app bar is not the note paper',
+  );
+  if (!body) return;
+  final boxes = tester.widgetList<ColoredBox>(
+    find.descendant(
+      of: find.byType(NoteEditorScreen),
+      matching: find.byType(ColoredBox),
+    ),
+  );
+  expect(
+    boxes.where((box) => box.color == tone.paper),
+    isNotEmpty,
+    reason: 'the editor body paints no surface in the note paper',
+  );
 }
 
 class _RecordingIndexer extends BackgroundIndexer {
@@ -428,6 +474,229 @@ void main() {
       expect(_checkIn(_swatch(SynapsePaperTone.pink)), findsNothing);
       expect((await _stored(database, 'yellow-note')).paper, 'yellow');
       expect((await _stored(database, 'pink-note')).paper, 'pink');
+    });
+  });
+
+  group('the editor wears the note paper', () {
+    testWidgets('a new note opens on the default paper before it is saved', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
+      await pumpApp(
+        tester,
+        database,
+        initialLocation: '/notes/new',
+        settle: false,
+      );
+      expect(find.byType(NoteEditorScreen), findsOneWidget);
+
+      _expectPaper(tester, SynapsePaperTone.fallback, body: false);
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      _expectPaper(tester, SynapsePaperTone.fallback);
+
+      final notes = (await repositoryFor(database).listNotes()).valueOrNull!;
+      expect(notes, hasLength(1));
+      expect(notes.single.paper, isNull);
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'an existing note opens on its stored paper in the ${brightness.name} '
+        'theme',
+        (tester) async {
+          tester.platformDispatcher.platformBrightnessTestValue = brightness;
+          addTearDown(
+            tester.platformDispatcher.clearPlatformBrightnessTestValue,
+          );
+          final database = createTestDatabase();
+          addTearDown(database.close);
+          await _seedPaperNote(
+            database,
+            id: 'probe',
+            title: 'Probe note',
+            body: 'A short note.',
+            paper: 'pink',
+          );
+
+          usePhoneScreen(tester);
+          await pumpApp(tester, database, initialLocation: '/notes/probe');
+          await tester.pumpAndSettle();
+
+          _expectPaper(tester, SynapsePaperTone.pink);
+        },
+      );
+    }
+
+    testWidgets('a picker choice repaints the editor before the write lands', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'probe',
+        title: 'Probe note',
+        body: 'A short note.',
+      );
+      await _openWithKeyboard(tester, database);
+      _expectPaper(tester, SynapsePaperTone.neutral);
+
+      await _openPicker(tester);
+      await tester.tap(_swatch(SynapsePaperTone.yellow));
+      await tester.pumpAndSettle();
+
+      expect(_dialog(), findsNothing);
+      _expectPaper(tester, SynapsePaperTone.yellow);
+
+      await settleSave(tester);
+      expect((await _stored(database, 'probe')).paper, 'yellow');
+    });
+
+    testWidgets('several choices leave the last one on screen and in storage', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'probe',
+        title: 'Probe note',
+        body: 'A short note.',
+      );
+      await _openWithKeyboard(tester, database);
+
+      for (final tone in [
+        SynapsePaperTone.yellow,
+        SynapsePaperTone.blue,
+        SynapsePaperTone.sage,
+      ]) {
+        await _openPicker(tester);
+        await tester.tap(_swatch(tone));
+        await tester.pumpAndSettle();
+        _expectPaper(tester, tone);
+      }
+
+      await settleSave(tester);
+      expect((await _stored(database, 'probe')).paper, 'sage');
+    });
+
+    testWidgets('navigating between notes repaints for each note', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await _seedPaperNote(
+        database,
+        id: 'yellow-note',
+        title: 'Yellow note',
+        body: 'One.',
+        paper: 'yellow',
+      );
+      await _seedPaperNote(
+        database,
+        id: 'pink-note',
+        title: 'Pink note',
+        body: 'Two.',
+        paper: 'pink',
+      );
+
+      usePhoneScreen(tester);
+      await pumpApp(tester, database, initialLocation: '/notes/yellow-note');
+      await tester.pumpAndSettle();
+      _expectPaper(tester, SynapsePaperTone.yellow);
+
+      GoRouter.of(tester.element(find.byType(NoteEditorScreen)))
+          .go('/notes/pink-note');
+      await tester.pumpAndSettle();
+      _expectPaper(tester, SynapsePaperTone.pink);
+
+      GoRouter.of(tester.element(find.byType(NoteEditorScreen)))
+          .go('/notes/yellow-note');
+      await tester.pumpAndSettle();
+      _expectPaper(tester, SynapsePaperTone.yellow);
+    });
+
+    for (final paper in <String?>[null, 'chartreuse']) {
+      testWidgets(
+        'a ${paper == null ? 'missing' : 'legacy'} paper uses the default',
+        (tester) async {
+          final database = createTestDatabase();
+          addTearDown(database.close);
+          await _seedPaperNote(
+            database,
+            id: 'probe',
+            title: 'Probe note',
+            body: 'A short note.',
+            paper: paper,
+          );
+
+          usePhoneScreen(tester);
+          await pumpApp(tester, database, initialLocation: '/notes/probe');
+          await tester.pumpAndSettle();
+
+          _expectPaper(tester, SynapsePaperTone.fallback);
+        },
+      );
+    }
+
+    testWidgets('the read view draws its text in the paper ink', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await _seedPaperNote(
+        database,
+        id: 'probe',
+        title: 'Probe note',
+        body: 'A **bold** word.',
+        paper: 'pink',
+      );
+
+      usePhoneScreen(tester);
+      await pumpApp(tester, database, initialLocation: '/notes/probe');
+      await tester.pumpAndSettle();
+      await tapRead(tester);
+
+      final text = find.textContaining('A bold word.', findRichText: true);
+      expect(text, findsOneWidget);
+
+      final colors = <Color?>[];
+      tester.widget<RichText>(text).text.visitChildren((span) {
+        if (span is TextSpan) colors.add(span.style?.color);
+        return true;
+      });
+      expect(
+        colors,
+        contains(SynapsePaperTone.pink.ink),
+        reason: 'the read view used the theme ink instead of the paper ink',
+      );
+    });
+
+    testWidgets('the paper stays painted with the keyboard up and down', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await _seedPaperNote(
+        database,
+        id: 'probe',
+        title: 'Probe note',
+        body: 'A short note.',
+        paper: 'peach',
+      );
+      await _openWithKeyboard(tester, database);
+      _expectPaper(tester, SynapsePaperTone.peach);
+
+      await setKeyboard(tester, up: false);
+      _expectPaper(tester, SynapsePaperTone.peach);
+
+      await setKeyboard(tester, up: true);
+      _expectPaper(tester, SynapsePaperTone.peach);
     });
   });
 
