@@ -1223,6 +1223,8 @@ class _SeeRelatedNotesButton extends StatelessWidget {
       style: TextButton.styleFrom(
         minimumSize: const Size(0, SynapseSizing.tapTargetMin),
         alignment: AlignmentDirectional.centerStart,
+
+        foregroundColor: SynapseInk.foreground(Theme.of(context).brightness),
       ),
       child: const Text('See related notes'),
     );

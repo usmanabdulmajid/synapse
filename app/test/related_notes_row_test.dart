@@ -227,6 +227,37 @@ void main() {
     );
   });
 
+  group('the button is ink, not the accent', () {
+    for (final (brightness, expected, name) in [
+      (Brightness.light, Colors.black, 'black in light mode'),
+      (Brightness.dark, Colors.white, 'white in dark mode'),
+    ]) {
+      testWidgets('the label is $name', (tester) async {
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        final database = createTestDatabase();
+        addTearDown(database.close);
+        final container = createTestContainer(database);
+        await seedIndexed(container, [
+          note(readId, readTitle, readBody),
+          note(relatedId, relatedTitle, relatedBody),
+        ]);
+
+        await pumpApp(tester, database, initialLocation: '/notes/$readId');
+        await tester.pumpAndSettle();
+
+        final label = find.descendant(
+          of: button(),
+          matching: find.text(buttonLabel),
+        );
+        expect(label, findsOneWidget);
+
+        final painted = DefaultTextStyle.of(tester.element(label)).style.color;
+        expect(painted, expected, reason: 'the label is $painted, not $name');
+      });
+    }
+  });
+
   group('the button is one announced control', () {
     testWidgets('one node, named, with a target at the declared floor', (
       tester,

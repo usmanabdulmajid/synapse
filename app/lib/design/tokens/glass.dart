@@ -3,6 +3,7 @@ library;
 import 'package:flutter/material.dart';
 
 import 'color_tokens.dart';
+import 'ink.dart';
 
 @immutable
 final class GlassFill {
@@ -114,9 +115,7 @@ abstract final class SynapseGlass {
       _isDark(scheme) ? tintOpacityDark : tintOpacityLight;
 
   static Color foreground(Brightness brightness) =>
-      brightness == Brightness.dark
-      ? const Color(0xFFFFFFFF)
-      : const Color(0xFF000000);
+      SynapseInk.foreground(brightness);
 
   static double _borderOpacity(ColorScheme scheme) =>
       _isDark(scheme) ? borderOpacityDark : borderOpacityLight;
