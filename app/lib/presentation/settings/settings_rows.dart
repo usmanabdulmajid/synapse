@@ -5,8 +5,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../design/design.dart';
 
-const double _settingsSurfaceRadius = SynapseRadius.lg;
-
 enum SettingsRowTone { normal, quiet, destructive }
 
 class SettingsRow extends StatelessWidget {
@@ -113,9 +111,9 @@ class SettingsRow extends StatelessWidget {
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(_settingsSurfaceRadius),
+          borderRadius: BorderRadius.circular(SynapseRadius.xxl),
           border: Border.all(
-            color: colors.borderInteractive,
+            color: colors.outlineHairline,
             width: SynapseGlass.hairline,
           ),
         ),
@@ -148,9 +146,9 @@ class SettingsGroup extends StatelessWidget {
       child: Material(
         color: colors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(_settingsSurfaceRadius),
+          borderRadius: BorderRadius.circular(SynapseRadius.xxl),
           side: BorderSide(
-            color: colors.borderInteractive,
+            color: colors.outlineHairline,
             width: SynapseGlass.hairline,
           ),
         ),

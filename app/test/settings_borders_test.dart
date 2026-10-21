@@ -74,11 +74,11 @@ RoundedRectangleBorder groupShape(WidgetTester tester) {
   return shape! as RoundedRectangleBorder;
 }
 
-Color borderColour(Brightness brightness) => SynapseColors.of(
+Color dividerColour(Brightness brightness) => SynapseColors.of(
   brightness == Brightness.light
       ? SynapseTheme.lightScheme
       : SynapseTheme.darkScheme,
-).borderInteractive;
+).outlineHairline;
 
 void main() {
   testWidgets('a standalone row owns one border, with its surface radius', (
@@ -98,11 +98,11 @@ void main() {
         tester.widget<DecoratedBox>(rowOutline(row)).decoration
             as BoxDecoration;
     final border = box.border! as Border;
-    expect(border.top.color, borderColour(Brightness.light));
+    expect(border.top.color, dividerColour(Brightness.light));
     expect(border.top.width, SynapseGlass.hairline);
     expect(
       box.borderRadius,
-      BorderRadius.circular(SynapseRadius.lg),
+      BorderRadius.circular(SynapseRadius.xxl),
       reason: 'the outline must follow the surface radius, not a new one',
     );
 
@@ -138,9 +138,16 @@ void main() {
     );
 
     final shape = groupShape(tester);
-    expect(shape.side.color, borderColour(Brightness.light));
+    expect(shape.side.color, dividerColour(Brightness.light));
     expect(shape.side.width, SynapseGlass.hairline);
-    expect(shape.borderRadius, BorderRadius.circular(SynapseRadius.lg));
+    expect(shape.borderRadius, BorderRadius.circular(SynapseRadius.xxl));
+
+    final divider = tester.widget<Divider>(find.byType(Divider).first);
+    expect(
+      shape.side.color,
+      divider.color,
+      reason: 'the group border must reuse the divider colour',
+    );
 
     final groupRect = tester.getRect(group);
     final rows = find.byType(SettingsRow);
@@ -195,12 +202,12 @@ void main() {
               as BoxDecoration;
       expect(
         (rowBorder.border! as Border).top.color,
-        borderColour(brightness),
+        dividerColour(brightness),
         reason: 'the standalone outline is not the theme role',
       );
       expect(
         groupShape(tester).side.color,
-        borderColour(brightness),
+        dividerColour(brightness),
         reason: 'the group outline is not the theme role',
       );
     }
