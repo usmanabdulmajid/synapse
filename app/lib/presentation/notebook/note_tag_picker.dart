@@ -14,7 +14,11 @@ Future<void> showNoteTagPicker(BuildContext context, String noteId) {
 
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => NoteTagPickerSheet(noteId: noteId),
+
+    builder: (sheetContext) => SystemUiRegion(
+      style: modalSheetSystemUiStyle(sheetContext),
+      child: NoteTagPickerSheet(noteId: noteId),
+    ),
   );
 }
 

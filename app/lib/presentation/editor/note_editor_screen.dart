@@ -4,7 +4,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -415,93 +414,96 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final tone = _state == _LoadState.ready
         ? _paper
         : SynapsePaperTone.fallback;
-    return Scaffold(
-      backgroundColor: tone.paper,
-      appBar: AppBar(
+
+    final overlayStyle = systemUiStyleForSurface(tone.paper);
+    return SystemUiRegion(
+      style: overlayStyle,
+      child: Scaffold(
         backgroundColor: tone.paper,
-        foregroundColor: tone.ink,
-        surfaceTintColor: tone.paper,
-        systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
-          statusBarColor: tone.paper,
-          systemNavigationBarColor: tone.paper,
-          systemNavigationBarIconBrightness: Brightness.dark,
-        ),
+        appBar: AppBar(
+          backgroundColor: tone.paper,
+          foregroundColor: tone.ink,
+          surfaceTintColor: tone.paper,
+          systemOverlayStyle: overlayStyle,
 
-        leading: Center(
-          child: SizedBox(
-            width: SynapseSizing.tapTargetMin,
-            height: SynapseSizing.tapTargetMin,
-            child: IconButton(
-              icon: const Icon(LucideIcons.arrow_left),
-              tooltip: 'Close note',
-              onPressed: _saveAndClose,
-            ),
-          ),
-        ),
-
-        actions: [
-          if (_state == _LoadState.ready)
-            SizedBox(
+          leading: Center(
+            child: SizedBox(
               width: SynapseSizing.tapTargetMin,
               height: SynapseSizing.tapTargetMin,
-              child: PopupMenuButton<_NoteMenuAction>(
-                icon: const Icon(LucideIcons.ellipsis_vertical),
-
-                tooltip: 'More note actions',
-                onSelected: _onMenuAction,
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: _reading
-                        ? _NoteMenuAction.edit
-                        : _NoteMenuAction.read,
-                    child: Text(_reading ? 'Edit note' : 'Read note'),
-                  ),
-
-                  const PopupMenuItem(
-                    value: _NoteMenuAction.delete,
-                    child: Text('Delete note'),
-                  ),
-                ],
+              child: IconButton(
+                icon: const Icon(LucideIcons.arrow_left),
+                tooltip: 'Close note',
+                onPressed: _saveAndClose,
               ),
             ),
-        ],
+          ),
+
+          actions: [
+            if (_state == _LoadState.ready)
+              SizedBox(
+                width: SynapseSizing.tapTargetMin,
+                height: SynapseSizing.tapTargetMin,
+                child: PopupMenuButton<_NoteMenuAction>(
+                  icon: const Icon(LucideIcons.ellipsis_vertical),
+
+                  tooltip: 'More note actions',
+                  onSelected: _onMenuAction,
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: _reading
+                          ? _NoteMenuAction.edit
+                          : _NoteMenuAction.read,
+                      child: Text(_reading ? 'Edit note' : 'Read note'),
+                    ),
+
+                    const PopupMenuItem(
+                      value: _NoteMenuAction.delete,
+                      child: Text('Delete note'),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        body: switch (_state) {
+          _LoadState.loading => const Center(
+            child: CircularProgressIndicator(),
+          ),
+          _LoadState.missing => _EditorMessage(
+            icon: LucideIcons.search_x,
+            title: 'Note not found',
+            message:
+                'This note is not in your notebook. It may have been deleted, or '
+                'the link may be out of date.',
+            ink: tone.ink,
+          ),
+          _LoadState.failed => _EditorMessage(
+            icon: LucideIcons.circle_alert,
+            title: 'Something went wrong',
+            message: _failureMessage,
+            ink: tone.ink,
+          ),
+          _LoadState.ready => _EditorBody(
+            key: _bodyStateKey,
+            noteId: widget.noteId,
+            tone: tone,
+            title: _title,
+            body: _body,
+            editorBody: _editorBody,
+            highlightStart: widget.highlightStart,
+            reading: _reading,
+            showsEscapingHint: _showsEscapingHint,
+            inlineImageFailure: _inlineImageFailure,
+            saveNotice: _saveNotice,
+            onDismissEscapingHint: () =>
+                setState(() => _showsEscapingHint = false),
+
+            onTags: _openTagPicker,
+
+            onPaper: _openPaperPicker,
+          ),
+        },
       ),
-      body: switch (_state) {
-        _LoadState.loading => const Center(child: CircularProgressIndicator()),
-        _LoadState.missing => _EditorMessage(
-          icon: LucideIcons.search_x,
-          title: 'Note not found',
-          message:
-              'This note is not in your notebook. It may have been deleted, or '
-              'the link may be out of date.',
-          ink: tone.ink,
-        ),
-        _LoadState.failed => _EditorMessage(
-          icon: LucideIcons.circle_alert,
-          title: 'Something went wrong',
-          message: _failureMessage,
-          ink: tone.ink,
-        ),
-        _LoadState.ready => _EditorBody(
-          key: _bodyStateKey,
-          noteId: widget.noteId,
-          tone: tone,
-          title: _title,
-          body: _body,
-          editorBody: _editorBody,
-          highlightStart: widget.highlightStart,
-          reading: _reading,
-          showsEscapingHint: _showsEscapingHint,
-          inlineImageFailure: _inlineImageFailure,
-          saveNotice: _saveNotice,
-          onDismissEscapingHint: () =>
-              setState(() => _showsEscapingHint = false),
-
-          onTags: _openTagPicker,
-
-          onPaper: _openPaperPicker,
-        ),
-      },
     );
   }
 

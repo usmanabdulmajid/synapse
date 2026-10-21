@@ -93,6 +93,11 @@ class _SynapseAppState extends State<SynapseApp> {
       debugShowCheckedModeBanner: false,
       theme: SynapseTheme.light,
       darkTheme: SynapseTheme.dark,
+
+      builder: (context, child) => SystemUiRegion(
+        style: appSystemUiStyle(context),
+        child: child ?? const SizedBox.shrink(),
+      ),
       routerConfig: _router.config,
     );
   }
