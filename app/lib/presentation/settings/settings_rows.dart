@@ -5,6 +5,8 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../design/design.dart';
 
+const double _settingsSurfaceRadius = SynapseRadius.lg;
+
 enum SettingsRowTone { normal, quiet, destructive }
 
 class SettingsRow extends StatelessWidget {
@@ -15,6 +17,7 @@ class SettingsRow extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.showChevron = true,
+    this.showBorder = true,
     this.tone = SettingsRowTone.normal,
     super.key,
   });
@@ -30,6 +33,8 @@ class SettingsRow extends StatelessWidget {
   final Widget? trailing;
 
   final bool showChevron;
+
+  final bool showBorder;
 
   final SettingsRowTone tone;
 
@@ -50,58 +55,84 @@ class SettingsRow extends StatelessWidget {
         (quiet ? theme.textTheme.bodyLarge : theme.textTheme.titleMedium)
             ?.copyWith(color: titleColour);
 
-    return MergeSemantics(
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: SynapseSizing.tapTargetMin,
+    final content = InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: SynapseSizing.tapTargetMin,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: SynapseSpacing.lg,
+            vertical: SynapseSpacing.md,
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: SynapseSpacing.lg,
-              vertical: SynapseSpacing.md,
-            ),
-            child: Row(
-              children: [
-                Icon(icon, size: SynapseSizing.glyphMd, color: iconColour),
-                const SizedBox(width: SynapseSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(title, style: titleStyle),
-                      if (subtitle case final subtitle?) ...[
-                        const SizedBox(height: SynapseSpacing.xs),
-                        Text(
-                          subtitle,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+          child: Row(
+            children: [
+              Icon(icon, size: SynapseSizing.glyphMd, color: iconColour),
+              const SizedBox(width: SynapseSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(title, style: titleStyle),
+                    if (subtitle case final subtitle?) ...[
+                      const SizedBox(height: SynapseSpacing.xs),
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
                         ),
-                      ],
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-                if (trailing case final trailing?) ...[
-                  const SizedBox(width: SynapseSpacing.md),
-                  trailing,
-                ] else if (onTap != null && showChevron) ...[
-                  const SizedBox(width: SynapseSpacing.sm),
-                  Icon(
-                    LucideIcons.chevron_right,
-                    size: SynapseSizing.glyphSm,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ],
+              ),
+              if (trailing case final trailing?) ...[
+                const SizedBox(width: SynapseSpacing.md),
+                trailing,
+              ] else if (onTap != null && showChevron) ...[
+                const SizedBox(width: SynapseSpacing.sm),
+                Icon(
+                  LucideIcons.chevron_right,
+                  size: SynapseSizing.glyphSm,
+                  color: colors.onSurfaceVariant,
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),
     );
+
+    if (!showBorder || _SettingsGroupScope.suppressesRowBorder(context)) {
+      return MergeSemantics(child: content);
+    }
+
+    return MergeSemantics(
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(_settingsSurfaceRadius),
+          border: Border.all(
+            color: colors.borderInteractive,
+            width: SynapseGlass.hairline,
+          ),
+        ),
+        child: content,
+      ),
+    );
   }
+}
+
+class _SettingsGroupScope extends InheritedWidget {
+  const _SettingsGroupScope({required super.child});
+
+  static bool suppressesRowBorder(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SettingsGroupScope>() != null;
+
+  @override
+  bool updateShouldNotify(_SettingsGroupScope oldWidget) => false;
 }
 
 class SettingsGroup extends StatelessWidget {
@@ -111,18 +142,28 @@ class SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: context.synapseColors.surface,
-      borderRadius: BorderRadius.circular(SynapseRadius.lg),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var index = 0; index < children.length; index++) ...[
-            if (index > 0) const _HairlineDivider(),
-            children[index],
+    final colors = context.synapseColors;
+
+    return _SettingsGroupScope(
+      child: Material(
+        color: colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(_settingsSurfaceRadius),
+          side: BorderSide(
+            color: colors.borderInteractive,
+            width: SynapseGlass.hairline,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var index = 0; index < children.length; index++) ...[
+              if (index > 0) const _HairlineDivider(),
+              children[index],
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
