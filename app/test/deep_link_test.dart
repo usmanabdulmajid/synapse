@@ -64,14 +64,59 @@ void main() {
     expect(find.text('Ask your notebook'), findsOneWidget);
   });
 
-  testWidgets('a deep link to settings lands on settings', (tester) async {
+  testWidgets('a deep link to settings lands on the settings overview', (
+    tester,
+  ) async {
     final database = createTestDatabase();
     addTearDown(database.close);
 
     await pumpAppAt(tester, database, '/settings');
 
     expect(find.text('Settings'), findsWidgets);
+    expect(find.text('Configure your notebook.'), findsOneWidget);
+    for (final row in [
+      'Answer generation',
+      'Search & indexing',
+      'Notebook & data',
+      'Privacy & storage',
+      'Advanced / Demo',
+    ]) {
+      expect(find.text(row), findsOneWidget, reason: row);
+    }
+    expect(find.text('Save key'), findsNothing);
+    expect(find.text('Load sample notes'), findsNothing);
+    expect(find.text('Clear all notes'), findsNothing);
+  });
+
+  testWidgets('a deep link to a settings page opens that page, not the tab', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpAppAt(tester, database, '/settings/answer');
+
+    expect(find.text('Answer generation'), findsWidgets);
+    expect(find.text('API key'), findsOneWidget);
     expect(find.text('Save key'), findsOneWidget);
+
+    expect(find.text('Configure your notebook.'), findsNothing);
+  });
+
+  testWidgets('a deep link to the data page opens it without touching notes', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(database, 'house');
+
+    await pumpAppAt(tester, database, '/settings/data');
+
+    expect(find.text('Backup & restore'), findsOneWidget);
+    expect(find.text('Clear all notes'), findsOneWidget);
+
+    final notes = await repositoryOf(createTestContainer(database)).listNotes();
+    expect(notes.valueOrNull, hasLength(1));
   });
 
   testWidgets('an unknown deep link opens the app on the default', (
@@ -97,7 +142,7 @@ void main() {
 
     await tapNavDestination(tester, navDestination('Settings'));
 
-    expect(find.text('Save key'), findsOneWidget);
+    expect(find.text('Configure your notebook.'), findsOneWidget);
     expect(find.text('No notes yet'), findsNothing);
   });
 }

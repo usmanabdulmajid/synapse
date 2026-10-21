@@ -438,7 +438,10 @@ try {
   for (const [route, title, marker] of [
     ['/ask', 'Ask · Synapse', 'Ask your notebook'],
     ['/notes/anything-at-all?start=10&end=20', 'Note · Synapse', null],
-    ['/settings', 'Settings · Synapse', 'Save key'],
+    ['/settings', 'Settings · Synapse', 'Configure your notebook.'],
+    // A page under the directory is a deep link too, and it is the case the
+    // fallback has to serve a second path segment for.
+    ['/settings/data', 'Notebook & data · Synapse', 'Backup & restore'],
   ]) {
     const v = await open(siteUrl(route));
     const state = await settle(v, title, shownPath(route));

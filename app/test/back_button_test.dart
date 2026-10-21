@@ -1,5 +1,6 @@
 library;
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -8,13 +9,16 @@ import 'package:synapse_app/presentation/shell/home_screen.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/entities.dart';
+import 'package:synapse_app/presentation/settings/settings_rows.dart';
 
 import 'support/test_harness.dart';
 
 String locationOf(WidgetTester tester) {
   final anchor = find.byType(HomeScreen).evaluate().isNotEmpty
       ? find.byType(HomeScreen)
-      : find.byType(NoteEditorScreen);
+      : find.byType(NoteEditorScreen).evaluate().isNotEmpty
+      ? find.byType(NoteEditorScreen)
+      : find.byType(Scaffold);
   return GoRouter.of(tester.element(anchor))
       .routerDelegate
       .currentConfiguration
@@ -106,6 +110,38 @@ void main() {
 
     expect(locationOf(tester), '/notes');
     expect(find.text('No notes yet'), findsOneWidget);
+  });
+
+  testWidgets('from a settings page, back returns to the overview', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpApp(tester, database, initialLocation: '/settings');
+    await tester.tap(find.widgetWithText(SettingsRow, 'Answer generation'));
+    await settleAfterBack(tester);
+    expect(locationOf(tester), '/settings/answer');
+
+    await pressBack(tester);
+    await settleAfterBack(tester);
+
+    expect(locationOf(tester), '/settings');
+    expect(find.text('Configure your notebook.'), findsOneWidget);
+  });
+
+  testWidgets('a cold settings page goes back to the overview', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpApp(tester, database, initialLocation: '/settings/data');
+    expect(locationOf(tester), '/settings/data');
+
+    await pressBack(tester);
+    await settleAfterBack(tester);
+
+    expect(locationOf(tester), '/settings');
+    expect(find.text('Configure your notebook.'), findsOneWidget);
   });
 
   testWidgets('with a dialog open, back dismisses it and moves nothing', (

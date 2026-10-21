@@ -11,6 +11,7 @@ import 'package:synapse_app/data/providers.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/notebook_file_store.dart';
 import 'package:synapse_app/presentation/notebook/indexing_providers.dart';
+import 'package:synapse_app/presentation/settings/settings_rows.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import 'support/file_store_fake.dart';
@@ -56,6 +57,23 @@ void expectAnnounced(WidgetTester tester, Finder control, String name) {
   );
 }
 
+void expectRowAnnounced(WidgetTester tester, String title) {
+  final row = find.widgetWithText(SettingsRow, title);
+  expect(row, findsOneWidget, reason: '"$title" is not on the page');
+  final data = tester.getSemantics(row).getSemanticsData();
+  expect(
+    data.label,
+    startsWith(title),
+    reason: 'the row is announced as "${data.label}", not "$title…"',
+  );
+  expect(
+    data.hasAction(SemanticsAction.tap),
+    isTrue,
+    reason: '"$title" carries no tap action, so it is not operable',
+  );
+  expectMinimumTarget(tester, row);
+}
+
 void expectMinimumTarget(WidgetTester tester, Finder control) {
   final size = tester.getSize(control);
   expect(
@@ -95,18 +113,16 @@ void main() {
     await pumpApp(
       tester,
       database,
-      initialLocation: '/settings',
+      initialLocation: '/settings/data',
       fileStore: files,
     );
 
     for (final label in ['Export notebook', 'Choose a file to import']) {
-      final control = find.widgetWithText(OutlinedButton, label);
-      expectAnnounced(tester, control, label);
-      expectMinimumTarget(tester, control);
+      expectRowAnnounced(tester, label);
     }
 
     await tester.tap(
-      find.widgetWithText(OutlinedButton, 'Choose a file to import'),
+      find.widgetWithText(SettingsRow, 'Choose a file to import'),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
@@ -183,13 +199,13 @@ void main() {
     await pumpApp(
       tester,
       database,
-      initialLocation: '/settings',
+      initialLocation: '/settings/data',
       fileStore: files,
       indexer: BackgroundIndexer(indexer),
     );
 
     await tester.tap(
-      find.widgetWithText(OutlinedButton, 'Choose a file to import'),
+      find.widgetWithText(SettingsRow, 'Choose a file to import'),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));

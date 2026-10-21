@@ -7,6 +7,7 @@ import 'package:synapse_app/data/sample_notes.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/notebook_file_store.dart';
+import 'package:synapse_app/presentation/settings/settings_rows.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import 'support/file_store_fake.dart';
@@ -27,13 +28,28 @@ Future<void> openTab(WidgetTester tester, String label) async {
   await tester.pump(const Duration(milliseconds: 200));
 }
 
-Future<void> pressSettingsControl(WidgetTester tester, String label) async {
-  final control = find.widgetWithText(OutlinedButton, label);
-  await tester.ensureVisible(control);
-  await tester.tap(control);
+Future<void> openSettingsPage(WidgetTester tester, String title) async {
+  final row = find.widgetWithText(SettingsRow, title);
+  await tester.ensureVisible(row);
+  await tester.tap(row);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 200));
+}
+
+Future<void> pressSettingsRow(WidgetTester tester, String label) async {
+  final row = find.widgetWithText(SettingsRow, label);
+  await tester.ensureVisible(row);
+  await tester.tap(row);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.pump(const Duration(milliseconds: 200));
+}
+
+Future<void> leaveSettingsPage(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Back'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 100));
 }
 
 Future<void> seedProbeNote(AppDatabase database) =>
@@ -68,7 +84,13 @@ void main() {
     expect(listedTitles(tester), ['Probe note']);
 
     await openTab(tester, 'Settings');
-    await pressSettingsControl(tester, 'Replace with sample notes');
+    await openSettingsPage(tester, 'Advanced / Demo');
+    await pressSettingsRow(tester, 'Replace with sample notes');
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Replace notes'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await leaveSettingsPage(tester);
 
     await openTab(tester, 'Notes');
 
@@ -98,7 +120,9 @@ void main() {
     expect(find.text('No notes yet'), findsOneWidget);
 
     await openTab(tester, 'Settings');
-    await pressSettingsControl(tester, 'Load sample notes');
+    await openSettingsPage(tester, 'Advanced / Demo');
+    await pressSettingsRow(tester, 'Load sample notes');
+    await leaveSettingsPage(tester);
     await openTab(tester, 'Notes');
 
     expect(
@@ -119,7 +143,8 @@ void main() {
     expect(listedTitles(tester), ['Probe note']);
 
     await openTab(tester, 'Settings');
-    final clear = find.widgetWithText(OutlinedButton, 'Clear all notes');
+    await openSettingsPage(tester, 'Notebook & data');
+    final clear = find.widgetWithText(SettingsRow, 'Clear all notes');
     await tester.ensureVisible(clear);
     await tester.tap(clear);
     await tester.pump();
@@ -132,6 +157,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    await leaveSettingsPage(tester);
 
     await openTab(tester, 'Notes');
 
@@ -173,13 +199,15 @@ void main() {
     expect(find.text('No notes yet'), findsOneWidget);
 
     await openTab(tester, 'Settings');
-    await pressSettingsControl(tester, 'Choose a file to import');
+    await openSettingsPage(tester, 'Notebook & data');
+    await pressSettingsRow(tester, 'Choose a file to import');
 
     final confirm = find.widgetWithText(FilledButton, 'Import 1 note');
     await tester.ensureVisible(confirm);
     await tester.tap(confirm);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
+    await leaveSettingsPage(tester);
 
     await openTab(tester, 'Notes');
 

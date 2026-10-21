@@ -29,6 +29,7 @@ Future<void> pumpSettings(
   WidgetTester tester,
   AppDatabase database, {
   NoteRepository? repository,
+  String location = '/settings/answer',
   bool settle = true,
 }) async {
   await tester.pumpWidget(
@@ -40,7 +41,7 @@ Future<void> pumpSettings(
         if (repository != null)
           noteRepositoryProvider.overrideWithValue(repository),
       ],
-      child: const SynapseApp(initialLocation: '/settings'),
+      child: SynapseApp(initialLocation: location),
     ),
   );
   if (!settle) return;
@@ -68,18 +69,28 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   });
 
-  testWidgets('empty: nothing waiting to index, and no key stored', (
-    tester,
-  ) async {
+  testWidgets('empty: no key stored, and the page says so', (tester) async {
     final database = createTestDatabase();
     addTearDown(database.close);
 
     await pumpSettings(tester, database);
 
+    expect(tester.widget<TextField>(apiKeyField()).controller?.text, isEmpty);
+    expect(find.textContaining('No key saved'), findsOneWidget);
+    expect(find.textContaining('Key saved'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('empty: the indexing page says every passage is indexed', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpSettings(tester, database, location: '/settings/indexing');
+
     expect(find.textContaining('Every passage is indexed'), findsOneWidget);
     expect(find.textContaining('still to index'), findsNothing);
-    expect(tester.widget<TextField>(apiKeyField()).controller?.text, isEmpty);
-    expect(find.textContaining('Key saved'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
@@ -92,6 +103,7 @@ void main() {
       await pumpSettings(
         tester,
         database,
+        location: '/settings/indexing',
         repository: const AlwaysFailingPendingChunks(),
       );
 
@@ -100,7 +112,7 @@ void main() {
         findsOneWidget,
         reason: 'the error state is not reachable, so it does not exist',
       );
-      expect(find.text('Checking…'), findsNothing);
+      expect(find.text('Checking index…'), findsNothing);
       expect(find.textContaining('Every passage is indexed'), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsNothing);
     },

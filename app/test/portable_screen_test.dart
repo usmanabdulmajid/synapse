@@ -8,6 +8,7 @@ import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/notebook_file_store.dart';
 import 'package:synapse_app/domain/repositories.dart';
+import 'package:synapse_app/presentation/settings/settings_rows.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import 'support/file_store_fake.dart';
@@ -25,7 +26,7 @@ Future<void> pumpSettings(
   await pumpApp(
     tester,
     database,
-    initialLocation: '/settings',
+    initialLocation: '/settings/data',
     fileStore: files,
     repository: repository,
   );
@@ -35,10 +36,10 @@ String exportOf(List<PortableNote> notes) => writeNotebookExport(
   NotebookExport(exportedAt: DateTime.utc(2026, 2, 1), notes: notes),
 );
 
-Finder exportButton() => find.widgetWithText(OutlinedButton, 'Export notebook');
+Finder exportButton() => find.widgetWithText(SettingsRow, 'Export notebook');
 
 Finder importButton() =>
-    find.widgetWithText(OutlinedButton, 'Choose a file to import');
+    find.widgetWithText(SettingsRow, 'Choose a file to import');
 
 class _UnreadableNotesRepository implements NoteRepository {
   _UnreadableNotesRepository(this._real);
@@ -422,7 +423,7 @@ void main() {
 
       await pumpSettings(tester, database, files: files);
       await tester.tap(
-        find.widgetWithText(TextButton, 'Import the last export instead'),
+        find.widgetWithText(SettingsRow, 'Import the last export instead'),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));

@@ -291,6 +291,14 @@ try {
     ['/notes', 'Notes · Synapse'],
     ['/ask', 'Ask · Synapse'],
     ['/settings', 'Settings · Synapse'],
+    // The Settings directory's pages are addresses of their own, so a cold load
+    // has to open the page and title the tab for it — the same contract the
+    // three tabs have.
+    ['/settings/answer', 'Answer generation · Synapse'],
+    ['/settings/indexing', 'Search & indexing · Synapse'],
+    ['/settings/data', 'Notebook & data · Synapse'],
+    ['/settings/privacy', 'Privacy & storage · Synapse'],
+    ['/settings/advanced', 'Advanced / Demo · Synapse'],
   ]) {
     const v = await open(siteUrl(path));
     visits.push(v);
@@ -315,7 +323,11 @@ try {
     // than for the screen.
     ['/notes', 'Your notes, searched by word and by meaning at once.'],
     ['/ask', 'Ask your notebook'],
-    ['/settings', 'Save key'],
+    // The directory's own copy, not the key form it used to hold: the form is
+    // one page in now, and a marker that no longer exists on this screen would
+    // fail for the copy rather than for the page.
+    ['/settings', 'Configure your notebook.'],
+    ['/settings/answer', 'Save key'],
   ]) {
     const v = await open(siteUrl(route));
     visits.push(v);

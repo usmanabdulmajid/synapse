@@ -44,10 +44,11 @@ Future<void> tapNavDestination(WidgetTester tester, Finder destination) async {
 }
 
 String locationOf(WidgetTester tester) {
-  final shell = find.byType(HomeScreen).evaluate();
-  final anchor = shell.isNotEmpty
+  final anchor = find.byType(HomeScreen).evaluate().isNotEmpty
       ? find.byType(HomeScreen)
-      : find.byType(NoteEditorScreen);
+      : find.byType(NoteEditorScreen).evaluate().isNotEmpty
+      ? find.byType(NoteEditorScreen)
+      : find.byType(Scaffold);
   return GoRouter.of(tester.element(anchor))
       .routerDelegate
       .currentConfiguration

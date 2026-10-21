@@ -8,6 +8,11 @@ import '../presentation/ask/other_retrieved_notes_screen.dart';
 import '../presentation/editor/note_editor_screen.dart';
 import '../presentation/notebook/related_notes_screen.dart';
 import '../presentation/notes/notes_screen.dart';
+import '../presentation/settings/advanced_screen.dart';
+import '../presentation/settings/answer_generation_screen.dart';
+import '../presentation/settings/notebook_data_screen.dart';
+import '../presentation/settings/privacy_storage_screen.dart';
+import '../presentation/settings/search_indexing_screen.dart';
 import '../presentation/settings/settings_screen.dart';
 import '../presentation/shell/home_screen.dart';
 import 'back.dart';
@@ -64,6 +69,32 @@ SynapseRouter createAppRouter({String? initialLocation}) {
             ],
           ),
         ],
+      ),
+
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/settings/answer',
+        builder: (context, state) => const AnswerGenerationScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/settings/indexing',
+        builder: (context, state) => const SearchIndexingScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/settings/data',
+        builder: (context, state) => const NotebookDataScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/settings/privacy',
+        builder: (context, state) => const PrivacyStorageScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/settings/advanced',
+        builder: (context, state) => const AdvancedDemoScreen(),
       ),
 
       GoRoute(

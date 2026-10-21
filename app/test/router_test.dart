@@ -54,6 +54,31 @@ void main() {
       expect(resolver.resolve('/settings'), const SettingsDestination());
     });
 
+    test('each settings page has an address under settings', () {
+      expect(
+        resolver.resolve('/settings/answer'),
+        const AnswerGenerationDestination(),
+      );
+      expect(
+        resolver.resolve('/settings/indexing'),
+        const SearchIndexingDestination(),
+      );
+      expect(
+        resolver.resolve('/settings/data'),
+        const NotebookDataDestination(),
+      );
+      expect(
+        resolver.resolve('/settings/privacy'),
+        const PrivacyStorageDestination(),
+      );
+      expect(
+        resolver.resolve('/settings/advanced'),
+        const AdvancedDemoDestination(),
+      );
+
+      expect(resolver.resolve('/settings/unknown'), defaultDestination);
+    });
+
     test('the root location resolves to the default destination', () {
       expect(resolver.resolve('/'), defaultDestination);
     });
@@ -94,6 +119,11 @@ void main() {
       expect(const AskDestination().location, '/ask');
       expect(const OtherRetrievedNotesDestination().location, '/ask/other');
       expect(const SettingsDestination().location, '/settings');
+      expect(const AnswerGenerationDestination().location, '/settings/answer');
+      expect(const SearchIndexingDestination().location, '/settings/indexing');
+      expect(const NotebookDataDestination().location, '/settings/data');
+      expect(const PrivacyStorageDestination().location, '/settings/privacy');
+      expect(const AdvancedDemoDestination().location, '/settings/advanced');
     });
 
     test('a note id needing an escape is encoded in its location', () {
@@ -120,6 +150,11 @@ void main() {
         AskDestination(),
         OtherRetrievedNotesDestination(),
         SettingsDestination(),
+        AnswerGenerationDestination(),
+        SearchIndexingDestination(),
+        NotebookDataDestination(),
+        PrivacyStorageDestination(),
+        AdvancedDemoDestination(),
       ];
       for (final destination in destinations) {
         expect(resolver.resolve(destination.location), destination);
@@ -133,6 +168,8 @@ void main() {
 
       expect(resolver.isKnown('/notes/house/related'), isTrue);
       expect(resolver.isKnown('/ask/other'), isTrue);
+      expect(resolver.isKnown('/settings/answer'), isTrue);
+      expect(resolver.isKnown('/settings/unknown'), isFalse);
       expect(resolver.isKnown('/does-not-exist'), isFalse);
     });
 
@@ -176,6 +213,22 @@ void main() {
         resolver.back('/ask/other', canPop: false),
         const GoBack(AskDestination()),
       );
+    });
+
+    test('a settings page goes back to the settings overview', () {
+      for (final location in [
+        '/settings/answer',
+        '/settings/indexing',
+        '/settings/data',
+        '/settings/privacy',
+        '/settings/advanced',
+      ]) {
+        expect(
+          resolver.back(location, canPop: false),
+          const GoBack(SettingsDestination()),
+          reason: 'at $location',
+        );
+      }
     });
 
     test('only the default destination leaves the app', () {

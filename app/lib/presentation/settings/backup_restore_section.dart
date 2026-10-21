@@ -12,18 +12,20 @@ import '../../injection.dart';
 import '../notebook/indexing_providers.dart';
 import '../notebook/notes_providers.dart';
 import 'portable_providers.dart';
+import 'settings_rows.dart';
 
-class PortableControls extends ConsumerStatefulWidget {
-  const PortableControls({super.key});
+class BackupRestoreSection extends ConsumerStatefulWidget {
+  const BackupRestoreSection({super.key});
 
   @override
-  ConsumerState<PortableControls> createState() => _PortableControlsState();
+  ConsumerState<BackupRestoreSection> createState() =>
+      _BackupRestoreSectionState();
 }
 
-class _PortableControlsState extends ConsumerState<PortableControls> {
-  bool _busy = false;
+enum _Operation { export, chooseFile, lastExport, apply }
 
-  bool _readingLastExport = false;
+class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
+  _Operation? _operation;
 
   bool _isError = false;
   String? _message;
@@ -31,9 +33,11 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
   NotebookImportPlan? _plan;
   final Map<String, ConflictChoice> _decisions = {};
 
+  bool get _busy => _operation != null;
+
   Future<void> _export() async {
     setState(() {
-      _busy = true;
+      _operation = _Operation.export;
       _message = null;
       _isError = false;
     });
@@ -43,14 +47,14 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
     final outcome = result.valueOrNull;
     if (outcome == null) {
       setState(() {
-        _busy = false;
+        _operation = null;
         _isError = true;
         _message = result.failureOrNull?.userMessage ?? 'The export failed.';
       });
       return;
     }
     setState(() {
-      _busy = false;
+      _operation = null;
       _isError = false;
       _message = _exportMessage(outcome);
     });
@@ -67,8 +71,9 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
     required bool useLastExport,
   }) async {
     setState(() {
-      _busy = true;
-      _readingLastExport = useLastExport;
+      _operation = useLastExport
+          ? _Operation.lastExport
+          : _Operation.chooseFile;
       _message = null;
       _isError = false;
       _plan = null;
@@ -81,7 +86,7 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
     final choice = result.valueOrNull;
     if (choice == null) {
       setState(() {
-        _busy = false;
+        _operation = null;
         _isError = true;
         _message =
             result.failureOrNull?.userMessage ?? 'That file could not be read.';
@@ -89,7 +94,7 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
       return;
     }
     setState(() {
-      _busy = false;
+      _operation = null;
       switch (choice) {
         case ImportCancelled():
           _message = null;
@@ -105,7 +110,7 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
     if (plan == null) return;
 
     setState(() {
-      _busy = true;
+      _operation = _Operation.apply;
       _message = null;
       _isError = false;
     });
@@ -117,7 +122,7 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
     final outcome = result.valueOrNull;
     if (outcome == null) {
       setState(() {
-        _busy = false;
+        _operation = null;
         _isError = true;
         _message = result.failureOrNull?.userMessage ?? 'The import failed.';
       });
@@ -134,7 +139,7 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
     if (!mounted) return;
 
     setState(() {
-      _busy = false;
+      _operation = null;
       _isError = false;
       _plan = null;
       _fileName = null;
@@ -153,78 +158,68 @@ class _PortableControlsState extends ConsumerState<PortableControls> {
     });
   }
 
+  String? get _readSentence => switch (_operation) {
+    _Operation.lastExport => 'Reading the last export Synapse saved…',
+    _Operation.chooseFile => 'Asking this device for a file…',
+    _ => null,
+  };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = context.synapseColors;
     final plan = _plan;
+    final readSentence = _readSentence;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Export and import', style: theme.textTheme.titleSmall),
-        const SizedBox(height: SynapseSpacing.sm),
-        Text(
-          'Your notebook leaves as one plain-text file: every note\'s own '
-          'markdown, with a manifest holding its tags and its timestamps. '
-          'Images are named in that manifest with their size but are not '
-          'included, so the file stays readable and stays small.',
-          style: theme.textTheme.bodySmall,
+        SettingsSection(
+          title: 'Backup & restore',
+          children: [
+            SettingsRow(
+              icon: LucideIcons.download,
+              title: 'Export notebook',
+              subtitle:
+                  'One plain-text file of every note. Images are named, not '
+                  'included.',
+              showChevron: false,
+              onTap: _busy ? null : _export,
+              trailing: _operation == _Operation.export
+                  ? const SettingsSpinner()
+                  : null,
+            ),
+            SettingsRow(
+              icon: LucideIcons.file_up,
+              title: 'Choose a file to import',
+              subtitle: 'Opens this device\'s own file chooser.',
+              showChevron: false,
+              onTap: _busy ? null : _chooseFile,
+              trailing: _operation == _Operation.chooseFile
+                  ? const SettingsSpinner()
+                  : null,
+            ),
+            SettingsRow(
+              icon: LucideIcons.file_clock,
+              title: 'Import the last export instead',
+              subtitle: 'Read the file Synapse saved most recently.',
+              showChevron: false,
+              onTap: _busy ? null : _chooseLastExport,
+              trailing: _operation == _Operation.lastExport
+                  ? const SettingsSpinner()
+                  : null,
+            ),
+          ],
         ),
         const SizedBox(height: SynapseSpacing.sm),
         const _ExportInventory(),
-        const SizedBox(height: SynapseSpacing.md),
-        Wrap(
-          spacing: SynapseSpacing.sm,
-          runSpacing: SynapseSpacing.sm,
-          children: [
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _export,
-              icon: const Icon(LucideIcons.download),
-              label: const Text('Export notebook'),
-            ),
-            if (_busy)
-              const Padding(
-                padding: EdgeInsets.only(top: SynapseSpacing.sm),
-                child: SizedBox(
-                  width: SynapseSizing.glyphSm,
-                  height: SynapseSizing.glyphSm,
-                  child: CircularProgressIndicator(),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: SynapseSpacing.sm),
-
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _chooseFile,
-              icon: const Icon(LucideIcons.file_up),
-              label: const Text('Choose a file to import'),
-            ),
-            const SizedBox(height: SynapseSpacing.xs),
-            Text(
-              'This opens this device\'s own file chooser, so the file can come '
-              'from anywhere you keep it.',
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-        ),
-        const SizedBox(height: SynapseSpacing.xs),
-        TextButton.icon(
-          onPressed: _busy ? null : _chooseLastExport,
-
-          icon: const Icon(LucideIcons.file_clock),
-          label: const Text('Import the last export instead'),
-        ),
-        if (_busy) ...[
-          const SizedBox(height: SynapseSpacing.sm),
+        if (readSentence != null) ...[
+          const SizedBox(height: SynapseSpacing.md),
           Text(
-            _readingLastExport
-                ? 'Reading the last export Synapse saved…'
-                : 'Asking this device for a file…',
-            style: theme.textTheme.bodySmall,
+            readSentence,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
           ),
         ],
         if (_message case final message?) ...[
@@ -326,6 +321,8 @@ class _ExportInventory extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final inventory = ref.watch(exportInventoryProvider);
+    final theme = Theme.of(context);
+    final colors = context.synapseColors;
 
     if (inventory.hasError) {
       return InlineNotice(
@@ -336,11 +333,19 @@ class _ExportInventory extends ConsumerWidget {
 
     final value = inventory.value;
     if (value == null) {
-      return const InlineNotice(message: 'Reading your notes…');
+      return Text(
+        'Reading your notes…',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: colors.onSurfaceVariant,
+        ),
+      );
     }
 
-    return InlineNotice(
-      message: 'This would export ${_count(value.notes, 'note')}.',
+    return Text(
+      'This would export ${_count(value.notes, 'note')}.',
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: colors.onSurfaceVariant,
+      ),
     );
   }
 }

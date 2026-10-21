@@ -148,6 +148,69 @@ class SettingsDestination extends Destination {
   String toString() => 'SettingsDestination()';
 }
 
+sealed class SettingsPageDestination extends Destination {
+  const SettingsPageDestination();
+
+  @override
+  bool operator ==(Object other) => other.runtimeType == runtimeType;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  String toString() => '$runtimeType()';
+}
+
+class AnswerGenerationDestination extends SettingsPageDestination {
+  const AnswerGenerationDestination();
+
+  @override
+  String get location => '/settings/answer';
+
+  @override
+  String get displayTitle => 'Answer generation';
+}
+
+class SearchIndexingDestination extends SettingsPageDestination {
+  const SearchIndexingDestination();
+
+  @override
+  String get location => '/settings/indexing';
+
+  @override
+  String get displayTitle => 'Search & indexing';
+}
+
+class NotebookDataDestination extends SettingsPageDestination {
+  const NotebookDataDestination();
+
+  @override
+  String get location => '/settings/data';
+
+  @override
+  String get displayTitle => 'Notebook & data';
+}
+
+class PrivacyStorageDestination extends SettingsPageDestination {
+  const PrivacyStorageDestination();
+
+  @override
+  String get location => '/settings/privacy';
+
+  @override
+  String get displayTitle => 'Privacy & storage';
+}
+
+class AdvancedDemoDestination extends SettingsPageDestination {
+  const AdvancedDemoDestination();
+
+  @override
+  String get location => '/settings/advanced';
+
+  @override
+  String get displayTitle => 'Advanced / Demo';
+}
+
 const Destination defaultDestination = NotesListDestination();
 
 const String newNoteSegment = NewNoteDestination.segment;
@@ -203,6 +266,11 @@ class RouteResolver {
       ['ask', 'other'] => const OtherRetrievedNotesDestination(),
       ['ask'] => const AskDestination(),
       ['settings'] => const SettingsDestination(),
+      ['settings', 'answer'] => const AnswerGenerationDestination(),
+      ['settings', 'indexing'] => const SearchIndexingDestination(),
+      ['settings', 'data'] => const NotebookDataDestination(),
+      ['settings', 'privacy'] => const PrivacyStorageDestination(),
+      ['settings', 'advanced'] => const AdvancedDemoDestination(),
       _ => defaultDestination,
     };
   }
@@ -215,6 +283,10 @@ class RouteResolver {
 
     if (destination is OtherRetrievedNotesDestination) {
       return const GoBack(AskDestination());
+    }
+
+    if (destination is SettingsPageDestination) {
+      return const GoBack(SettingsDestination());
     }
     if (destination == defaultDestination) return const LeaveApp();
     return const GoBack(defaultDestination);
