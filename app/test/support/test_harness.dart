@@ -58,12 +58,15 @@ Future<void> pumpApp(
   BackgroundIndexer? indexer,
   TextExtractor? textExtractor,
   NoteSharer? noteSharer,
+  SecretStore? secretStore,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         appDatabaseProvider.overrideWithValue(database),
-        secretStoreProvider.overrideWithValue(InMemorySecretStore()),
+        secretStoreProvider.overrideWithValue(
+          secretStore ?? InMemorySecretStore(),
+        ),
 
         isPublicDemoProvider.overrideWithValue(false),
         if (repository != null)

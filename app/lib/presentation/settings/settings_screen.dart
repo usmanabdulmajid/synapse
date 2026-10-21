@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/destinations.dart';
 import '../../design/design.dart';
+import 'appearance_switcher.dart';
 import 'settings_rows.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -33,6 +34,8 @@ class SettingsScreen extends StatelessWidget {
             color: colors.onSurfaceVariant,
           ),
         ),
+        const SizedBox(height: SynapseSpacing.xxl),
+        const AppearanceSection(),
         const SizedBox(height: SynapseSpacing.xxl),
         SettingsGroup(
           children: [

@@ -30,9 +30,10 @@ What each level covers, the counts the gate reports and the floors are in the
 and `test/answer_panel_golden_test.dart` records the answer panel's five states
 the UI must keep distinct — cited, cited with other retrieved passages, uncited,
 ungrounded and the refusal — each in light and dark. `test/settings_golden_test.dart`
-records the Settings directory in both modes and its five pages at phone size, so
-the directory and the pages it opens have a diffable record rather than only a
-prose description. They run in the default `flutter test` as well, not only under
+records the Settings directory in both modes and its five pages at phone size, plus
+the overview with each explicit appearance preference selected, so the directory,
+the pages it opens and the appearance control have a diffable record rather than
+only a prose description. They run in the default `flutter test` as well, not only under
 their tag, so a layout regression fails the ordinary gate. After an intended
 layout change, re-record them:
 

@@ -8,28 +8,34 @@ import 'app/app_router.dart';
 import 'app/destinations.dart';
 import 'app/url_strategy.dart';
 import 'design/design.dart';
+import 'presentation/settings/appearance_providers.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   useShareableUrls();
+
+  final container = ProviderContainer();
+  await container.read(themeModeProvider.future);
+
   runApp(
-    ProviderScope(
+    UncontrolledProviderScope(
+      container: container,
       child: SynapseApp(initialLocation: initialLocationFor(Uri.base)),
     ),
   );
 }
 
-class SynapseApp extends StatefulWidget {
+class SynapseApp extends ConsumerStatefulWidget {
   const SynapseApp({this.initialLocation, super.key});
 
   final String? initialLocation;
 
   @override
-  State<SynapseApp> createState() => _SynapseAppState();
+  ConsumerState<SynapseApp> createState() => _SynapseAppState();
 }
 
-class _SynapseAppState extends State<SynapseApp> {
+class _SynapseAppState extends ConsumerState<SynapseApp> {
   late final SynapseRouter _router = createAppRouter(
     initialLocation: widget.initialLocation,
   );
@@ -86,11 +92,13 @@ class _SynapseAppState extends State<SynapseApp> {
   @override
   Widget build(BuildContext context) {
     final opening = widget.initialLocation;
+    final themeMode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
     return MaterialApp.router(
       title: opening == null
           ? appName
           : pageTitleFor(const RouteResolver().resolve(opening)),
       debugShowCheckedModeBanner: false,
+      themeMode: themeMode,
       theme: SynapseTheme.light,
       darkTheme: SynapseTheme.dark,
 

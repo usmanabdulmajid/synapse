@@ -195,7 +195,7 @@ class SettingsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeading(title),
+        SettingsSectionHeading(title),
         if (description case final description?) ...[
           const SizedBox(height: SynapseSpacing.xs),
           Text(
@@ -228,7 +228,7 @@ class SettingsInfoSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeading(title),
+        SettingsSectionHeading(title),
         const SizedBox(height: SynapseSpacing.md),
         for (var index = 0; index < children.length; index++) ...[
           if (index > 0) const SizedBox(height: SynapseSpacing.md),
@@ -266,8 +266,8 @@ class _HairlineDivider extends StatelessWidget {
   }
 }
 
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.title);
+class SettingsSectionHeading extends StatelessWidget {
+  const SettingsSectionHeading(this.title, {super.key});
 
   final String title;
 

@@ -4,8 +4,12 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
+import 'package:synapse_app/data/secret_store.dart';
 import 'package:synapse_app/domain/entities.dart';
+import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/main.dart';
+import 'package:synapse_app/presentation/settings/appearance_providers.dart';
+import 'package:synapse_app/presentation/settings/appearance_switcher.dart';
 
 import 'support/golden_support.dart';
 import 'support/test_harness.dart';
@@ -31,10 +35,19 @@ Future<void> openPage(
   AppDatabase database,
   String location, {
   Brightness brightness = Brightness.light,
+  SecretStore? store,
 }) async {
   useGoldenPhone(tester, brightness: brightness);
-  await pumpApp(tester, database, initialLocation: location);
+  await pumpApp(
+    tester,
+    database,
+    initialLocation: location,
+    secretStore: store,
+  );
+
   await tester.pump();
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.pump(const Duration(milliseconds: 300));
   await tester.pump(const Duration(milliseconds: 300));
 }
 
@@ -91,6 +104,54 @@ void main() {
     expect(find.text('Advanced / Demo'), findsOneWidget);
 
     await record(tester, 'settings_overview_dark.png');
+  });
+
+  testWidgets('the overview with the Light preference selected', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final store = InMemorySecretStore();
+    await store.write(appearanceThemeStorageKey, 'light');
+
+    await openPage(
+      tester,
+      database,
+      '/settings',
+      brightness: Brightness.dark,
+      store: store,
+    );
+
+    expect(
+      Theme.of(tester.element(find.byType(ThemeModeSwitcher))).brightness,
+      Brightness.light,
+    );
+    expect(find.text('Appearance'), findsOneWidget);
+
+    await record(tester, 'settings_overview_light_preference.png');
+  });
+
+  testWidgets('the overview with the Dark preference selected', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final store = InMemorySecretStore();
+    await store.write(appearanceThemeStorageKey, 'dark');
+
+    await openPage(
+      tester,
+      database,
+      '/settings',
+      brightness: Brightness.light,
+      store: store,
+    );
+
+    expect(
+      Theme.of(tester.element(find.byType(ThemeModeSwitcher))).brightness,
+      Brightness.dark,
+    );
+    expect(find.text('Appearance'), findsOneWidget);
+
+    await record(tester, 'settings_overview_dark_preference.png');
   });
 
   testWidgets('answer generation shows the key form and its state', (
