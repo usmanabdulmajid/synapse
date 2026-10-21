@@ -53,8 +53,14 @@ class SettingsRow extends StatelessWidget {
         (quiet ? theme.textTheme.bodyLarge : theme.textTheme.titleMedium)
             ?.copyWith(color: titleColour);
 
+    final standalone =
+        showBorder && !_SettingsGroupScope.suppressesRowBorder(context);
     final content = InkWell(
       onTap: onTap,
+
+      borderRadius: standalone
+          ? BorderRadius.circular(SynapseRadius.xxl)
+          : null,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           minHeight: SynapseSizing.tapTargetMin,
@@ -103,7 +109,7 @@ class SettingsRow extends StatelessWidget {
       ),
     );
 
-    if (!showBorder || _SettingsGroupScope.suppressesRowBorder(context)) {
+    if (!standalone) {
       return MergeSemantics(child: content);
     }
 

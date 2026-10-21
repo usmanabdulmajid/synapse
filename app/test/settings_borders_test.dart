@@ -68,6 +68,10 @@ Material groupMaterial(WidgetTester tester) => tester.widget<Material>(
       .first,
 );
 
+InkWell rowInk(WidgetTester tester, Finder row) => tester.widget<InkWell>(
+  find.descendant(of: row, matching: find.byType(InkWell)).first,
+);
+
 RoundedRectangleBorder groupShape(WidgetTester tester) {
   final shape = groupMaterial(tester).shape;
   expect(shape, isA<RoundedRectangleBorder>());
@@ -107,6 +111,23 @@ void main() {
     );
 
     expect(tester.getSize(row).height, greaterThanOrEqualTo(44));
+  });
+
+  testWidgets('a standalone row clips its splash to its own corner', (
+    tester,
+  ) async {
+    await pumpSurface(tester, sampleRow());
+
+    final row = find.byType(SettingsRow);
+    final ink = rowInk(tester, row);
+    expect(
+      ink.borderRadius,
+      BorderRadius.circular(SynapseRadius.xxl),
+      reason:
+          'the ink must follow the standalone border, not spill past its '
+          'rounded corners',
+    );
+    expect(ink.onTap, isNotNull);
   });
 
   testWidgets('a group owns the border and suppresses its children', (
@@ -152,6 +173,11 @@ void main() {
     final groupRect = tester.getRect(group);
     final rows = find.byType(SettingsRow);
     for (var index = 0; index < rows.evaluate().length; index++) {
+      expect(
+        rowInk(tester, rows.at(index)).borderRadius,
+        isNull,
+        reason: 'grouped rows must not clip their own splash',
+      );
       final rowRect = tester.getRect(rows.at(index));
       expect(rowRect.top, greaterThanOrEqualTo(groupRect.top));
       expect(rowRect.bottom, lessThanOrEqualTo(groupRect.bottom));
