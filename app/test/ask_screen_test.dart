@@ -11,6 +11,7 @@ import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/injection.dart';
 import 'package:synapse_app/main.dart';
+import 'package:synapse_app/presentation/ask/ask_screen.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import 'support/nav_bar.dart';
@@ -90,6 +91,29 @@ Future<void> pumpAskScreen(
 }
 
 void main() {
+  testWidgets('the result clears the floating navigation bar', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpAskScreen(
+      tester,
+      database: database,
+      llm: FixedReplyLlm('Under the flowerpot [1].'),
+    );
+
+    final list = tester.widget<ListView>(
+      find.descendant(
+        of: find.byType(AskScreen),
+        matching: find.byType(ListView),
+      ),
+    );
+    final listRect = tester.getRect(find.byType(ListView).first);
+    final barRect = tester.getRect(find.byType(GlassNavBar));
+    final bottom = list.padding!.resolve(TextDirection.ltr).bottom;
+
+    expect(bottom, greaterThanOrEqualTo(listRect.bottom - barRect.top));
+  });
+
   testWidgets('a grounded answer shows its supporting source', (tester) async {
     final database = createTestDatabase();
     addTearDown(database.close);

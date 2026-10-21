@@ -40,6 +40,7 @@ class AskSource {
   AnswerSource toAnswerSource({VoidCallback? onTap}) => AnswerSource(
     marker: marker,
     title: noteTitle,
+    sourceId: passage.noteId,
     excerpt: excerpt,
     metadata: metadata,
     subtitle: matchLabel,

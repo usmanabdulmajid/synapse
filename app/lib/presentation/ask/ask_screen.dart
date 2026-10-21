@@ -35,6 +35,8 @@ class _AskScreenState extends ConsumerState<AskScreen> {
     final cited = citedSources(state, notes);
     final other = uncitedSources(state, notes);
 
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
     return Column(
       children: [
         Padding(
@@ -67,11 +69,11 @@ class _AskScreenState extends ConsumerState<AskScreen> {
           child: !state.hasAsked
               ? const _AskEmptyState()
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(
+                  padding: EdgeInsets.fromLTRB(
                     SynapseSpacing.lg,
                     SynapseSpacing.sm,
                     SynapseSpacing.lg,
-                    SynapseSpacing.xxl,
+                    bottomInset + SynapseSpacing.xxl,
                   ),
                   children: [
                     if (state.failure case final failure?)

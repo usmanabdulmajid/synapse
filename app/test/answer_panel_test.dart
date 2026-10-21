@@ -17,14 +17,18 @@ Finder numberedChips() => find.byWidgetPredicate(
   description: 'a numbered CitationChip',
 );
 
-AnswerSource source({int? marker = 1, String title = 'Move-in day'}) =>
-    AnswerSource(
-      marker: marker,
-      title: title,
-      excerpt: 'The spare key is under the third flowerpot.',
-      metadata: 'Note · Saved October 12',
-      subtitle: 'Matched on keywords',
-    );
+AnswerSource source({
+  int? marker = 1,
+  String title = 'Move-in day',
+  String? sourceId,
+}) => AnswerSource(
+  marker: marker,
+  title: title,
+  sourceId: sourceId,
+  excerpt: 'The spare key is under the third flowerpot.',
+  metadata: 'Note · Saved October 12',
+  subtitle: 'Matched on keywords',
+);
 
 void main() {
   testWidgets('a cited answer shows its answer, subtitle, count and card', (
@@ -75,6 +79,79 @@ void main() {
     expect(find.text('2 supporting notes'), findsOneWidget);
     expect(find.byType(AnswerSourceCard), findsNWidgets(2));
     expect(find.text('Supports the answer'), findsNWidgets(2));
+  });
+
+  testWidgets('two passages from one note are one supporting note', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      hosted(
+        AnswerPanel(
+          text:
+              'The key is under the flowerpot [1], and the shed key is in the '
+              'tin [2].',
+          verdict: AnswerVerdict.cited,
+          sources: [
+            source(sourceId: 'house'),
+            source(marker: 2, title: 'House access details', sourceId: 'house'),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.text('1 supporting note · 2 passages'), findsOneWidget);
+    expect(find.byType(AnswerSourceCard), findsNWidgets(2));
+  });
+
+  testWidgets('two cited notes keep the plural note count', (tester) async {
+    await tester.pumpWidget(
+      hosted(
+        AnswerPanel(
+          text:
+              'The key is under the flowerpot [1] and the shed key is in the '
+              'tin [2].',
+          verdict: AnswerVerdict.cited,
+          sources: [
+            source(sourceId: 'house'),
+            source(marker: 2, title: 'Shed notes', sourceId: 'shed'),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.text('2 supporting notes'), findsOneWidget);
+    expect(find.byType(AnswerSourceCard), findsNWidgets(2));
+  });
+
+  testWidgets('a long passage is excerpted rather than printed in full', (
+    tester,
+  ) async {
+    final longExcerpt = List.filled(
+      80,
+      'The spare key is under the third flowerpot.',
+    ).join(' ');
+    await tester.pumpWidget(
+      hosted(
+        AnswerPanel(
+          text: 'The key is under the flowerpot [1].',
+          verdict: AnswerVerdict.cited,
+          sources: [
+            AnswerSource(
+              marker: 1,
+              title: 'Move-in day',
+              excerpt: longExcerpt,
+              metadata: 'Note · Saved October 12',
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final excerpt = tester.widget<Text>(find.text(longExcerpt));
+    expect(excerpt.maxLines, 3);
+    expect(excerpt.overflow, TextOverflow.ellipsis);
+
+    expect(tester.getSize(find.byType(AnswerSourceCard)).height, lessThan(320));
   });
 
   testWidgets('an uncited answer is never presented as sourced', (

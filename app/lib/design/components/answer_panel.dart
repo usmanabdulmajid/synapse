@@ -14,6 +14,7 @@ class AnswerSource {
   const AnswerSource({
     required this.marker,
     required this.title,
+    this.sourceId,
     this.excerpt = '',
     this.metadata,
     this.subtitle,
@@ -23,6 +24,8 @@ class AnswerSource {
   final int? marker;
 
   final String title;
+
+  final String? sourceId;
 
   final String excerpt;
 
@@ -43,6 +46,8 @@ class AnswerSourceCard extends StatelessWidget {
   final AnswerSource source;
 
   final bool supportsAnswer;
+
+  static const int excerptLines = 3;
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +102,12 @@ class AnswerSourceCard extends StatelessWidget {
                 ],
                 if (source.excerpt.isNotEmpty) ...[
                   const SizedBox(height: SynapseSpacing.md),
-                  Text(source.excerpt, style: theme.textTheme.bodyMedium),
+                  Text(
+                    source.excerpt,
+                    maxLines: excerptLines,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
+                  ),
                 ],
                 if (supportsAnswer) ...[
                   const SizedBox(height: SynapseSpacing.md),
@@ -262,6 +272,7 @@ class AnswerPanel extends StatelessWidget {
       for (final source in sources)
         if (source.marker != null) source,
     ];
+    final noteCount = _supportingNoteCount(cited);
     final answer = text.isEmpty && isStreaming ? 'Thinking…' : text;
 
     if (verdict == AnswerVerdict.refusal && !isStreaming) {
@@ -309,7 +320,7 @@ class AnswerPanel extends StatelessWidget {
             )
           else ...[
             Text(
-              '${cited.length} supporting note${cited.length == 1 ? '' : 's'}',
+              _supportLabel(noteCount, cited.length),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -344,5 +355,25 @@ class AnswerPanel extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  int _supportingNoteCount(List<AnswerSource> cited) {
+    final identified = <String>{};
+    var unidentified = 0;
+    for (final source in cited) {
+      final id = source.sourceId;
+      if (id == null) {
+        unidentified++;
+      } else {
+        identified.add(id);
+      }
+    }
+    return identified.length + unidentified;
+  }
+
+  String _supportLabel(int notes, int passages) {
+    final count = '$notes supporting note${notes == 1 ? '' : 's'}';
+    if (passages == notes) return count;
+    return '$count · $passages passage${passages == 1 ? '' : 's'}';
   }
 }

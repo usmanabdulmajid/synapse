@@ -50,6 +50,7 @@ void main() {
     expect(cited.single.noteTitle, 'House access details');
     expect(cited.single.metadata, 'Note · Saved October 12');
     expect(cited.single.excerpt, first.text);
+    expect(cited.single.toAnswerSource().sourceId, 'house');
     expect(uncited, hasLength(1));
     expect(uncited.single.noteTitle, 'Bike notes');
     expect(uncited.single.marker, isNull);
