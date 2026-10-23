@@ -233,38 +233,53 @@ class _ProviderNotice extends ConsumerWidget {
         SynapseSpacing.lg,
         SynapseSpacing.sm,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(
-            LucideIcons.info,
-            size: SynapseSizing.glyphSm,
-            color: colors.onSurfaceVariant,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(
+          SynapseSpacing.md,
+          SynapseSpacing.xs,
+          SynapseSpacing.xs,
+          SynapseSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: const BorderRadius.all(
+            Radius.circular(SynapseRadius.xxl),
           ),
-          const SizedBox(width: SynapseSpacing.sm),
-          Expanded(
-            child: Text(
-              'Answers are currently directly extracted from your notes, to '
-              'see generated answers,',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
+          border: Border.all(color: colors.outlineHairline),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(
+              LucideIcons.info,
+              size: SynapseSizing.glyphSm,
+              color: colors.onSurfaceVariant,
+            ),
+            const SizedBox(width: SynapseSpacing.sm),
+            Expanded(
+              child: Text(
+                'Answers are currently extracted directly from your notes. '
+                'To see generated answers,',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-          TextButton(
-            onPressed: () =>
-                context.push(const AnswerGenerationDestination().location),
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, SynapseSizing.tapTargetMin),
-              padding: const EdgeInsets.symmetric(
-                horizontal: SynapseSpacing.xs,
+            TextButton(
+              onPressed: () =>
+                  context.push(const AnswerGenerationDestination().location),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, SynapseSizing.tapTargetMin),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SynapseSpacing.xs,
+                ),
+                textStyle: theme.textTheme.labelSmall,
+                foregroundColor: colors.primary,
               ),
-              textStyle: theme.textTheme.labelSmall,
-              foregroundColor: colors.primary,
+              child: const Text('Add API key'),
             ),
-            child: const Text('add your api key.'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

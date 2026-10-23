@@ -45,7 +45,7 @@ void main() {
     await tapTab(tester, 'Ask');
 
     expect(
-      find.textContaining('directly extracted from your notes'),
+      find.textContaining('currently extracted directly from your notes'),
       findsOneWidget,
     );
   });

@@ -146,6 +146,28 @@ void main() {
     expect(find.text('Answer'), findsOneWidget);
   });
 
+  for (final width in [320.0, 600.0]) {
+    testWidgets('the notice fits at ${width.toInt()}px', (tester) async {
+      tester.view.physicalSize = Size(width, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await pumpAskApp(
+        tester,
+        database: database,
+        llm: const ExtractiveLlmProvider(),
+      );
+
+      expect(
+        find.textContaining('currently extracted directly from your notes'),
+        findsOneWidget,
+      );
+      expect(find.text('Add API key'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the demo notice offers the existing API-key page', (
     tester,
   ) async {
@@ -160,12 +182,12 @@ void main() {
     expect(find.textContaining('Demo mode'), findsNothing);
     expect(find.byIcon(LucideIcons.info), findsOneWidget);
     expect(
-      find.textContaining('directly extracted from your notes'),
+      find.textContaining('currently extracted directly from your notes'),
       findsOneWidget,
     );
-    expect(find.text('add your api key.'), findsOneWidget);
+    expect(find.text('Add API key'), findsOneWidget);
 
-    await tester.tap(find.text('add your api key.'));
+    await tester.tap(find.text('Add API key'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.byType(AnswerGenerationScreen), findsOneWidget);
