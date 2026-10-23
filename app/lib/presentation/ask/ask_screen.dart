@@ -313,9 +313,9 @@ class _AskEmptyState extends StatelessWidget {
               Text('Ask your notebook', style: theme.textTheme.titleMedium),
               const SizedBox(height: SynapseSpacing.sm),
               Text(
-                'Answers are built only from your own notes, and every answer '
-                'links back to the passage it came from. If your notes do not '
-                'cover it, you will be told that instead of a guess.',
+                'Answers are based solely on your notes, with links to the '
+                'passages that support them. If your notes don’t contain enough '
+                'information to answer a question, you’ll be told rather than given a guess.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colors.onSurfaceVariant,
