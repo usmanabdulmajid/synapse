@@ -198,6 +198,30 @@ void main() {
     expect(find.byType(AskScreen), findsOneWidget);
   });
 
+  testWidgets('the composer wraps a long question at 320px', (tester) async {
+    tester.view.physicalSize = const Size(320, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await pumpAskApp(
+      tester,
+      database: database,
+      llm: FixedReplyLlm('Under the flowerpot [1].'),
+    );
+
+    await tester.enterText(
+      find.byType(TextField).first,
+      'Where is the spare key, and which drawer in the kitchen holds the '
+      'documents for the house, the car and the insurance?',
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(TextField)).width, greaterThan(0));
+    expect(tester.getSize(find.byType(IconButton)).width, 48);
+  });
+
   testWidgets('send is disabled while an answer is in flight', (tester) async {
     final database = createTestDatabase();
     addTearDown(database.close);
