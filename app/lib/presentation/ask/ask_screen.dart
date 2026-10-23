@@ -137,10 +137,7 @@ class _QuestionComposer extends StatelessWidget {
         borderRadius: const BorderRadius.all(
           Radius.circular(SynapseRadius.xxl),
         ),
-        border: Border.all(
-          color: colors.outlineHairline,
-          width: SynapseGlass.hairline / 2,
-        ),
+        border: Border.all(color: colors.outlineHairline),
       ),
       child: Semantics(
         label: 'Ask your notes a question',
@@ -170,32 +167,22 @@ class _QuestionComposer extends StatelessWidget {
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.fromLTRB(
                   SynapseSpacing.lg,
-                  SynapseSpacing.sm,
+                  SynapseSpacing.md,
                   SynapseSpacing.none,
-                  SynapseSpacing.sm,
+                  SynapseSpacing.md,
                 ),
                 suffixIcon: Padding(
                   padding: const EdgeInsets.only(right: SynapseSpacing.xs),
-                  child: IconButton(
+                  child: IconButton.filled(
                     onPressed: canSend ? () => onAsk(controller.text) : null,
                     tooltip: isStreaming ? 'Answering' : 'Ask',
                     style: IconButton.styleFrom(
-                      fixedSize: const Size(
-                        SynapseSizing.controlLg,
-                        SynapseSizing.controlLg,
-                      ),
                       minimumSize: const Size(
-                        SynapseSizing.controlLg,
-                        SynapseSizing.controlLg,
+                        SynapseSizing.controlMd,
+                        SynapseSizing.controlMd,
                       ),
-                      padding: EdgeInsets.zero,
-                      shape: const CircleBorder(),
-                      backgroundColor: canSend
-                          ? colors.primaryContainer
-                          : colors.surfaceSoft,
-                      foregroundColor: canSend
-                          ? colors.onPrimaryContainer
-                          : colors.onSurfaceVariant,
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
                       disabledBackgroundColor: colors.surfaceSoft,
                       disabledForegroundColor: colors.onSurfaceVariant,
                     ),
@@ -258,10 +245,7 @@ class _ProviderNotice extends ConsumerWidget {
           borderRadius: const BorderRadius.all(
             Radius.circular(SynapseRadius.xxl),
           ),
-          border: Border.all(
-            color: colors.outlineHairline,
-            width: SynapseGlass.hairline / 2,
-          ),
+          border: Border.all(color: colors.outlineHairline),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -361,10 +345,7 @@ class _FailureCard extends StatelessWidget {
         borderRadius: const BorderRadius.all(
           Radius.circular(SynapseRadius.xxl),
         ),
-        border: Border.all(
-          color: colors.outlineHairline,
-          width: SynapseGlass.hairline / 2,
-        ),
+        border: Border.all(color: colors.outlineHairline),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
