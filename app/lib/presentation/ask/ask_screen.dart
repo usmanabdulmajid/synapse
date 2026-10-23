@@ -185,6 +185,7 @@ class _QuestionComposer extends StatelessWidget {
                       foregroundColor: colors.onPrimary,
                       disabledBackgroundColor: colors.surfaceSoft,
                       disabledForegroundColor: colors.onSurfaceVariant,
+                      shape: const CircleBorder(),
                     ),
                     icon: isStreaming
                         ? SizedBox(
