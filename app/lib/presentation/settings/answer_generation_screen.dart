@@ -106,7 +106,11 @@ class _AnswerGenerationScreenState
                   'provider you choose.',
 
               helperMaxLines: 2,
-              border: const OutlineInputBorder(),
+              border: const OutlineInputBorder(
+                borderRadius: BorderRadius.all(
+                  Radius.circular(SynapseRadius.xxl),
+                ),
+              ),
               suffixIcon: IconButton(
                 icon: Icon(_obscured ? LucideIcons.eye : LucideIcons.eye_off),
 
@@ -123,6 +127,13 @@ class _AnswerGenerationScreenState
               onPressed: _save,
               icon: const Icon(LucideIcons.save),
               label: const Text('Save key'),
+              style: ButtonStyle(
+                shape: WidgetStateProperty.all(
+                  RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(SynapseRadius.xxl),
+                  ),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: SynapseSpacing.md),
