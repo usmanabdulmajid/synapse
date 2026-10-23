@@ -34,6 +34,7 @@ class _AskScreenState extends ConsumerState<AskScreen> {
     final notes = ref.watch(notesProvider).value;
     final cited = citedSources(state, notes);
     final other = uncitedSources(state, notes);
+    final otherNoteCount = otherRetrievedNoteCount(cited, other);
 
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
@@ -91,6 +92,7 @@ class _AskScreenState extends ConsumerState<AskScreen> {
                           ),
                       ],
                       isStreaming: state.isStreaming,
+                      otherSourceCount: otherNoteCount,
                       onViewOtherSources: state.isStreaming || other.isEmpty
                           ? null
                           : () => context.push(

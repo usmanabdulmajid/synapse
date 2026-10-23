@@ -101,6 +101,30 @@ void main() {
     expect(source.excerpt, orphan.text);
   });
 
+  test('a second uncited chunk of a cited note is not another note', () {
+    final first = passage('0', 'house');
+    final second = passage('1', 'house');
+    final state = AskState(
+      sources: [first, second],
+      citations: [citation(1, first.chunkId, 'house')],
+    );
+
+    final cited = citedSources(state, notes);
+    final other = uncitedSources(state, notes);
+
+    expect(other, hasLength(1));
+    expect(otherRetrievedNoteCount(cited, other), 0);
+
+    final mixed = uncitedSources(
+      AskState(
+        sources: [first, second, passage('0', 'bike')],
+        citations: [citation(1, first.chunkId, 'house')],
+      ),
+      notes,
+    );
+    expect(otherRetrievedNoteCount(cited, mixed), 1);
+  });
+
   test('the saved label uses the note date without inventing a year', () {
     expect(savedLabel(DateTime(2026, 10, 12)), 'October 12');
     expect(savedLabel(DateTime(2024, 1, 2)), 'January 2');

@@ -73,15 +73,21 @@ void main() {
         ),
       ]);
 
-      expect(find.text('1 supporting note'), findsOneWidget);
+      expect(find.text('1 cited note'), findsOneWidget);
       final card = tester.widget<AnswerSourceCard>(
         find.byType(AnswerSourceCard),
       );
       final citedTitle = card.source.title;
       expect(find.text('Supports the answer'), findsOneWidget);
-      expect(find.text('Retrieval transparency'), findsOneWidget);
+      final action = find.text('View 1 other retrieved note');
+      expect(action, findsOneWidget);
 
-      await tester.tap(find.text('View other retrieved notes'));
+      expect(
+        tester.getRect(action).bottom,
+        lessThan(tester.getRect(find.byType(GlassNavBar)).top),
+      );
+
+      await tester.tap(action);
       await tester.pumpAndSettle();
 
       expect(find.byType(OtherRetrievedNotesScreen), findsOneWidget);
@@ -128,7 +134,7 @@ void main() {
       ),
     ]);
 
-    await tester.tap(find.text('View other retrieved notes'));
+    await tester.tap(find.text('View 1 other retrieved note'));
     await tester.pumpAndSettle();
     expect(find.byType(AnswerSourceCard), findsOneWidget);
 
@@ -147,9 +153,7 @@ void main() {
     expect(location, isNot('/ask/other'));
   });
 
-  testWidgets('no action and no section when every passage was cited', (
-    tester,
-  ) async {
+  testWidgets('no action when every passage was cited', (tester) async {
     final database = createTestDatabase();
     addTearDown(database.close);
     await _ask(tester, database, [
@@ -161,8 +165,7 @@ void main() {
       ),
     ]);
 
-    expect(find.text('View other retrieved notes'), findsNothing);
-    expect(find.text('Retrieval transparency'), findsNothing);
+    expect(find.textContaining('other retrieved'), findsNothing);
 
     GoRouter.of(tester.element(find.byType(AskScreen))).push('/ask/other');
     await tester.pumpAndSettle();

@@ -92,6 +92,16 @@ List<AskSource> uncitedSources(AskState state, List<Note>? notes) {
   return result;
 }
 
+int otherRetrievedNoteCount(List<AskSource> cited, List<AskSource> other) {
+  final citedNoteIds = <String>{
+    for (final source in cited) source.passage.noteId,
+  };
+  return <String>{
+    for (final source in other)
+      if (!citedNoteIds.contains(source.passage.noteId)) source.passage.noteId,
+  }.length;
+}
+
 String savedLabel(DateTime date) => '${_months[date.month - 1]} ${date.day}';
 
 const List<String> _months = [

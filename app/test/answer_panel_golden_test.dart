@@ -54,6 +54,7 @@ final List<_State> _states = [
           subtitle: 'Matched on keywords',
         ),
       ],
+      otherSourceCount: 1,
       onViewOtherSources: _noop,
     ),
     const Size(400, 720),

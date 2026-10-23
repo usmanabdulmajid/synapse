@@ -246,6 +246,7 @@ class AnswerPanel extends StatelessWidget {
     this.rejectedMarkers = const <int>[],
     this.sources = const <AnswerSource>[],
     this.isStreaming = false,
+    this.otherSourceCount = 0,
     this.onViewOtherSources,
     super.key,
   });
@@ -260,6 +261,8 @@ class AnswerPanel extends StatelessWidget {
 
   final bool isStreaming;
 
+  final int otherSourceCount;
+
   final VoidCallback? onViewOtherSources;
 
   bool get isSourced => verdict == AnswerVerdict.cited && !isStreaming;
@@ -272,7 +275,7 @@ class AnswerPanel extends StatelessWidget {
       for (final source in sources)
         if (source.marker != null) source,
     ];
-    final noteCount = _supportingNoteCount(cited);
+    final noteCount = _citedNoteCount(cited);
     final answer = text.isEmpty && isStreaming ? 'Thinking…' : text;
 
     if (verdict == AnswerVerdict.refusal && !isStreaming) {
@@ -311,19 +314,31 @@ class AnswerPanel extends StatelessWidget {
           const SizedBox(height: SynapseSpacing.xl),
           Text('Sources', style: theme.textTheme.titleSmall),
           const SizedBox(height: SynapseSpacing.sm),
-          if (!isSourced || cited.isEmpty)
+          if (!isSourced || cited.isEmpty) ...[
             Text(
-              'No supporting notes were cited by this answer.',
+              'No notes were cited by this answer.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
-            )
-          else ...[
-            Text(
-              _supportLabel(noteCount, cited.length),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+            ),
+            if (onViewOtherSources != null) ...[
+              const SizedBox(height: SynapseSpacing.xs),
+              _otherSourcesAction(context),
+            ],
+          ] else ...[
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: SynapseSpacing.sm,
+              runSpacing: SynapseSpacing.xs,
+              children: [
+                Text(
+                  _citedLabel(noteCount, cited.length),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                if (onViewOtherSources != null) _otherSourcesAction(context),
+              ],
             ),
             const SizedBox(height: SynapseSpacing.md),
             for (var index = 0; index < cited.length; index++) ...[
@@ -331,33 +346,12 @@ class AnswerPanel extends StatelessWidget {
               AnswerSourceCard(source: cited[index], supportsAnswer: true),
             ],
           ],
-          if (onViewOtherSources != null) ...[
-            const SizedBox(height: SynapseSpacing.xl),
-            Text('Retrieval transparency', style: theme.textTheme.titleSmall),
-            const SizedBox(height: SynapseSpacing.sm),
-            Text(
-              "Other notes were considered but weren't used to support this "
-              'answer.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: SynapseSpacing.sm),
-            TextButton(
-              onPressed: onViewOtherSources,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, SynapseSizing.tapTargetMin),
-                alignment: AlignmentDirectional.centerStart,
-              ),
-              child: const Text('View other retrieved notes'),
-            ),
-          ],
         ],
       ],
     );
   }
 
-  int _supportingNoteCount(List<AnswerSource> cited) {
+  int _citedNoteCount(List<AnswerSource> cited) {
     final identified = <String>{};
     var unidentified = 0;
     for (final source in cited) {
@@ -371,9 +365,28 @@ class AnswerPanel extends StatelessWidget {
     return identified.length + unidentified;
   }
 
-  String _supportLabel(int notes, int passages) {
-    final count = '$notes supporting note${notes == 1 ? '' : 's'}';
+  String _citedLabel(int notes, int passages) {
+    final count = '$notes cited note${notes == 1 ? '' : 's'}';
     if (passages == notes) return count;
     return '$count · $passages passage${passages == 1 ? '' : 's'}';
+  }
+
+  Widget _otherSourcesAction(BuildContext context) {
+    final theme = Theme.of(context);
+    return TextButton(
+      onPressed: onViewOtherSources,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, SynapseSizing.tapTargetMin),
+        padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.xs),
+        textStyle: theme.textTheme.labelMedium,
+        alignment: AlignmentDirectional.centerStart,
+      ),
+      child: Text(_otherSourcesLabel(otherSourceCount)),
+    );
+  }
+
+  String _otherSourcesLabel(int count) {
+    if (count <= 0) return 'View other retrieved notes';
+    return 'View $count other retrieved note${count == 1 ? '' : 's'}';
   }
 }

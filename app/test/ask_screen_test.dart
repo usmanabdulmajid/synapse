@@ -127,7 +127,7 @@ void main() {
     expect(find.widgetWithText(AnswerPanel, 'Answer'), findsOneWidget);
     expect(find.text('Based on information in your notes.'), findsOneWidget);
     expect(find.text('Sources'), findsOneWidget);
-    expect(find.text('1 supporting note'), findsOneWidget);
+    expect(find.text('1 cited note'), findsOneWidget);
     expect(find.text('House'), findsOneWidget);
     expect(find.text('Note · Saved October 3'), findsOneWidget);
     expect(find.textContaining('flowerpot'), findsWidgets);
