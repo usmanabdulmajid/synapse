@@ -154,7 +154,11 @@ class _SearchBar extends StatelessWidget {
                       hintText: 'Search your notes…',
                       labelText: 'Search your notes',
                       prefixIcon: Icon(LucideIcons.search),
-                      border: OutlineInputBorder(),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.all(
+                          Radius.circular(SynapseRadius.xxl),
+                        ),
+                      ),
                     ),
                     onChanged: onChanged,
                   )
