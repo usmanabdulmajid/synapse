@@ -260,7 +260,7 @@ class _ProviderNotice extends ConsumerWidget {
             Expanded(
               child: Text(
                 'Answers are currently extracted directly from your notes. '
-                'To see generated answers,',
+                'Add an API key to generate answers.',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
