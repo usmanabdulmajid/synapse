@@ -51,6 +51,10 @@ class ScopeControl<T> extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: isSelected ? null : () => onSelected(option),
                   style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: SynapseSpacing.md,
+                    ),
+
                     backgroundColor: isSelected
                         ? colors.primaryContainer
                         : colors.surface,
