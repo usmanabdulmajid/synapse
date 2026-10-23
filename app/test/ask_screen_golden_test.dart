@@ -132,7 +132,7 @@ void main() {
       expect(find.byType(AnswerSourceCard), findsNWidgets(2));
       expect(find.byType(CitationMarker), findsNWidgets(2));
       expect(find.text('View 1 other retrieved note'), findsOneWidget);
-      expect(find.textContaining('Demo mode'), findsOneWidget);
+      expect(find.text('add your api key.'), findsOneWidget);
 
       await expectLater(
         find.byType(SynapseApp),
@@ -150,7 +150,7 @@ void main() {
       expect(find.text('Ask your notebook'), findsOneWidget);
       expect(find.text('Answer'), findsNothing);
       expect(find.text('Sources'), findsNothing);
-      expect(find.textContaining('Demo mode'), findsOneWidget);
+      expect(find.text('add your api key.'), findsOneWidget);
 
       await expectLater(
         find.byType(SynapseApp),

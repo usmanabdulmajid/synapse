@@ -157,10 +157,15 @@ void main() {
       llm: const ExtractiveLlmProvider(),
     );
 
-    expect(find.textContaining('Demo mode'), findsOneWidget);
-    expect(find.text('Add API key'), findsOneWidget);
+    expect(find.textContaining('Demo mode'), findsNothing);
+    expect(find.byIcon(LucideIcons.info), findsOneWidget);
+    expect(
+      find.textContaining('directly extracted from your notes'),
+      findsOneWidget,
+    );
+    expect(find.text('add your api key.'), findsOneWidget);
 
-    await tester.tap(find.text('Add API key'));
+    await tester.tap(find.text('add your api key.'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.byType(AnswerGenerationScreen), findsOneWidget);

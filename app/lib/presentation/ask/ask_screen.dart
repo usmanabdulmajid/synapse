@@ -237,14 +237,15 @@ class _ProviderNotice extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Icon(
-            LucideIcons.flask_conical,
+            LucideIcons.info,
             size: SynapseSizing.glyphSm,
             color: colors.onSurfaceVariant,
           ),
           const SizedBox(width: SynapseSpacing.sm),
           Expanded(
             child: Text(
-              'Demo mode · Answers are extracted from your notes.',
+              'Answers are currently directly extracted from your notes, to '
+              'see generated answers,',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -261,7 +262,7 @@ class _ProviderNotice extends ConsumerWidget {
               textStyle: theme.textTheme.labelSmall,
               foregroundColor: colors.primary,
             ),
-            child: const Text('Add API key'),
+            child: const Text('add your api key.'),
           ),
         ],
       ),

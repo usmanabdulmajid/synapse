@@ -35,7 +35,9 @@ void main() {
     expect(find.text('Ask your notes a question'), findsOneWidget);
   });
 
-  testWidgets('demo mode is disclosed on the ask screen', (tester) async {
+  testWidgets('the extractive answerer is disclosed on the ask screen', (
+    tester,
+  ) async {
     final database = createTestDatabase();
     addTearDown(database.close);
 
@@ -43,7 +45,7 @@ void main() {
     await tapTab(tester, 'Ask');
 
     expect(
-      find.textContaining('Demo mode · Answers are extracted'),
+      find.textContaining('directly extracted from your notes'),
       findsOneWidget,
     );
   });
