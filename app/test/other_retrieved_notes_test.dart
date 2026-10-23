@@ -78,7 +78,7 @@ void main() {
         find.byType(AnswerSourceCard),
       );
       final citedTitle = card.source.title;
-      expect(find.text('Supports the answer'), findsOneWidget);
+      expect(find.text('Cited note · Saved October 12'), findsOneWidget);
       final action = find.text('View 1 other retrieved note');
       expect(action, findsOneWidget);
 
@@ -93,7 +93,8 @@ void main() {
       expect(find.byType(OtherRetrievedNotesScreen), findsOneWidget);
       expect(find.text('Other Retrieved Notes'), findsOneWidget);
       expect(find.byType(AnswerSourceCard), findsOneWidget);
-      expect(find.text('Supports the answer'), findsNothing);
+      expect(find.textContaining('Cited note'), findsNothing);
+      expect(find.text('Retrieved note · Saved October 3'), findsOneWidget);
       expect(
         find.widgetWithText(AnswerSourceCard, citedTitle),
         findsNothing,
@@ -106,7 +107,10 @@ void main() {
 
       expect(find.byType(OtherRetrievedNotesScreen), findsNothing);
       expect(find.byType(AskScreen), findsOneWidget);
-      expect(find.text('The key is under the flowerpot [1].'), findsOneWidget);
+      expect(
+        find.textContaining('The key is under the flowerpot'),
+        findsOneWidget,
+      );
       expect(
         tester.widget<TextField>(find.byType(TextField).first).controller?.text,
         'Where is the key?',

@@ -28,7 +28,7 @@ class AskSource {
   String? get metadata {
     final note = this.note;
     if (note == null) return null;
-    return 'Note · Saved ${savedLabel(note.updatedAt)}';
+    return 'Saved ${savedLabel(note.updatedAt)}';
   }
 
   String get matchLabel => 'Matched on ${passage.matchReason}';
@@ -41,6 +41,7 @@ class AskSource {
     marker: marker,
     title: noteTitle,
     sourceId: passage.noteId,
+    paper: note?.paper,
     excerpt: excerpt,
     metadata: metadata,
     subtitle: matchLabel,

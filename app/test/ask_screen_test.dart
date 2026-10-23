@@ -1,10 +1,14 @@
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/core/failure.dart';
 import 'package:synapse_app/data/app_database.dart';
+import 'package:synapse_app/data/providers.dart';
 import 'package:synapse_app/core/result.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/entities.dart';
@@ -12,9 +16,9 @@ import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/injection.dart';
 import 'package:synapse_app/main.dart';
 import 'package:synapse_app/presentation/ask/ask_screen.dart';
+import 'package:synapse_app/presentation/settings/answer_generation_screen.dart';
 import 'package:synapse_core/synapse_core.dart';
 
-import 'support/nav_bar.dart';
 import 'support/test_harness.dart';
 
 class FixedReplyLlm implements LlmProvider {
@@ -34,6 +38,21 @@ class FixedReplyLlm implements LlmProvider {
   }
 }
 
+class PendingLlm implements LlmProvider {
+  final _controller = StreamController<Result<String>>();
+
+  @override
+  String get providerId => 'pending';
+
+  @override
+  Future<bool> isConfigured() async => true;
+
+  @override
+  Stream<Result<String>> streamCompletion(String prompt) => _controller.stream;
+
+  Future<void> finish() => _controller.close();
+}
+
 class FailingLlm implements LlmProvider {
   const FailingLlm(this.failure);
 
@@ -51,7 +70,7 @@ class FailingLlm implements LlmProvider {
   }
 }
 
-Future<void> pumpAskScreen(
+Future<void> pumpAskApp(
   WidgetTester tester, {
   required AppDatabase database,
   required LlmProvider llm,
@@ -64,6 +83,7 @@ Future<void> pumpAskScreen(
       body: 'The spare key is under the third flowerpot.',
       updatedAt: DateTime(2026, 10, 3),
       createdAt: DateTime(2026, 10, 3),
+      paper: 'pink',
     ),
   );
 
@@ -73,14 +93,19 @@ Future<void> pumpAskScreen(
         appDatabaseProvider.overrideWithValue(database),
         activeLlmProvider.overrideWith((ref) async => llm),
       ],
-      child: const SynapseApp(),
+      child: const SynapseApp(initialLocation: '/ask'),
     ),
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
+}
 
-  await tapNavDestination(tester, navDestination('Ask'));
-
+Future<void> pumpAskScreen(
+  WidgetTester tester, {
+  required AppDatabase database,
+  required LlmProvider llm,
+}) async {
+  await pumpAskApp(tester, database: database, llm: llm);
   await tester.enterText(
     find.byType(TextField).first,
     'Where is the spare key?',
@@ -91,6 +116,83 @@ Future<void> pumpAskScreen(
 }
 
 void main() {
+  testWidgets('the composer disables send until a real question is typed', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await pumpAskApp(
+      tester,
+      database: database,
+      llm: FixedReplyLlm('Under the flowerpot [1].'),
+    );
+
+    IconButton send() => tester.widget<IconButton>(
+      find.widgetWithIcon(IconButton, LucideIcons.send),
+    );
+    expect(send().onPressed, isNull, reason: 'empty input must not submit');
+
+    await tester.enterText(find.byType(TextField).first, '   ');
+    await tester.pump();
+    expect(send().onPressed, isNull, reason: 'whitespace must not submit');
+
+    await tester.enterText(find.byType(TextField).first, 'Where is the key?');
+    await tester.pump();
+    expect(send().onPressed, isNotNull);
+
+    await tester.tap(find.widgetWithIcon(IconButton, LucideIcons.send));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Answer'), findsOneWidget);
+  });
+
+  testWidgets('the demo notice offers the existing API-key page', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await pumpAskApp(
+      tester,
+      database: database,
+      llm: const ExtractiveLlmProvider(),
+    );
+
+    expect(find.textContaining('Demo mode'), findsOneWidget);
+    expect(find.text('Add API key'), findsOneWidget);
+
+    await tester.tap(find.text('Add API key'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(AnswerGenerationScreen), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(AskScreen), findsOneWidget);
+  });
+
+  testWidgets('send is disabled while an answer is in flight', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final llm = PendingLlm();
+    await pumpAskApp(tester, database: database, llm: llm);
+
+    await tester.enterText(find.byType(TextField).first, 'Where is the key?');
+    await tester.pump();
+    await tester.tap(find.widgetWithIcon(IconButton, LucideIcons.send));
+    await tester.pump();
+    expect(find.text('Thinking…'), findsOneWidget);
+
+    final send = tester.widget<IconButton>(find.byType(IconButton));
+    expect(send.onPressed, isNull);
+
+    llm._controller.add(const Ok('Under the flowerpot [1].'));
+    await llm.finish();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Answer'), findsOneWidget);
+  });
+
   testWidgets('the result clears the floating navigation bar', (tester) async {
     final database = createTestDatabase();
     addTearDown(database.close);
@@ -129,9 +231,9 @@ void main() {
     expect(find.text('Sources'), findsOneWidget);
     expect(find.text('1 cited note'), findsOneWidget);
     expect(find.text('House'), findsOneWidget);
-    expect(find.text('Note · Saved October 3'), findsOneWidget);
+    expect(find.text('Cited note · Saved October 3'), findsOneWidget);
     expect(find.textContaining('flowerpot'), findsWidgets);
-    expect(find.text('Supports the answer'), findsOneWidget);
+    expect(find.text('Cited note · Saved October 3'), findsOneWidget);
     expect(find.text('1'), findsWidgets);
 
     expect(find.textContaining('never in the notes searched'), findsNothing);
@@ -194,6 +296,12 @@ void main() {
     );
 
     expect(find.textContaining('API key was rejected'), findsOneWidget);
+    expect(
+      find.byType(AnswerPanel),
+      findsNothing,
+      reason: 'a failed request must not draw an empty sourced answer',
+    );
+    expect(find.text('Try again'), findsOneWidget);
   });
 
   group('an answer is shown as sourced only when it is', () {

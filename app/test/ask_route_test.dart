@@ -88,7 +88,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.byType(AnswerPanel), findsOneWidget);
-    expect(find.text('The key is under the flowerpot [1].'), findsOneWidget);
+    expect(
+      find.textContaining('The key is under the flowerpot'),
+      findsOneWidget,
+    );
     expect(locationOf(tester), '/ask');
 
     await tester.tap(find.byType(AnswerSourceCard));

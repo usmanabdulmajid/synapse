@@ -90,6 +90,17 @@ void main() {
       }
     });
 
+    test('the quiet text clears the body floor on every tone', () {
+      for (final tone in SynapsePaperPalette.tones) {
+        final ratio = contrastRatio(tone.mutedInk, tone.paper);
+        expect(
+          ratio,
+          greaterThanOrEqualTo(ContrastFloor.body.minimum),
+          reason: '${tone.id}: ${ratio.toStringAsFixed(2)}:1',
+        );
+      }
+    });
+
     test('the editor selection is a wash of the ink, not the ink itself', () {
       expect(SynapsePaperTone.selectionWash, greaterThan(0));
       expect(SynapsePaperTone.selectionWash, lessThan(0.5));

@@ -43,26 +43,14 @@ class _AskScreenState extends ConsumerState<AskScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(
             SynapseSpacing.lg,
-            SynapseSpacing.sm,
+            SynapseSpacing.lg,
             SynapseSpacing.lg,
             SynapseSpacing.sm,
           ),
-          child: TextField(
+          child: _QuestionComposer(
             controller: _controller,
-            textInputAction: TextInputAction.send,
-            onSubmitted: _ask,
-            decoration: InputDecoration(
-              hintText: 'Ask your notes a question…',
-
-              labelText: 'Ask your notes a question',
-              prefixIcon: const Icon(LucideIcons.circle_question_mark),
-              suffixIcon: IconButton(
-                icon: const Icon(LucideIcons.send),
-                tooltip: 'Ask',
-                onPressed: () => _ask(_controller.text),
-              ),
-              border: const OutlineInputBorder(),
-            ),
+            isStreaming: state.isStreaming,
+            onAsk: _ask,
           ),
         ),
         const _ProviderNotice(),
@@ -72,33 +60,42 @@ class _AskScreenState extends ConsumerState<AskScreen> {
               : ListView(
                   padding: EdgeInsets.fromLTRB(
                     SynapseSpacing.lg,
-                    SynapseSpacing.sm,
+                    SynapseSpacing.md,
                     SynapseSpacing.lg,
                     bottomInset + SynapseSpacing.xxl,
                   ),
                   children: [
                     if (state.failure case final failure?)
-                      _FailureCard(message: failure.userMessage),
-                    AnswerPanel(
-                      text: state.answerText,
-                      verdict: state.verdict,
-                      rejectedMarkers: state.rejectedMarkers,
-                      sources: [
-                        for (final source in cited)
-                          source.toAnswerSource(
-                            onTap: source.note == null
-                                ? null
-                                : () => _open(source),
-                          ),
-                      ],
-                      isStreaming: state.isStreaming,
-                      otherSourceCount: otherNoteCount,
-                      onViewOtherSources: state.isStreaming || other.isEmpty
-                          ? null
-                          : () => context.push(
-                              const OtherRetrievedNotesDestination().location,
+                      _FailureCard(
+                        message: failure.userMessage,
+                        onRetry: state.isStreaming
+                            ? null
+                            : () => _ask(_controller.text),
+                      ),
+
+                    if (state.answerText.trim().isNotEmpty ||
+                        state.citations.isNotEmpty ||
+                        state.isStreaming)
+                      AnswerPanel(
+                        text: state.answerText,
+                        verdict: state.verdict,
+                        rejectedMarkers: state.rejectedMarkers,
+                        sources: [
+                          for (final source in cited)
+                            source.toAnswerSource(
+                              onTap: source.note == null
+                                  ? null
+                                  : () => _open(source),
                             ),
-                    ),
+                        ],
+                        isStreaming: state.isStreaming,
+                        otherSourceCount: otherNoteCount,
+                        onViewOtherSources: state.isStreaming || other.isEmpty
+                            ? null
+                            : () => context.push(
+                                const OtherRetrievedNotesDestination().location,
+                              ),
+                      ),
                   ],
                 ),
         ),
@@ -111,8 +108,105 @@ class _AskScreenState extends ConsumerState<AskScreen> {
   }
 
   void _ask(String question) {
-    if (question.trim().isEmpty) return;
-    ref.read(askProvider.notifier).ask(question);
+    final trimmed = question.trim();
+    if (trimmed.isEmpty) return;
+    if (ref.read(askProvider).isStreaming) return;
+    ref.read(askProvider.notifier).ask(trimmed);
+  }
+}
+
+class _QuestionComposer extends StatelessWidget {
+  const _QuestionComposer({
+    required this.controller,
+    required this.isStreaming,
+    required this.onAsk,
+  });
+
+  final TextEditingController controller;
+  final bool isStreaming;
+  final ValueChanged<String> onAsk;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.synapseColors;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: const BorderRadius.all(
+          Radius.circular(SynapseRadius.xxl),
+        ),
+        border: Border.all(color: colors.outlineHairline),
+      ),
+      child: Semantics(
+        label: 'Ask your notes a question',
+        textField: true,
+        child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (context, value, _) {
+            final canSend = value.text.trim().isNotEmpty && !isStreaming;
+            return TextField(
+              controller: controller,
+              minLines: 1,
+              maxLines: 4,
+              textInputAction: TextInputAction.send,
+              keyboardType: TextInputType.text,
+              onSubmitted: (question) {
+                if (question.trim().isNotEmpty && !isStreaming) {
+                  onAsk(question);
+                }
+              },
+              onTapOutside: (_) => FocusScope.of(context).unfocus(),
+              style: theme.textTheme.bodyLarge,
+              decoration: InputDecoration(
+                hintText: 'Ask your notes a question',
+                hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.fromLTRB(
+                  SynapseSpacing.lg,
+                  SynapseSpacing.md,
+                  SynapseSpacing.none,
+                  SynapseSpacing.md,
+                ),
+                suffixIcon: Padding(
+                  padding: const EdgeInsets.only(right: SynapseSpacing.xs),
+                  child: IconButton.filled(
+                    onPressed: canSend ? () => onAsk(controller.text) : null,
+                    tooltip: isStreaming ? 'Answering' : 'Ask',
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(
+                        SynapseSizing.controlMd,
+                        SynapseSizing.controlMd,
+                      ),
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
+                      disabledBackgroundColor: colors.surfaceSoft,
+                      disabledForegroundColor: colors.onSurfaceVariant,
+                    ),
+                    icon: isStreaming
+                        ? SizedBox(
+                            width: SynapseSizing.glyphSm,
+                            height: SynapseSizing.glyphSm,
+                            child: CircularProgressIndicator(
+                              strokeWidth: SynapseSpacing.xs / 2,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          )
+                        : const Icon(
+                            LucideIcons.send,
+                            size: SynapseSizing.glyphSm,
+                          ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 }
 
@@ -140,6 +234,7 @@ class _ProviderNotice extends ConsumerWidget {
         SynapseSpacing.sm,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Icon(
             LucideIcons.flask_conical,
@@ -149,10 +244,24 @@ class _ProviderNotice extends ConsumerWidget {
           const SizedBox(width: SynapseSpacing.sm),
           Expanded(
             child: Text(
-              'Demo mode: answers are extracted from your notes, not '
-              'generated. Add an API key in Settings for a written answer.',
-              style: theme.textTheme.labelSmall,
+              'Demo mode · Answers are extracted from your notes.',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
+          ),
+          TextButton(
+            onPressed: () =>
+                context.push(const AnswerGenerationDestination().location),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, SynapseSizing.tapTargetMin),
+              padding: const EdgeInsets.symmetric(
+                horizontal: SynapseSpacing.xs,
+              ),
+              textStyle: theme.textTheme.labelSmall,
+              foregroundColor: colors.primary,
+            ),
+            child: const Text('Add API key'),
           ),
         ],
       ),
@@ -168,27 +277,35 @@ class _AskEmptyState extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = context.synapseColors;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.huge),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              LucideIcons.messages_square,
-              size: SynapseSizing.glyphLg,
-              color: colors.onSurfaceVariant,
-            ),
-            const SizedBox(height: SynapseSpacing.lg),
-            Text('Ask your notebook', style: theme.textTheme.titleMedium),
-            const SizedBox(height: SynapseSpacing.sm),
-            Text(
-              'Answers are built only from your own notes, and every answer '
-              'links back to the passage it came from. If your notes do not '
-              'cover it, you will be told that instead of a guess.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(
+          horizontal: SynapseSpacing.huge,
+          vertical: SynapseSpacing.xxl,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                LucideIcons.messages_square,
+                size: SynapseSizing.glyphLg - SynapseSizing.glyphSm,
+                color: colors.onSurfaceVariant,
+              ),
+              const SizedBox(height: SynapseSpacing.lg),
+              Text('Ask your notebook', style: theme.textTheme.titleMedium),
+              const SizedBox(height: SynapseSpacing.sm),
+              Text(
+                'Answers are built only from your own notes, and every answer '
+                'links back to the passage it came from. If your notes do not '
+                'cover it, you will be told that instead of a guess.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -196,36 +313,61 @@ class _AskEmptyState extends StatelessWidget {
 }
 
 class _FailureCard extends StatelessWidget {
-  const _FailureCard({required this.message});
+  const _FailureCard({required this.message, this.onRetry});
 
   final String message;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.synapseColors;
-    return Card(
-      color: colors.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(SynapseSpacing.md),
-        child: Row(
-          children: [
-            Icon(
-              LucideIcons.circle_alert,
-              size: SynapseSizing.glyphMd,
-              color: colors.onErrorContainer,
-            ),
-            const SizedBox(width: SynapseSpacing.md),
-            Expanded(
-              child: Text(
-                message,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onErrorContainer,
-                ),
-              ),
-            ),
-          ],
+    return Container(
+      padding: const EdgeInsets.all(SynapseSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: const BorderRadius.all(
+          Radius.circular(SynapseRadius.xxl),
         ),
+        border: Border.all(color: colors.outlineHairline),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            LucideIcons.circle_alert,
+            size: SynapseSizing.glyphSm,
+            color: colors.error,
+          ),
+          const SizedBox(width: SynapseSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  message,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onCanvas,
+                  ),
+                ),
+                if (onRetry != null) ...[
+                  const SizedBox(height: SynapseSpacing.xs),
+                  TextButton(
+                    onPressed: onRetry,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, SynapseSizing.tapTargetMin),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: SynapseSpacing.xs,
+                      ),
+                      alignment: AlignmentDirectional.centerStart,
+                    ),
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

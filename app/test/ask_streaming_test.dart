@@ -108,12 +108,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(
-      find.text('The spare key is under the flowerpot [1].'),
+      find.textContaining('The spare key is under the flowerpot'),
       findsOneWidget,
     );
 
     expect(find.text('Based on information in your notes.'), findsOneWidget);
     expect(find.byType(AnswerSourceCard), findsOneWidget);
-    expect(find.text('Supports the answer'), findsOneWidget);
+    expect(find.text('Cited note · Saved October 3'), findsOneWidget);
   });
 }

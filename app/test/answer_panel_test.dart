@@ -21,13 +21,17 @@ AnswerSource source({
   int? marker = 1,
   String title = 'Move-in day',
   String? sourceId,
+  String? paper,
+  VoidCallback? onTap,
 }) => AnswerSource(
   marker: marker,
   title: title,
   sourceId: sourceId,
+  paper: paper,
   excerpt: 'The spare key is under the third flowerpot.',
-  metadata: 'Note · Saved October 12',
+  metadata: 'Saved October 12',
   subtitle: 'Matched on keywords',
+  onTap: onTap,
 );
 
 void main() {
@@ -46,16 +50,90 @@ void main() {
 
     expect(find.widgetWithText(AnswerPanel, 'Answer'), findsOneWidget);
     expect(
-      find.text('The spare key is under the flowerpot [1].'),
+      find.textContaining('The spare key is under the flowerpot'),
       findsOneWidget,
     );
     expect(find.text('Based on information in your notes.'), findsOneWidget);
     expect(find.text('Sources'), findsOneWidget);
     expect(find.text('1 cited note'), findsOneWidget);
     expect(find.byType(AnswerSourceCard), findsOneWidget);
-    expect(find.text('Supports the answer'), findsOneWidget);
+    expect(find.text('Cited note · Saved October 12'), findsOneWidget);
     expect(numberedChips(), findsOneWidget);
     expect(find.byType(AnswerUnsourcedNotice), findsNothing);
+  });
+
+  testWidgets('a cited source uses its note paper and names its status', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      hosted(
+        AnswerPanel(
+          text: 'The spare key is under the flowerpot [1].',
+          verdict: AnswerVerdict.cited,
+          sources: [source(paper: 'pink')],
+        ),
+      ),
+    );
+
+    final surface = find.descendant(
+      of: find.byType(AnswerSourceCard),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Material && widget.color == SynapsePaperTone.pink.paper,
+      ),
+    );
+    expect(surface, findsOneWidget);
+    expect(find.text('Cited note · Saved October 12'), findsOneWidget);
+    expect(find.text('Cited note · Saved October 12'), findsOneWidget);
+  });
+
+  testWidgets('a citation marker is a chip and opens its source', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    var opened = 0;
+    await tester.pumpWidget(
+      hosted(
+        AnswerPanel(
+          text: 'The spare key is under the flowerpot [1].',
+          verdict: AnswerVerdict.cited,
+          sources: [source(paper: 'pink', onTap: () => opened++)],
+        ),
+      ),
+    );
+
+    expect(
+      find.text('The spare key is under the flowerpot [1].'),
+      findsNothing,
+      reason: 'the raw bracket should be replaced by a marker',
+    );
+    expect(find.byType(CitationMarker), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Citation 1')), findsWidgets);
+
+    await tester.tap(find.byType(CitationMarker));
+    expect(opened, 1);
+    handle.dispose();
+  });
+
+  testWidgets('an unresolved marker stays raw and is not tappable', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      hosted(
+        AnswerPanel(
+          text: 'The key is in the shed [9].',
+          verdict: AnswerVerdict.ungrounded,
+          rejectedMarkers: const [9],
+          sources: [source()],
+        ),
+      ),
+    );
+
+    expect(find.textContaining('[9]'), findsWidgets);
+    expect(find.byType(CitationMarker), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Citation 9')), findsNothing);
+    handle.dispose();
   });
 
   testWidgets('two cited passages produce two cards and a plural count', (
@@ -78,7 +156,7 @@ void main() {
 
     expect(find.text('2 cited notes'), findsOneWidget);
     expect(find.byType(AnswerSourceCard), findsNWidgets(2));
-    expect(find.text('Supports the answer'), findsNWidgets(2));
+    expect(find.textContaining('Cited note'), findsNWidgets(2));
   });
 
   testWidgets('two passages from one note are one cited note', (tester) async {

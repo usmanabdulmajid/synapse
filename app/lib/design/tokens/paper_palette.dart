@@ -61,11 +61,19 @@ enum SynapsePaperTone {
 
   static const double foldBackLift = 0.08;
 
+  static const double mutedInkDepth = 0.8;
+
+  static const double borderDepth = 0.16;
+
   static const double foldCreaseOpacity = 0.18;
 
   static const double foldShadowOpacity = 0.08;
 
   Color get back => Color.lerp(paper, ink, foldBackLift)!;
+
+  Color get mutedInk => Color.lerp(paper, ink, mutedInkDepth)!;
+
+  Color get border => Color.lerp(paper, ink, borderDepth)!;
 
   Color get crease => ink.withValues(alpha: foldCreaseOpacity).over(back);
 

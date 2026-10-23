@@ -5,8 +5,14 @@ import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/presentation/ask/ask_providers.dart';
 import 'package:synapse_app/presentation/ask/ask_sources.dart';
 
-Note note(String id, String title, DateTime saved) =>
-    Note(id: id, title: title, body: '', updatedAt: saved, createdAt: saved);
+Note note(String id, String title, DateTime saved, {String? paper}) => Note(
+  id: id,
+  title: title,
+  body: '',
+  updatedAt: saved,
+  createdAt: saved,
+  paper: paper,
+);
 
 RetrievedPassage passage(String id, String noteId, {int start = 0}) =>
     RetrievedPassage(
@@ -30,7 +36,7 @@ Citation citation(int marker, String chunkId, String noteId, {int start = 0}) =>
 void main() {
   final saved = DateTime(2026, 10, 12);
   final notes = [
-    note('house', 'House access details', saved),
+    note('house', 'House access details', saved, paper: 'pink'),
     note('bike', 'Bike notes', DateTime(2026, 10, 3)),
   ];
 
@@ -48,7 +54,8 @@ void main() {
     expect(cited, hasLength(1));
     expect(cited.single.marker, 1);
     expect(cited.single.noteTitle, 'House access details');
-    expect(cited.single.metadata, 'Note · Saved October 12');
+    expect(cited.single.metadata, 'Saved October 12');
+    expect(cited.single.toAnswerSource().paper, 'pink');
     expect(cited.single.excerpt, first.text);
     expect(cited.single.toAnswerSource().sourceId, 'house');
     expect(uncited, hasLength(1));

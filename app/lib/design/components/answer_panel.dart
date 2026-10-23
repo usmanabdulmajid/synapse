@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../tokens/color_tokens.dart';
+import '../tokens/note_type.dart';
+import '../tokens/paper_palette.dart';
 import '../tokens/scales.dart';
 import 'citation_chip.dart';
 
@@ -15,6 +17,7 @@ class AnswerSource {
     required this.marker,
     required this.title,
     this.sourceId,
+    this.paper,
     this.excerpt = '',
     this.metadata,
     this.subtitle,
@@ -26,6 +29,8 @@ class AnswerSource {
   final String title;
 
   final String? sourceId;
+
+  final String? paper;
 
   final String excerpt;
 
@@ -52,27 +57,34 @@ class AnswerSourceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = context.synapseColors;
+    final tone = SynapsePaperTone.byId(source.paper);
     final marker = source.marker;
     final metadata = source.metadata;
     final subtitle = source.subtitle;
+    final status = supportsAnswer ? 'Cited note' : 'Retrieved note';
+    final statusLine = metadata == null ? status : '$status · $metadata';
+    final quietStyle = theme.textTheme.labelSmall?.copyWith(
+      color: tone.mutedInk,
+    );
+    final openStyle = theme.textTheme.labelSmall?.copyWith(
+      color: tone.mutedInk,
+      fontWeight: FontWeight.w600,
+    );
 
     return MergeSemantics(
-      child: Card(
-        margin: EdgeInsets.zero,
-        elevation: 0,
-        color: colors.surface,
-        surfaceTintColor: colors.surface,
+      child: Material(
+        color: tone.paper,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.all(
-            Radius.circular(SynapseRadius.md),
+            Radius.circular(SynapseRadius.xxl),
           ),
+          side: BorderSide(color: tone.border),
         ),
         child: InkWell(
           onTap: source.onTap,
           child: Padding(
-            padding: const EdgeInsets.all(SynapseSpacing.md),
+            padding: const EdgeInsets.all(SynapseSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -82,48 +94,64 @@ class AnswerSourceCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         source.title,
-                        style: theme.textTheme.titleMedium,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: SynapseNoteType.title(theme)
+                            .copyWith(color: tone.ink),
                       ),
                     ),
                     if (marker != null) ...[
                       const SizedBox(width: SynapseSpacing.sm),
-                      CitationChip(marker: marker),
+                      CitationChip(
+                        marker: marker,
+                        background: tone.ink,
+                        foreground: tone.paper,
+                        radius: SynapseRadius.lg,
+                      ),
                     ],
                   ],
                 ),
-                if (metadata != null) ...[
-                  const SizedBox(height: SynapseSpacing.xs),
-                  Text(
-                    metadata,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+                const SizedBox(height: SynapseSpacing.xs),
+                Text(
+                  statusLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: quietStyle,
+                ),
                 if (source.excerpt.isNotEmpty) ...[
                   const SizedBox(height: SynapseSpacing.md),
                   Text(
                     source.excerpt,
                     maxLines: excerptLines,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: tone.ink,
+                      height: SynapseNoteType.bodyLineHeight,
+                    ),
                   ),
                 ],
-                if (supportsAnswer) ...[
-                  const SizedBox(height: SynapseSpacing.md),
-                  Text(
-                    'Supports the answer',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ] else if (subtitle != null) ...[
-                  const SizedBox(height: SynapseSpacing.md),
+                if (!supportsAnswer && subtitle != null) ...[
+                  const SizedBox(height: SynapseSpacing.xs),
                   Text(
                     subtitle,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: quietStyle,
+                  ),
+                ],
+                if (source.onTap != null) ...[
+                  const SizedBox(height: SynapseSpacing.md),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Open note', style: openStyle),
+                      const SizedBox(width: SynapseSpacing.xs),
+                      Icon(
+                        LucideIcons.arrow_up_right,
+                        size: SynapseSizing.glyphSm,
+                        color: tone.mutedInk,
+                      ),
+                    ],
                   ),
                 ],
               ],
@@ -136,16 +164,150 @@ class AnswerSourceCard extends StatelessWidget {
 }
 
 class AnswerText extends StatelessWidget {
-  const AnswerText({required this.text, super.key});
+  const AnswerText({
+    required this.text,
+    this.sources = const <AnswerSource>[],
+    super.key,
+  });
 
   final String text;
 
+  final List<AnswerSource> sources;
+
+  static final RegExp _markerPattern = RegExp(r'\[([0-9][0-9,\s]*)\]');
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.synapseColors;
+    final style = theme.textTheme.bodyLarge?.copyWith(
+      color: colors.onCanvas,
+      height: SynapseNoteType.bodyLineHeight,
+    );
+
+    if (sources.isEmpty || text.isEmpty) {
+      return Semantics(
+        container: true,
+        liveRegion: true,
+        child: Text(text, style: style),
+      );
+    }
+
+    final byMarker = <int, AnswerSource>{};
+    for (final source in sources) {
+      final marker = source.marker;
+      if (marker != null) byMarker[marker] = source;
+    }
+    final paragraphs = text.split(RegExp(r'\n\s*\n'));
+
     return Semantics(
       container: true,
       liveRegion: true,
-      child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
+      explicitChildNodes: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var index = 0; index < paragraphs.length; index++) ...[
+            if (index > 0) const SizedBox(height: SynapseSpacing.md),
+            Text.rich(
+              TextSpan(
+                style: style,
+                children: _spansFor(paragraphs[index], byMarker),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<InlineSpan> _spansFor(
+    String paragraph,
+    Map<int, AnswerSource> byMarker,
+  ) {
+    final spans = <InlineSpan>[];
+    var cursor = 0;
+    for (final match in _markerPattern.allMatches(paragraph)) {
+      final raw = match.group(1) ?? '';
+      final markers = <int>[];
+      for (final part in raw.split(',')) {
+        final marker = int.tryParse(part.trim());
+        if (marker != null) markers.add(marker);
+      }
+      final cited = <AnswerSource>[];
+      for (final marker in markers) {
+        final source = byMarker[marker];
+        if (source != null) cited.add(source);
+      }
+
+      if (markers.isEmpty || cited.length != markers.length) continue;
+
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: paragraph.substring(cursor, match.start)));
+      }
+      for (var index = 0; index < cited.length; index++) {
+        if (index > 0) spans.add(const TextSpan(text: ' '));
+        final source = cited[index];
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: CitationMarker(marker: markers[index], onTap: source.onTap),
+          ),
+        );
+      }
+      cursor = match.end;
+    }
+    if (cursor < paragraph.length) {
+      spans.add(TextSpan(text: paragraph.substring(cursor)));
+    }
+    return spans;
+  }
+}
+
+class CitationMarker extends StatelessWidget {
+  const CitationMarker({required this.marker, this.onTap, super.key});
+
+  final int marker;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.synapseColors;
+
+    return Semantics(
+      label: 'Citation $marker',
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: SynapseSpacing.xs),
+            child: Container(
+              constraints: const BoxConstraints(
+                minWidth: SynapseSizing.glyphSm,
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: SynapseSpacing.xs,
+              ),
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: const BorderRadius.all(
+                  Radius.circular(SynapseRadius.full),
+                ),
+              ),
+              child: Text(
+                '$marker',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.onPrimaryContainer,
+                  fontSize: SynapseTypeScale.xs,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -289,22 +451,38 @@ class AnswerPanel extends StatelessWidget {
       );
     }
 
+    final otherAction = onViewOtherSources == null
+        ? null
+        : _otherSourcesAction(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('Answer', style: theme.textTheme.titleMedium),
         const SizedBox(height: SynapseSpacing.sm),
-        AnswerText(text: answer),
+        AnswerText(text: answer, sources: isSourced ? cited : const []),
         if (isStreaming) ...[
           const SizedBox(height: SynapseSpacing.md),
           const LinearProgressIndicator(),
         ] else if (isSourced) ...[
           const SizedBox(height: SynapseSpacing.sm),
-          Text(
-            'Based on information in your notes.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
+          Row(
+            children: [
+              Icon(
+                LucideIcons.circle_check,
+                size: SynapseSizing.glyphSm,
+                color: colors.onSurfaceVariant,
+              ),
+              const SizedBox(width: SynapseSpacing.xs),
+              Expanded(
+                child: Text(
+                  'Based on information in your notes.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
           ),
         ] else ...[
           const SizedBox(height: SynapseSpacing.md),
@@ -312,35 +490,38 @@ class AnswerPanel extends StatelessWidget {
         ],
         if (!isStreaming) ...[
           const SizedBox(height: SynapseSpacing.xl),
-          Text('Sources', style: theme.textTheme.titleSmall),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: SynapseSpacing.xs,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Sources', style: theme.textTheme.titleSmall),
+                  if (isSourced && cited.isNotEmpty) ...[
+                    const SizedBox(width: SynapseSpacing.sm),
+                    Text(
+                      _citedLabel(noteCount, cited.length),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              ?otherAction,
+            ],
+          ),
           const SizedBox(height: SynapseSpacing.sm),
-          if (!isSourced || cited.isEmpty) ...[
+          if (!isSourced || cited.isEmpty)
             Text(
               'No notes were cited by this answer.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
-            ),
-            if (onViewOtherSources != null) ...[
-              const SizedBox(height: SynapseSpacing.xs),
-              _otherSourcesAction(context),
-            ],
-          ] else ...[
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: SynapseSpacing.sm,
-              runSpacing: SynapseSpacing.xs,
-              children: [
-                Text(
-                  _citedLabel(noteCount, cited.length),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                if (onViewOtherSources != null) _otherSourcesAction(context),
-              ],
-            ),
-            const SizedBox(height: SynapseSpacing.md),
+            )
+          else ...[
             for (var index = 0; index < cited.length; index++) ...[
               if (index > 0) const SizedBox(height: SynapseSpacing.md),
               AnswerSourceCard(source: cited[index], supportsAnswer: true),
@@ -373,15 +554,24 @@ class AnswerPanel extends StatelessWidget {
 
   Widget _otherSourcesAction(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = context.synapseColors;
     return TextButton(
       onPressed: onViewOtherSources,
       style: TextButton.styleFrom(
         minimumSize: const Size(0, SynapseSizing.tapTargetMin),
         padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.xs),
-        textStyle: theme.textTheme.labelMedium,
+        foregroundColor: colors.onSurfaceVariant,
+        textStyle: theme.textTheme.labelSmall,
         alignment: AlignmentDirectional.centerStart,
       ),
-      child: Text(_otherSourcesLabel(otherSourceCount)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(_otherSourcesLabel(otherSourceCount)),
+          const SizedBox(width: SynapseSpacing.xs),
+          const Icon(LucideIcons.chevron_right, size: SynapseSizing.glyphSm),
+        ],
+      ),
     );
   }
 

@@ -32,7 +32,7 @@ void main() {
     await tapTab(tester, 'Ask');
 
     expect(find.text('Ask your notebook'), findsOneWidget);
-    expect(find.text('Ask your notes a question…'), findsOneWidget);
+    expect(find.text('Ask your notes a question'), findsOneWidget);
   });
 
   testWidgets('demo mode is disclosed on the ask screen', (tester) async {
@@ -43,7 +43,7 @@ void main() {
     await tapTab(tester, 'Ask');
 
     expect(
-      find.textContaining('Demo mode: answers are extracted'),
+      find.textContaining('Demo mode · Answers are extracted'),
       findsOneWidget,
     );
   });

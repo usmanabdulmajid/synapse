@@ -132,7 +132,8 @@ void main() {
     expect(label, contains('Move-in day'));
     expect(label, contains('flowerpot'));
     expect(label, contains('Citation 1'));
-    expect(label, contains('Supports the answer'));
+    expect(label, contains('Cited note'));
+    expect(label, contains('Open note'));
 
     handle.dispose();
   });
