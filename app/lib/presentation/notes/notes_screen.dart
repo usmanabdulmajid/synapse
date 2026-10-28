@@ -35,19 +35,21 @@ Widget withSelectionIndicator(
   String noteId,
   Widget card,
 ) {
-  if (!selection.isActive) return card;
   return Stack(
     clipBehavior: Clip.none,
+
+    fit: StackFit.passthrough,
     children: [
       card,
-      Positioned(
-        top: 0,
-        left: 0,
-        child: NoteSelectionIndicator(
-          selected: selection.contains(noteId),
-          onTap: () => toggleNoteSelection(ref, noteId),
+      if (selection.isActive)
+        Positioned(
+          top: 0,
+          left: 0,
+          child: NoteSelectionIndicator(
+            selected: selection.contains(noteId),
+            onTap: () => toggleNoteSelection(ref, noteId),
+          ),
         ),
-      ),
     ],
   );
 }

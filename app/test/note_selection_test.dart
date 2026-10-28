@@ -67,6 +67,32 @@ Finder dialogText(String text) =>
     find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
 
 void main() {
+  testWidgets('entering and leaving selection keeps the cards alive', (
+    tester,
+  ) async {
+    useTallPhone(tester);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedAt(database, 'alpha', 'Alpha', 2);
+    await seedAt(database, 'bravo', 'Bravo', 1);
+
+    await pumpApp(tester, database);
+    final alpha = find.widgetWithText(NoteCard, 'Alpha');
+    final bravo = find.widgetWithText(NoteCard, 'Bravo');
+    final alphaBefore = tester.state(alpha);
+    final bravoBefore = tester.state(bravo);
+
+    await longPressCard(tester, 'Alpha');
+
+    expect(identical(tester.state(alpha), alphaBefore), isTrue);
+    expect(identical(tester.state(bravo), bravoBefore), isTrue);
+
+    await tapCard(tester, 'Alpha');
+    expect(find.text('Synapse'), findsOneWidget);
+    expect(identical(tester.state(alpha), alphaBefore), isTrue);
+    expect(identical(tester.state(bravo), bravoBefore), isTrue);
+  });
+
   testWidgets('long press enters selection, selects one and gives one haptic', (
     tester,
   ) async {
