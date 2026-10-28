@@ -58,6 +58,7 @@ class NoteCard extends StatefulWidget {
     this.citation,
     this.onTap,
     this.onLongPress,
+    this.onLongPressRecognized,
     this.onDelete,
     this.onShare,
     this.foldEnabled = true,
@@ -85,6 +86,8 @@ class NoteCard extends StatefulWidget {
   final VoidCallback? onTap;
 
   final VoidCallback? onLongPress;
+
+  final VoidCallback? onLongPressRecognized;
 
   final VoidCallback? onDelete;
 
@@ -114,6 +117,8 @@ class _NoteCardState extends State<NoteCard>
   NoteCardAction? _active;
 
   bool _dispatched = false;
+
+  bool _recognizedLongPress = false;
 
   Offset? _dragStart;
 
@@ -224,7 +229,7 @@ class _NoteCardState extends State<NoteCard>
                     ),
                   ),
             onTap: widget.onTap,
-            onLongPress: widget.onLongPress,
+            onLongPress: widget.onLongPressRecognized ?? widget.onLongPress,
           );
 
     return MergeSemantics(
@@ -234,7 +239,7 @@ class _NoteCardState extends State<NoteCard>
 
         onTap: widget.onTap,
 
-        onLongPress: widget.onLongPress,
+        onLongPress: widget.onLongPressRecognized ?? widget.onLongPress,
 
         customSemanticsActions: {
           for (final action in _actions)
@@ -351,6 +356,12 @@ class _NoteCardState extends State<NoteCard>
     _foldedCornerAtStart = _foldedCorner ?? SynapsePaper.restingCorner(_size);
     _armed = true;
     _movedBeyondArm = false;
+
+    final recognized = widget.onLongPressRecognized;
+    _recognizedLongPress = recognized != null;
+    if (recognized != null) {
+      recognized();
+    }
   }
 
   void _dragTo(Offset pointer) {
@@ -397,10 +408,12 @@ class _NoteCardState extends State<NoteCard>
     if (!mounted) return;
     if (!_armed && !_dragging) return;
     final action = _active;
-    final longPress = !cancelled && _armed && !_movedBeyondArm;
+    final longPress =
+        !cancelled && _armed && !_movedBeyondArm && !_recognizedLongPress;
     setState(() {
       _armed = false;
       _movedBeyondArm = false;
+      _recognizedLongPress = false;
       _dragging = false;
       _active = null;
       _dragStart = null;

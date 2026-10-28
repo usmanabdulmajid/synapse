@@ -264,6 +264,7 @@ class _NoteList extends ConsumerWidget {
     WidgetRef ref,
     Note note,
   ) async {
+    ref.read(noteSelectionProvider.notifier).clear();
     final deleted = await confirmAndDeleteNote(context, ref, note);
     if (!deleted) return;
     if (!context.mounted) return;
@@ -313,17 +314,15 @@ class _NoteList extends ConsumerWidget {
                               NoteDestination(id: note.id).location,
                             ),
 
-                      onLongPress: selection.isActive
+                      onLongPressRecognized: selection.isActive
                           ? null
                           : () => enterNoteSelection(ref, note.id),
 
-                      onDelete: selection.isActive
-                          ? null
-                          : () => _deleteNote(context, ref, note),
-                      onShare: selection.isActive
-                          ? null
-                          : () => shareNote(context, ref, note),
-                      foldEnabled: !selection.isActive,
+                      onDelete: () => _deleteNote(context, ref, note),
+                      onShare: () {
+                        ref.read(noteSelectionProvider.notifier).clear();
+                        shareNote(context, ref, note);
+                      },
                     );
                     return withSelectionIndicator(
                       ref,
@@ -344,6 +343,7 @@ class _SearchResults extends ConsumerWidget {
   const _SearchResults();
 
   Future<void> _delete(BuildContext context, WidgetRef ref, Note note) async {
+    ref.read(noteSelectionProvider.notifier).clear();
     final deleted = await confirmAndDeleteNote(context, ref, note);
     if (!deleted) return;
     await ref.read(searchProvider.notifier).rerun();
@@ -445,16 +445,15 @@ class _SearchResults extends ConsumerWidget {
                       : '${NoteDestination(id: note.id).location}'
                             '?start=${hit.start}&end=${hit.end}',
                 ),
-          onLongPress: selection.isActive
+          onLongPressRecognized: selection.isActive
               ? null
               : () => enterNoteSelection(ref, note.id),
-          onDelete: selection.isActive
-              ? null
-              : () => _delete(context, ref, note),
-          onShare: selection.isActive
-              ? null
-              : () => shareNote(context, ref, note),
-          foldEnabled: !selection.isActive,
+
+          onDelete: () => _delete(context, ref, note),
+          onShare: () {
+            ref.read(noteSelectionProvider.notifier).clear();
+            shareNote(context, ref, note);
+          },
         );
         return withSelectionIndicator(ref, selection, note.id, card, tone.ink);
       },

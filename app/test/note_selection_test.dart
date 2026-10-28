@@ -9,6 +9,7 @@ import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 
+import 'notes_card_actions_test.dart' show RecordingNoteSharer, dragCardOnto;
 import 'notes_flow_test.dart' show repositoryFor, seedNote;
 import 'notes_search_test.dart' show openSearch, resultCards, type;
 import 'support/nav_bar.dart' show locationOf;
@@ -92,6 +93,51 @@ void main() {
     expect(identical(tester.state(alpha), alphaBefore), isTrue);
     expect(identical(tester.state(bravo), bravoBefore), isTrue);
   });
+
+  testWidgets('a peel after the selection deadline still acts on one note', (
+    tester,
+  ) async {
+    useTallPhone(tester);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedAt(database, 'alpha', 'Alpha', 2);
+    final sharer = RecordingNoteSharer();
+
+    await pumpApp(tester, database, noteSharer: sharer);
+    await dragCardOnto(tester, cardTitled('Alpha'), NoteCardAction.share);
+
+    expect(sharer.calls, hasLength(1));
+    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.byType(NoteSelectionIndicator), findsNothing);
+  });
+
+  testWidgets(
+    'selection activates at the long-press deadline, not on release',
+    (tester) async {
+      useTallPhone(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedAt(database, 'alpha', 'Alpha', 2);
+      await seedAt(database, 'bravo', 'Bravo', 1);
+
+      await pumpApp(tester, database);
+      final gesture = await tester.startGesture(
+        tester.getCenter(cardTitled('Alpha')),
+      );
+
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.byType(NoteSelectionIndicator), findsNWidgets(2));
+
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.byType(NoteSelectionIndicator), findsNWidgets(2));
+    },
+  );
 
   testWidgets('long press enters selection, selects one and gives one haptic', (
     tester,
