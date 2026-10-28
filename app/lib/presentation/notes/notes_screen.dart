@@ -34,6 +34,7 @@ Widget withSelectionIndicator(
   NoteSelection selection,
   String noteId,
   Widget card,
+  Color ink,
 ) {
   return Stack(
     clipBehavior: Clip.none,
@@ -47,6 +48,7 @@ Widget withSelectionIndicator(
           left: 0,
           child: NoteSelectionIndicator(
             selected: selection.contains(noteId),
+            ink: ink,
             onTap: () => toggleNoteSelection(ref, noteId),
           ),
         ),
@@ -295,11 +297,12 @@ class _NoteList extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     final note = notes[index];
                     final selected = selection.contains(note.id);
+                    final tone = SynapsePaperTone.byId(note.paper);
                     final card = NoteCard(
                       title: note.displayTitle,
 
                       preview: NotePreview.of(note.body),
-                      paper: SynapsePaperTone.byId(note.paper),
+                      paper: tone,
                       semanticsHint: selection.isActive
                           ? (selected ? 'Deselect note' : 'Select note')
                           : null,
@@ -327,6 +330,7 @@ class _NoteList extends ConsumerWidget {
                       selection,
                       note.id,
                       card,
+                      tone.ink,
                     );
                   },
                 ),
@@ -406,10 +410,11 @@ class _SearchResults extends ConsumerWidget {
         final note = ranked[index];
         final hit = _bestHit(results, note.id);
         final selected = selection.contains(note.id);
+        final tone = SynapsePaperTone.byId(note.paper);
         final card = NoteCard(
           title: note.displayTitle,
           preview: NotePreview.of(note.body),
-          paper: SynapsePaperTone.byId(note.paper),
+          paper: tone,
 
           snippet: hit == null
               ? null
@@ -451,7 +456,7 @@ class _SearchResults extends ConsumerWidget {
               : () => shareNote(context, ref, note),
           foldEnabled: !selection.isActive,
         );
-        return withSelectionIndicator(ref, selection, note.id, card);
+        return withSelectionIndicator(ref, selection, note.id, card, tone.ink);
       },
     );
   }

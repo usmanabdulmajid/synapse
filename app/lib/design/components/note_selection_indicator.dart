@@ -3,7 +3,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../tokens/color_tokens.dart';
 import '../tokens/motion.dart';
 import '../tokens/scales.dart';
 import '../tokens/state_layers.dart';
@@ -15,17 +14,19 @@ const double noteSelectionIndicatorTarget = SynapseSizing.tapTargetMin;
 class NoteSelectionIndicator extends StatelessWidget {
   const NoteSelectionIndicator({
     required this.selected,
+    required this.ink,
     required this.onTap,
     super.key,
   });
 
   final bool selected;
 
+  final Color ink;
+
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.synapseColors;
     return Semantics(
       button: true,
       label: selected ? 'Deselect note' : 'Select note',
@@ -42,13 +43,10 @@ class NoteSelectionIndicator extends StatelessWidget {
               switchInCurve: Curves.easeOut,
               switchOutCurve: Curves.easeIn,
               child: selected
-                  ? _SelectedDisc(
-                      key: const ValueKey('selected'),
-                      colors: colors,
-                    )
+                  ? _SelectedDisc(key: const ValueKey('selected'), ink: ink)
                   : _UnselectedDisc(
                       key: const ValueKey('unselected'),
-                      colors: colors,
+                      ink: ink,
                     ),
             ),
           ),
@@ -59,9 +57,9 @@ class NoteSelectionIndicator extends StatelessWidget {
 }
 
 class _SelectedDisc extends StatelessWidget {
-  const _SelectedDisc({required this.colors, super.key});
+  const _SelectedDisc({required this.ink, super.key});
 
-  final SynapseColors colors;
+  final Color ink;
 
   @override
   Widget build(BuildContext context) {
@@ -70,29 +68,28 @@ class _SelectedDisc extends StatelessWidget {
       height: noteSelectionIndicatorSize,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: colors.surface,
         border: Border.all(
-          color: colors.onSurface,
+          color: ink,
           width: SynapseSizing.selectionIndicatorRing,
         ),
       ),
       child: Icon(
         LucideIcons.check,
         size: SynapseSizing.selectionIndicatorGlyph,
-        color: colors.onSurface,
+        color: ink,
       ),
     );
   }
 }
 
 class _UnselectedDisc extends StatelessWidget {
-  const _UnselectedDisc({required this.colors, super.key});
+  const _UnselectedDisc({required this.ink, super.key});
 
-  final SynapseColors colors;
+  final Color ink;
 
   @override
   Widget build(BuildContext context) {
-    final gray = colors.onSurfaceVariant;
+    final gray = ink;
     return Container(
       width: noteSelectionIndicatorSize,
       height: noteSelectionIndicatorSize,

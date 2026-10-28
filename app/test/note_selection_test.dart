@@ -377,12 +377,17 @@ void main() {
       required bool selected,
       required ThemeData theme,
     }) async {
+      final ink = SynapsePaperTone.neutral.ink;
       await tester.pumpWidget(
         MaterialApp(
           theme: theme,
           home: Scaffold(
             body: Center(
-              child: NoteSelectionIndicator(selected: selected, onTap: () {}),
+              child: NoteSelectionIndicator(
+                selected: selected,
+                ink: ink,
+                onTap: () {},
+              ),
             ),
           ),
         ),
@@ -399,25 +404,29 @@ void main() {
         )
         .toList();
 
-    testWidgets('selected: a surface disc, a thin ink outline and a check', (
+    testWidgets('selected: no fill, a thin ink outline and a check', (
       tester,
     ) async {
-      final light = SynapseColors.light();
-      await pumpIndicator(tester, selected: true, theme: SynapseTheme.light);
+      const ink = SynapsePaperTone.neutral;
+      await pumpIndicator(tester, selected: true, theme: SynapseTheme.dark);
 
       final all = discs(tester);
       expect(all, hasLength(1));
       final decoration = all.single.decoration! as BoxDecoration;
       expect(decoration.shape, BoxShape.circle);
-      expect(decoration.color, light.surface);
-      expect((decoration.border! as Border).top.color, light.onSurface);
+      expect(
+        decoration.color,
+        isNull,
+        reason: 'the selected disc must let the note show through',
+      );
+      expect((decoration.border! as Border).top.color, ink.ink);
       expect(
         (decoration.border! as Border).top.width,
         SynapseSizing.selectionIndicatorRing,
       );
       expect(
         tester.widget<Icon>(find.byIcon(LucideIcons.check)).color,
-        light.onSurface,
+        ink.ink,
       );
       expect(
         tester.getSize(find.byType(NoteSelectionIndicator)),
@@ -436,10 +445,10 @@ void main() {
       );
     });
 
-    testWidgets('unselected: two concentric rings and no check', (
+    testWidgets('unselected uses the paper ink, not the dark theme variant', (
       tester,
     ) async {
-      final dark = SynapseColors.dark();
+      final ink = SynapsePaperTone.neutral.ink;
       await pumpIndicator(tester, selected: false, theme: SynapseTheme.dark);
 
       final all = discs(tester);
@@ -450,21 +459,15 @@ void main() {
       expect(inner.shape, BoxShape.circle);
       expect(
         (outer.border! as Border).top.color,
-        dark.onSurfaceVariant.withValues(
-          alpha: SynapseStateLayers.selectionRing,
-        ),
+        ink.withValues(alpha: SynapseStateLayers.selectionRing),
       );
       expect(
         (inner.border! as Border).top.color,
-        dark.onSurfaceVariant.withValues(
-          alpha: SynapseStateLayers.selectionInnerRing,
-        ),
+        ink.withValues(alpha: SynapseStateLayers.selectionInnerRing),
       );
       expect(
         inner.color,
-        dark.onSurfaceVariant.withValues(
-          alpha: SynapseStateLayers.selectionFill,
-        ),
+        ink.withValues(alpha: SynapseStateLayers.selectionFill),
       );
       expect(find.byIcon(LucideIcons.check), findsNothing);
     });
