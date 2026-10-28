@@ -19,11 +19,17 @@ abstract final class SynapseMotion {
 
   static const Duration navLabel = Duration(milliseconds: 250);
 
+  static const Duration selection = Duration(milliseconds: 160);
+
+  static const Duration themeChange = Duration(milliseconds: 260);
+
   static const List<MotionStep> steps = [
     MotionStep('highlight', highlight),
     MotionStep('foldReset', foldReset),
     MotionStep('actionArea', actionArea),
     MotionStep('foldArm', foldArm),
     MotionStep('navLabel', navLabel),
+    MotionStep('selection', selection),
+    MotionStep('themeChange', themeChange),
   ];
 }

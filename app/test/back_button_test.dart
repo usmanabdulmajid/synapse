@@ -22,8 +22,8 @@ String locationOf(WidgetTester tester) {
   return GoRouter.of(tester.element(anchor))
       .routerDelegate
       .currentConfiguration
-      .uri
-      .toString();
+      .last
+      .matchedLocation;
 }
 
 Future<bool> pressBack(WidgetTester tester) => tester.binding.handlePopRoute();
@@ -156,6 +156,9 @@ void main() {
 
     await tester.longPress(find.text('House'));
     await settleAfterBack(tester);
+    expect(find.text('1 selected'), findsOneWidget);
+    await tester.tap(find.byTooltip('Delete selected notes'));
+    await settleAfterBack(tester);
     expect(find.text('Delete this note?'), findsOneWidget);
 
     final router = GoRouter.of(tester.element(find.byType(HomeScreen)));
@@ -167,18 +170,17 @@ void main() {
     await settleAfterBack(tester);
     expect(locationOf(tester), '/notes');
 
+    expect(find.text('Delete this note?'), findsNothing);
+    expect(find.text('1 selected'), findsOneWidget);
+
     await pressBack(tester);
     await settleAfterBack(tester);
 
-    expect(
-      find.text('Delete this note?'),
-      findsNothing,
-      reason: 'back must dismiss the confirmation',
-    );
+    expect(find.text('Synapse'), findsOneWidget);
     expect(
       locationOf(tester),
       '/notes',
-      reason: 'dismissing a dialog is not navigation',
+      reason: 'dismissing selection is not navigation',
     );
     expect(find.text('House'), findsOneWidget);
   });
@@ -208,6 +210,42 @@ void main() {
         isTrue,
         reason: 'the default destination has nothing left to go back to',
       );
+    });
+
+    testWidgets('with search open, back closes search instead of leaving', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(database, 'house');
+
+      var leftTheApp = false;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemNavigator.pop') leftTheApp = true;
+          return null;
+        },
+      );
+
+      await pumpApp(tester, database);
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pump();
+      expect(find.byType(TextField), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'house');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final handled = await pressBack(tester);
+      await settleAfterBack(tester);
+
+      expect(handled, isTrue);
+      expect(leftTheApp, isFalse);
+      expect(find.byTooltip('Close search'), findsNothing);
+      expect(find.byTooltip('Search'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('House'), findsOneWidget);
+      expect(locationOf(tester), '/notes');
     });
 
     testWidgets('back is declined rather than answered with a move', (

@@ -40,9 +40,14 @@ Future<void> deleteByLongPress(WidgetTester tester, String title) async {
   await tester.longPress(cardTitled(title));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
+  expect(find.text('1 selected'), findsOneWidget);
+  await tester.tap(find.byTooltip('Delete selected notes'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
   expect(find.text('Delete this note?'), findsOneWidget);
   await tester.tap(find.text('Delete'));
   await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
 }
 
 void main() {

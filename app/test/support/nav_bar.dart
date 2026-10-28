@@ -52,6 +52,6 @@ String locationOf(WidgetTester tester) {
   return GoRouter.of(tester.element(anchor))
       .routerDelegate
       .currentConfiguration
-      .uri
-      .toString();
+      .last
+      .matchedLocation;
 }

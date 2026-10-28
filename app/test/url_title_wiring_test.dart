@@ -2,6 +2,7 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:synapse_app/domain/entities.dart';
 
 import 'support/nav_bar.dart';
 import 'support/test_harness.dart';
@@ -49,6 +50,40 @@ void main() {
     recorder.clear();
     await tapTab(tester, 'Settings');
     expect(recorder.labels.last, 'Settings · Synapse');
+  });
+
+  testWidgets('a note opened over a page names the tab for the note', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await repositoryOf(createTestContainer(database)).saveNote(
+      Note(
+        id: 'house',
+        title: 'House',
+        body: 'The spare key is under the third flowerpot.',
+        updatedAt: DateTime(2026, 10, 3),
+        createdAt: DateTime(2026, 10, 3),
+      ),
+    );
+    final recorder = _TitleRecorder()..start();
+    addTearDown(recorder.stop);
+
+    await pumpApp(tester, database);
+    expect(recorder.labels.last, 'Notes · Synapse');
+
+    await tester.tap(find.text('House'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(recorder.labels.last, 'Note · Synapse');
+
+    recorder.clear();
+    await tester.tap(find.byTooltip('Close note'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(recorder.labels.last, 'Notes · Synapse');
   });
 
   testWidgets('a deep link to a note titles the tab for that note', (

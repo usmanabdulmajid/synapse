@@ -5,6 +5,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/back.dart';
 import '../../app/destinations.dart';
 import '../../design/design.dart';
 import '../notebook/notes_providers.dart';
@@ -26,13 +27,8 @@ class OtherRetrievedNotesScreen extends ConsumerWidget {
         leading: IconButton(
           icon: const Icon(LucideIcons.arrow_left),
           tooltip: 'Back',
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go(const AskDestination().location);
-            }
-          },
+
+          onPressed: () => handleBack(GoRouter.of(context)),
         ),
         title: Text(const OtherRetrievedNotesDestination().displayTitle),
       ),
@@ -61,7 +57,7 @@ class OtherRetrievedNotesScreen extends ConsumerWidget {
                   source: source.toAnswerSource(
                     onTap: source.note == null
                         ? null
-                        : () => context.go(source.location),
+                        : () => context.push(source.location),
                   ),
                 );
               },

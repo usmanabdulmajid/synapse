@@ -40,8 +40,8 @@ String locationOf(WidgetTester tester) {
   return GoRouter.of(tester.element(anchor))
       .routerDelegate
       .currentConfiguration
-      .uri
-      .toString();
+      .last
+      .matchedLocation;
 }
 
 void main() {
@@ -99,9 +99,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
 
-    final location = locationOf(tester);
-    expect(location, startsWith('/notes/house?start='));
-    expect(location, contains('end='));
+    final router = GoRouter.of(tester.element(find.byType(NoteEditorScreen)));
+    expect(
+      router.routerDelegate.currentConfiguration.last.matchedLocation,
+      '/notes/house',
+    );
+    final address = router.routeInformationProvider.value.uri.toString();
+    expect(address, startsWith('/notes/house?start='));
+    expect(address, contains('end='));
     expect(find.byType(NoteEditorScreen), findsOneWidget);
   });
 }

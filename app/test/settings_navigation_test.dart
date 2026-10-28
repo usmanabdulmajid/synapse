@@ -49,10 +49,17 @@ void main() {
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
 
       expect(locationOf(tester), '/settings', reason: 'back from $title');
-      expect(find.text('Configure your notebook.'), findsOneWidget);
+
+      expect(
+        find.widgetWithText(SettingsRow, title),
+        findsOneWidget,
+        reason: 'back from $title did not return to the directory',
+      );
     }
 
     final notes = await repositoryOf(createTestContainer(database)).listNotes();

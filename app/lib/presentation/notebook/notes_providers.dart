@@ -64,21 +64,22 @@ class NotesNotifier extends AsyncNotifier<List<Note>> {
     await reload();
   }
 
-  Future<void> delete(String id) async {
+  Future<bool> delete(String id) async {
     final result = await ref.read(noteRepositoryProvider).deleteNote(id);
     if (result.failureOrNull != null) {
       await reload();
-      return;
+      return false;
     }
     final current = state.value;
     if (current == null) {
       await reload();
-      return;
+      return true;
     }
     state = AsyncData([
       for (final note in current)
         if (note.id != id) note,
     ]);
+    return true;
   }
 }
 

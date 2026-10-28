@@ -19,6 +19,8 @@ import 'back.dart';
 import 'destinations.dart';
 
 SynapseRouter createAppRouter({String? initialLocation}) {
+  GoRouter.optionURLReflectsImperativeAPIs = true;
+
   final rootNavigatorKey = GlobalKey<NavigatorState>();
   final notesNavigatorKey = GlobalKey<NavigatorState>();
   final askNavigatorKey = GlobalKey<NavigatorState>();

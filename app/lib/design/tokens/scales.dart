@@ -143,6 +143,14 @@ abstract final class SynapseSizing {
 
   static const double imageMax = 480;
 
+  static const double selectionIndicator = 32;
+
+  static const double selectionIndicatorInner = 20;
+
+  static const double selectionIndicatorGlyph = 18;
+
+  static const double selectionIndicatorRing = 1.5;
+
   static const List<ScaleStep> steps = [
     ScaleStep('glyphSm', glyphSm),
     ScaleStep('glyphMd', glyphMd),
@@ -157,6 +165,10 @@ abstract final class SynapseSizing {
     ScaleStep('toolbarKey', toolbarKey),
     ScaleStep('fieldSm', fieldSm),
     ScaleStep('imageMax', imageMax),
+    ScaleStep('selectionIndicator', selectionIndicator),
+    ScaleStep('selectionIndicatorInner', selectionIndicatorInner),
+    ScaleStep('selectionIndicatorGlyph', selectionIndicatorGlyph),
+    ScaleStep('selectionIndicatorRing', selectionIndicatorRing),
   ];
 }
 

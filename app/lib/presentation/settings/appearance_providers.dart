@@ -29,6 +29,7 @@ class ThemeModeController extends AsyncNotifier<ThemeMode> {
   }
 
   Future<void> select(ThemeMode mode) async {
+    if (!state.isLoading && state.value == mode) return;
     _chosen = true;
     state = AsyncData(mode);
 

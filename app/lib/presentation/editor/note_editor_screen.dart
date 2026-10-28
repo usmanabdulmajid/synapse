@@ -9,6 +9,7 @@ import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/back.dart';
 import '../../app/destinations.dart';
 import '../../core/note_body_projection.dart';
 import '../../core/failure.dart';
@@ -354,11 +355,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final outcome = await _save();
     if (!mounted) return;
     if (saveStatusAllowsLeaving(outcome)) {
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go(const NotesListDestination().location);
-      }
+      handleBack(GoRouter.of(context));
       return;
     }
   }
@@ -1049,22 +1046,18 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     final selection = controller.selection;
     if (!selection.isValid) return;
     final active = inlineAttributeActive(controller, attribute);
-    final length = controller.document.length - 1;
-    var start = selection.start;
-    var end = selection.end;
-    if (start == end) {
-      if (end >= length) {
-        start = end > 0 ? end - 1 : 0;
-      } else {
-        end = start + 1;
-      }
+
+    final format = active ? quill.Attribute.clone(attribute, null) : attribute;
+
+    if (selection.isCollapsed) {
+      controller.formatText(selection.start, 0, format);
+      return;
     }
-    if (end <= start) return;
 
     controller.formatText(
-      start,
-      end - start,
-      active ? quill.Attribute.clone(attribute, null) : attribute,
+      selection.start,
+      selection.end - selection.start,
+      format,
     );
 
     controller.updateSelection(selection, quill.ChangeSource.local);

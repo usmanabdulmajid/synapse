@@ -234,6 +234,13 @@ class GoBack extends BackOutcome {
   final Destination destination;
 
   @override
+  bool operator ==(Object other) =>
+      other is GoBack && other.destination == destination;
+
+  @override
+  int get hashCode => Object.hash(GoBack, destination);
+
+  @override
   String toString() => 'GoBack($destination)';
 }
 
@@ -283,6 +290,10 @@ class RouteResolver {
 
     if (destination is OtherRetrievedNotesDestination) {
       return const GoBack(AskDestination());
+    }
+
+    if (destination is RelatedNotesDestination) {
+      return GoBack(NoteDestination(id: destination.noteId));
     }
 
     if (destination is SettingsPageDestination) {

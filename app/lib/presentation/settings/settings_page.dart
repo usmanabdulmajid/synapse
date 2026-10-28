@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/destinations.dart';
+import '../../app/back.dart';
 import '../../design/design.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -40,10 +40,6 @@ class SettingsPage extends StatelessWidget {
   }
 
   void _back(BuildContext context) {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(const SettingsDestination().location);
-    }
+    handleBack(GoRouter.of(context));
   }
 }

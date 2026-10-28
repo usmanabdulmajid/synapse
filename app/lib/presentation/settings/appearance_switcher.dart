@@ -104,6 +104,10 @@ class _Segment extends StatelessWidget {
     final foreground = selected ? colors.onPrimary : colors.onSurface;
     final iconColour = selected ? colors.onPrimary : colors.onSurfaceVariant;
 
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : SynapseMotion.themeChange;
+
     return Semantics(
       button: true,
       selected: selected,
@@ -112,8 +116,8 @@ class _Segment extends StatelessWidget {
       onTap: onTap,
       child: ExcludeSemantics(
         child: AnimatedContainer(
-          duration: SynapseMotion.highlight,
-          curve: Curves.easeOut,
+          duration: duration,
+          curve: Curves.easeInOut,
           decoration: BoxDecoration(
             color: selected ? colors.primary : colors.surface,
 

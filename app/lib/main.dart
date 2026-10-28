@@ -35,13 +35,17 @@ class SynapseApp extends ConsumerStatefulWidget {
   ConsumerState<SynapseApp> createState() => _SynapseAppState();
 }
 
-class _SynapseAppState extends ConsumerState<SynapseApp> {
+class _SynapseAppState extends ConsumerState<SynapseApp>
+    with WidgetsBindingObserver {
   late final SynapseRouter _router = createAppRouter(
     initialLocation: widget.initialLocation,
   );
 
   Future<void> _retitle() async {
-    final location = _router.delegate.currentConfiguration.uri.toString();
+    final configuration = _router.delegate.currentConfiguration;
+    final location = configuration.isEmpty
+        ? configuration.uri.toString()
+        : configuration.last.matchedLocation;
     final title = pageTitleFor(const RouteResolver().resolve(location));
     if (title == _lastTitle) return;
     _lastTitle = title;
@@ -77,6 +81,7 @@ class _SynapseAppState extends ConsumerState<SynapseApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _router.delegate.addListener(() => unawaited(_retitle()));
 
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_retitle()));
@@ -84,15 +89,28 @@ class _SynapseAppState extends ConsumerState<SynapseApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _router.delegate.removeListener(_retitle);
     _router.dispose();
     super.dispose();
   }
 
   @override
+  void didChangeAccessibilityFeatures() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
     final opening = widget.initialLocation;
     final themeMode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
+
+    final reduceMotion = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
     return MaterialApp.router(
       title: opening == null
           ? appName
@@ -101,6 +119,11 @@ class _SynapseAppState extends ConsumerState<SynapseApp> {
       themeMode: themeMode,
       theme: SynapseTheme.light,
       darkTheme: SynapseTheme.dark,
+
+      themeAnimationDuration: reduceMotion
+          ? Duration.zero
+          : SynapseMotion.themeChange,
+      themeAnimationCurve: Curves.easeInOut,
 
       builder: (context, child) => SystemUiRegion(
         style: appSystemUiStyle(context),

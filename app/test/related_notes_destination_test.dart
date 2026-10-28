@@ -11,7 +11,6 @@ import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'package:synapse_app/presentation/notebook/related_notes_region.dart';
 import 'package:synapse_app/presentation/notebook/related_notes_screen.dart';
-import 'package:synapse_app/presentation/notes/notes_screen.dart';
 
 import 'related_notes_screen_test.dart'
     show
@@ -62,8 +61,8 @@ String locationOf(WidgetTester tester) =>
     GoRouter.of(tester.element(screen()))
         .routerDelegate
         .currentConfiguration
-        .uri
-        .toString();
+        .last
+        .matchedLocation;
 
 void main() {
   group('the address', () {
@@ -97,7 +96,7 @@ void main() {
       expect(tester.widget<RelatedNotesRegion>(region()).noteId, readId);
     });
 
-    testWidgets('the bar\'s back control leaves a cold link on the list', (
+    testWidgets('the bar\'s back control leaves a cold link on its note', (
       tester,
     ) async {
       final database = createTestDatabase();
@@ -111,7 +110,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(screen(), findsNothing);
-      expect(find.byType(NotesScreen), findsOneWidget);
+      expect(find.byType(NoteEditorScreen), findsOneWidget);
+      expect(find.widgetWithText(TextField, readTitle), findsOneWidget);
     });
   });
 

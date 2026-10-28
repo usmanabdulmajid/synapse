@@ -10,6 +10,7 @@ export 'components/markdown_view.dart';
 export 'components/note_card.dart';
 export 'components/note_card_actions.dart';
 export 'components/note_card_preview.dart';
+export 'components/note_selection_indicator.dart';
 export 'components/scope_control.dart';
 export 'synapse_theme.dart';
 export 'system_ui.dart';

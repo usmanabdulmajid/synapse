@@ -4,14 +4,25 @@ import 'package:flutter/material.dart';
 
 import '../../domain/entities.dart';
 
-Future<bool> confirmNoteDeletion(BuildContext context, Note note) async {
+Future<bool> confirmNoteDeletion(BuildContext context, Note note) =>
+    confirmNotesDeletion(context, [note]);
+
+Future<bool> confirmNotesDeletion(
+  BuildContext context,
+  List<Note> notes,
+) async {
+  assert(notes.isNotEmpty, 'a deletion confirmation needs at least one note');
+  final count = notes.length;
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Delete this note?'),
+      title: Text(count == 1 ? 'Delete this note?' : 'Delete $count notes?'),
       content: Text(
-        '"${note.displayTitle}" and its index entries will be removed. '
-        'This cannot be undone.',
+        count == 1
+            ? '"${notes.single.displayTitle}" and its index entries will be '
+                  'removed. This cannot be undone.'
+            : '$count notes and their index entries will be removed. This '
+                  'cannot be undone.',
       ),
       actions: [
         TextButton(

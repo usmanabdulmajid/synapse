@@ -226,6 +226,11 @@ void main() {
           'fieldSm': 160,
 
           'imageMax': 480,
+
+          'selectionIndicator': 32,
+          'selectionIndicatorInner': 20,
+          'selectionIndicatorGlyph': 18,
+          'selectionIndicatorRing': 1.5,
         },
       };
 

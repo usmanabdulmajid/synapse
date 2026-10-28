@@ -8,6 +8,18 @@ import 'notes_flow_test.dart' show repositoryFor, seedNote;
 import 'notes_search_test.dart' show openSearch, resultCards, type;
 import 'support/test_harness.dart';
 
+Future<void> deleteFirstResult(WidgetTester tester) async {
+  await tester.longPress(resultCards().first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.byTooltip('Delete selected notes'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.text('Delete'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
 void main() {
   testWidgets('the peel deletes the result’s note, and the card goes at once', (
     tester,
@@ -75,11 +87,7 @@ void main() {
     ];
     final survivor = ranked.last;
 
-    await tester.longPress(resultCards().first);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Delete'));
-    await tester.pump();
+    await deleteFirstResult(tester);
 
     expect(resultCards(), findsOneWidget);
     expect(
@@ -113,11 +121,7 @@ void main() {
     await pumpApp(tester, database);
     await openSearch(tester);
     await type(tester, 'flowerpot');
-    await tester.longPress(resultCards());
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Delete'));
-    await tester.pump();
+    await deleteFirstResult(tester);
 
     await type(tester, 'boiler');
     await tester.pumpAndSettle();

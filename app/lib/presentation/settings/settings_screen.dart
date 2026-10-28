@@ -83,6 +83,6 @@ class SettingsScreen extends StatelessWidget {
   }
 
   void _open(BuildContext context, SettingsPageDestination destination) {
-    context.go(destination.location);
+    context.push(destination.location);
   }
 }

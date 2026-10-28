@@ -3,17 +3,22 @@ library;
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/secret_store.dart';
 import 'package:synapse_app/design/design.dart';
+import 'package:synapse_app/domain/entities.dart';
+import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/injection.dart';
 import 'package:synapse_app/presentation/settings/appearance_providers.dart';
 import 'package:synapse_app/presentation/settings/appearance_switcher.dart';
 
+import 'support/nav_bar.dart' show locationOf, tapTab;
+import 'support/note_body.dart' show bodyText, richBodyController, typeBody;
 import 'support/test_harness.dart';
 
 Future<void> pumpOverview(
@@ -350,6 +355,155 @@ void main() {
     final heading = tester.getSemantics(find.bySemanticsLabel('Appearance'));
     expect(heading.getSemanticsData().flagsCollection.isHeader, isTrue);
     handle.dispose();
+  });
+
+  testWidgets('the switcher and the app change on the same frame', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpOverview(tester, database);
+
+    await tester.tap(find.text('Dark'));
+    await tester.pump();
+
+    expect(themeModeOf(tester), ThemeMode.dark);
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('Dark'))
+          .getSemanticsData()
+          .flagsCollection
+          .isSelected,
+      Tristate.isTrue,
+    );
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('Light'))
+          .getSemanticsData()
+          .flagsCollection
+          .isSelected,
+      Tristate.isFalse,
+    );
+
+    await tester.pump(SynapseMotion.themeChange);
+    expect(brightnessOf(tester), Brightness.dark);
+    expectSegment(tester, 'Dark', selected: true, radius: rightRadius);
+    handle.dispose();
+  });
+
+  testWidgets('rapid selections settle on the last one', (tester) async {
+    final handle = tester.ensureSemantics();
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpOverview(tester, database);
+
+    await tester.tap(find.text('Dark'));
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.tap(find.text('Light'));
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.tap(find.text('Dark'));
+
+    await tester.pump(const Duration(milliseconds: 600));
+
+    await tester.pump();
+    await tester.pump(SynapseMotion.themeChange);
+    expect(themeModeOf(tester), ThemeMode.dark);
+    expect(brightnessOf(tester), Brightness.dark);
+    expectSegment(tester, 'Dark', selected: true, radius: rightRadius);
+    expectSegment(tester, 'Light', selected: false, radius: BorderRadius.zero);
+    handle.dispose();
+  });
+
+  testWidgets('a theme choice survives navigating to another tab and back', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpOverview(tester, database);
+    await tester.tap(find.text('Dark'));
+    await tester.pump(SynapseMotion.themeChange);
+
+    await tapTab(tester, 'Notes');
+    await tester.pump(SynapseMotion.themeChange);
+    expect(themeModeOf(tester), ThemeMode.dark);
+    expect(
+      Theme.of(tester.element(find.byType(Scaffold).first)).brightness,
+      Brightness.dark,
+    );
+
+    await tapTab(tester, 'Settings');
+    await tester.pump(SynapseMotion.themeChange);
+    expect(brightnessOf(tester), Brightness.dark);
+    expectSegment(tester, 'Dark', selected: true, radius: rightRadius);
+    handle.dispose();
+  });
+
+  testWidgets('a theme change does not reset the open editor', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await repositoryOf(createTestContainer(database)).saveNote(
+      Note(
+        id: 'house',
+        title: 'House',
+        body: 'The spare key is under the third flowerpot.',
+        updatedAt: DateTime(2026, 10, 3),
+        createdAt: DateTime(2026, 10, 3),
+      ),
+    );
+
+    await pumpApp(tester, database, initialLocation: '/notes/house');
+    await typeBody(tester, 'The spare key is under the third flowerpot.');
+    final controller = richBodyController(tester)!;
+    controller.updateSelection(
+      const TextSelection.collapsed(offset: 12),
+      quill.ChangeSource.local,
+    );
+    await tester.pump();
+    expect(locationOf(tester), '/notes/house');
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NoteEditorScreen)),
+      listen: false,
+    );
+    await container.read(themeModeProvider.notifier).select(ThemeMode.dark);
+    await tester.pump();
+    await tester.pump(SynapseMotion.themeChange);
+
+    expect(find.byType(NoteEditorScreen), findsOneWidget);
+    expect(locationOf(tester), '/notes/house');
+    expect(bodyText(tester), 'The spare key is under the third flowerpot.');
+    expect(controller.selection.start, 12);
+    expect(controller.selection.isCollapsed, isTrue);
+  });
+
+  testWidgets('reduced motion removes the theme transition at runtime', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await pumpOverview(tester, database);
+
+    MaterialApp app() => tester.widget<MaterialApp>(find.byType(MaterialApp));
+    AnimatedContainer segment(String label) =>
+        tester.widget<AnimatedContainer>(segmentOf(label));
+
+    expect(app().themeAnimationDuration, SynapseMotion.themeChange);
+    expect(app().themeAnimationCurve, Curves.easeInOut);
+    expect(segment('System').duration, SynapseMotion.themeChange);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pump();
+
+    expect(app().themeAnimationDuration, Duration.zero);
+    expect(segment('System').duration, Duration.zero);
   });
 
   testWidgets('large text keeps three equal segments and no overflow', (

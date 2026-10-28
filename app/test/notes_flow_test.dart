@@ -24,8 +24,8 @@ String locationOf(WidgetTester tester) {
   return GoRouter.of(tester.element(anchor))
       .routerDelegate
       .currentConfiguration
-      .uri
-      .toString();
+      .last
+      .matchedLocation;
 }
 
 Finder editorTitleField() => find.byWidgetPredicate(
@@ -195,7 +195,42 @@ void main() {
   });
 
   group('deleting a note has an address and asks first', () {
-    testWidgets('long-pressing a card asks, and cancelling keeps the note', (
+    testWidgets('a long press selects, the app bar asks, and cancelling keeps '
+        'the note', (tester) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'probe',
+        title: 'Probe note',
+        body: 'The spare key is under the third flowerpot.',
+      );
+
+      await pumpApp(tester, database);
+
+      await tester.longPress(cardTitled('Probe note'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byTooltip('Delete selected notes'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Delete this note?'), findsOneWidget);
+      expect(locationOf(tester), '/notes');
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Cancel'),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect((await repositoryFor(database).getNote('probe')).isOk, isTrue);
+      expect(cardTitled('Probe note'), findsOneWidget);
+    });
+
+    testWidgets('select, confirm and the note is gone and the list stays', (
       tester,
     ) async {
       final database = createTestDatabase();
@@ -212,32 +247,7 @@ void main() {
       await tester.longPress(cardTitled('Probe note'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.text('Delete this note?'), findsOneWidget);
-      expect(locationOf(tester), '/notes');
-
-      await tester.tap(find.text('Cancel'));
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect((await repositoryFor(database).getNote('probe')).isOk, isTrue);
-      expect(cardTitled('Probe note'), findsOneWidget);
-    });
-
-    testWidgets('long-press, confirm and the note is gone and the list stays', (
-      tester,
-    ) async {
-      final database = createTestDatabase();
-      addTearDown(database.close);
-      await seedNote(
-        database,
-        id: 'probe',
-        title: 'Probe note',
-        body: 'The spare key is under the third flowerpot.',
-      );
-
-      await pumpApp(tester, database);
-
-      await tester.longPress(cardTitled('Probe note'));
+      await tester.tap(find.byTooltip('Delete selected notes'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Delete this note?'), findsOneWidget);
@@ -245,6 +255,7 @@ void main() {
       await tester.tap(find.text('Delete'));
 
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
       expect(locationOf(tester), '/notes');
       expect((await repositoryFor(database).getNote('probe')).isErr, isTrue);
@@ -301,6 +312,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(locationOf(tester), '/notes');
       expect((await repositoryFor(database).getNote('probe')).isErr, isTrue);

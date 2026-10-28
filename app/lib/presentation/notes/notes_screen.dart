@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +16,41 @@ import '../notebook/note_actions.dart';
 import '../notebook/notes_providers.dart';
 import '../notebook/save_failure_notice.dart';
 import '../notebook/startup_providers.dart';
+import 'note_selection.dart';
+
+void enterNoteSelection(WidgetRef ref, String id) {
+  if (!ref.read(noteSelectionProvider).isActive) {
+    HapticFeedback.selectionClick();
+  }
+  ref.read(noteSelectionProvider.notifier).select(id);
+}
+
+void toggleNoteSelection(WidgetRef ref, String id) {
+  ref.read(noteSelectionProvider.notifier).toggle(id);
+}
+
+Widget withSelectionIndicator(
+  WidgetRef ref,
+  NoteSelection selection,
+  String noteId,
+  Widget card,
+) {
+  if (!selection.isActive) return card;
+  return Stack(
+    clipBehavior: Clip.none,
+    children: [
+      card,
+      Positioned(
+        top: 0,
+        left: 0,
+        child: NoteSelectionIndicator(
+          selected: selection.contains(noteId),
+          onTap: () => toggleNoteSelection(ref, noteId),
+        ),
+      ),
+    ],
+  );
+}
 
 class NotesScreen extends ConsumerStatefulWidget {
   const NotesScreen({super.key});
@@ -34,41 +70,64 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     super.dispose();
   }
 
+  void _toggleSearch() {
+    if (_isSearching) {
+      _closeSearch();
+      return;
+    }
+    setState(() => _isSearching = true);
+  }
+
+  void _closeSearch() {
+    if (!_isSearching) return;
+    setState(() => _isSearching = false);
+    _searchController.clear();
+    ref.read(searchProvider.notifier).clear();
+    ref.read(searchScopeProvider.notifier).clear();
+  }
+
+  Future<bool> _handleBack() async {
+    final selection = ref.read(noteSelectionProvider);
+    if (selection.isActive) {
+      ref.read(noteSelectionProvider.notifier).clear();
+      return true;
+    }
+    if (!_isSearching) return false;
+    _closeSearch();
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final seeded = ref.watch(demoSeedProvider);
     final notes = ref.watch(notesProvider);
 
-    return Column(
-      children: [
-        const SaveFailureBanner(),
-        if (!_sampleBannerDismissed)
-          if (seeded.asData?.value case final count? when count > 0)
-            _SampleNotesBanner(
-              count: count,
-              onDismiss: () => setState(() => _sampleBannerDismissed = true),
-            ),
-        _SearchBar(
-          controller: _searchController,
-          isSearching: _isSearching,
-          onToggle: () {
-            setState(() => _isSearching = !_isSearching);
-            if (!_isSearching) {
-              _searchController.clear();
-              ref.read(searchProvider.notifier).clear();
-
-              ref.read(searchScopeProvider.notifier).clear();
-            }
-          },
-          onChanged: (value) => ref.read(searchProvider.notifier).search(value),
-        ),
-        if (_isSearching) const _ScopeRow(),
-        Expanded(
-          child: _isSearching
-              ? const _SearchResults()
-              : _NotesBody(notes: notes),
-        ),
-      ],
+    return BackButtonListener(
+      onBackButtonPressed: _handleBack,
+      child: Column(
+        children: [
+          const SaveFailureBanner(),
+          if (!_sampleBannerDismissed)
+            if (seeded.asData?.value case final count? when count > 0)
+              _SampleNotesBanner(
+                count: count,
+                onDismiss: () => setState(() => _sampleBannerDismissed = true),
+              ),
+          _SearchBar(
+            controller: _searchController,
+            isSearching: _isSearching,
+            onToggle: _toggleSearch,
+            onChanged: (value) =>
+                ref.read(searchProvider.notifier).search(value),
+          ),
+          if (_isSearching) const _ScopeRow(),
+          Expanded(
+            child: _isSearching
+                ? const _SearchResults()
+                : _NotesBody(notes: notes),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -211,6 +270,7 @@ class _NoteList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notes = this.notes;
+    final selection = ref.watch(noteSelectionProvider);
     return Column(
       children: [
         const _PendingIndexBanner(),
@@ -232,18 +292,39 @@ class _NoteList extends ConsumerWidget {
                   itemCount: notes.length,
                   itemBuilder: (context, index) {
                     final note = notes[index];
-                    return NoteCard(
+                    final selected = selection.contains(note.id);
+                    final card = NoteCard(
                       title: note.displayTitle,
 
                       preview: NotePreview.of(note.body),
                       paper: SynapsePaperTone.byId(note.paper),
-                      onTap: () =>
-                          context.go(NoteDestination(id: note.id).location),
+                      semanticsHint: selection.isActive
+                          ? (selected ? 'Deselect note' : 'Select note')
+                          : null,
 
-                      onLongPress: () => _deleteNote(context, ref, note),
+                      onTap: selection.isActive
+                          ? () => toggleNoteSelection(ref, note.id)
+                          : () => context.push(
+                              NoteDestination(id: note.id).location,
+                            ),
 
-                      onDelete: () => _deleteNote(context, ref, note),
-                      onShare: () => shareNote(context, ref, note),
+                      onLongPress: selection.isActive
+                          ? null
+                          : () => enterNoteSelection(ref, note.id),
+
+                      onDelete: selection.isActive
+                          ? null
+                          : () => _deleteNote(context, ref, note),
+                      onShare: selection.isActive
+                          ? null
+                          : () => shareNote(context, ref, note),
+                      foldEnabled: !selection.isActive,
+                    );
+                    return withSelectionIndicator(
+                      ref,
+                      selection,
+                      note.id,
+                      card,
                     );
                   },
                 ),
@@ -276,6 +357,7 @@ class _SearchResults extends ConsumerWidget {
 
     final query = results.query;
     final ranked = _rankedNotes(results, notes);
+    final selection = ref.watch(noteSelectionProvider);
 
     final answering =
         results.query.trim() == ref.read(searchProvider.notifier).query.trim();
@@ -305,13 +387,24 @@ class _SearchResults extends ConsumerWidget {
       );
     }
 
+    if (selection.isActive) {
+      final visible = {for (final note in ranked) note.id};
+      if (selection.ids.any((id) => !visible.contains(id))) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!ref.context.mounted) return;
+          ref.read(noteSelectionProvider.notifier).retainOnly(visible);
+        });
+      }
+    }
+
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.sm),
       itemCount: ranked.length,
       itemBuilder: (context, index) {
         final note = ranked[index];
         final hit = _bestHit(results, note.id);
-        return NoteCard(
+        final selected = selection.contains(note.id);
+        final card = NoteCard(
           title: note.displayTitle,
           preview: NotePreview.of(note.body),
           paper: SynapsePaperTone.byId(note.paper),
@@ -333,16 +426,30 @@ class _SearchResults extends ConsumerWidget {
               ? null
               : 'Matched on ${hit.matchReason} · '
                     '${hit.score.toStringAsFixed(3)}',
-          onTap: () => context.go(
-            hit == null
-                ? NoteDestination(id: note.id).location
-                : '${NoteDestination(id: note.id).location}'
-                      '?start=${hit.start}&end=${hit.end}',
-          ),
-          onLongPress: () => _delete(context, ref, note),
-          onDelete: () => _delete(context, ref, note),
-          onShare: () => shareNote(context, ref, note),
+          semanticsHint: selection.isActive
+              ? (selected ? 'Deselect note' : 'Select note')
+              : null,
+
+          onTap: selection.isActive
+              ? () => toggleNoteSelection(ref, note.id)
+              : () => context.push(
+                  hit == null
+                      ? NoteDestination(id: note.id).location
+                      : '${NoteDestination(id: note.id).location}'
+                            '?start=${hit.start}&end=${hit.end}',
+                ),
+          onLongPress: selection.isActive
+              ? null
+              : () => enterNoteSelection(ref, note.id),
+          onDelete: selection.isActive
+              ? null
+              : () => _delete(context, ref, note),
+          onShare: selection.isActive
+              ? null
+              : () => shareNote(context, ref, note),
+          foldEnabled: !selection.isActive,
         );
+        return withSelectionIndicator(ref, selection, note.id, card);
       },
     );
   }

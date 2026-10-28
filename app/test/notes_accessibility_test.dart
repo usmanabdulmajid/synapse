@@ -61,7 +61,12 @@ void main() {
       await expectFocusable(tester, confirming);
       expectMinimumTarget(tester, confirming);
 
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(TextButton, 'Cancel'),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 50));
       expect(
         (await repositoryOf(createTestContainer(database)).getNote('probe'))
@@ -82,6 +87,9 @@ void main() {
       await pumpApp(tester, database);
 
       await tester.longPress(probeCard());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byTooltip('Delete selected notes'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 

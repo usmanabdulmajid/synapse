@@ -104,7 +104,7 @@ class _AskScreenState extends ConsumerState<AskScreen> {
   }
 
   void _open(AskSource source) {
-    context.go(source.location);
+    context.push(source.location);
   }
 
   void _ask(String question) {

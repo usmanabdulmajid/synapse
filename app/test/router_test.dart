@@ -215,6 +215,18 @@ void main() {
       );
     });
 
+    test('the related notes go back to the note they are about', () {
+      expect(
+        resolver.back('/notes/house/related', canPop: false),
+        const GoBack(NoteDestination(id: 'house')),
+      );
+
+      expect(
+        resolver.back('/notes/a%20b/related', canPop: false),
+        const GoBack(NoteDestination(id: 'a b')),
+      );
+    });
+
     test('a settings page goes back to the settings overview', () {
       for (final location in [
         '/settings/answer',

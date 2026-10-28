@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/back.dart';
 import '../../app/destinations.dart';
 import 'related_notes_region.dart';
 
@@ -19,13 +20,7 @@ class RelatedNotesScreen extends StatelessWidget {
         leading: IconButton(
           icon: const Icon(LucideIcons.arrow_left),
           tooltip: 'Back',
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go(defaultLocation);
-            }
-          },
+          onPressed: () => handleBack(GoRouter.of(context)),
         ),
 
         title: Text(RelatedNotesDestination(noteId: noteId).displayTitle),

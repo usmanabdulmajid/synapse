@@ -29,6 +29,9 @@ Future<void> askToDelete(WidgetTester tester, String title) async {
   await tester.longPress(cardTitled(title));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.byTooltip('Delete selected notes'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
 void main() {
@@ -41,7 +44,12 @@ void main() {
     await askToDelete(tester, 'Probe note');
     expect(find.text('Delete this note?'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(TextButton, 'Cancel'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect((await repositoryFor(database).getNote('probe')).isOk, isTrue);
@@ -60,7 +68,12 @@ void main() {
     await pumpApp(tester, database);
     await askToDelete(tester, 'Probe note');
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Delete'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect((await repositoryFor(database).getNote('probe')).isErr, isTrue);

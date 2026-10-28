@@ -148,13 +148,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.byType(NoteEditorScreen), findsOneWidget);
-    final location = GoRouter.of(tester.element(find.byType(NoteEditorScreen)))
-        .routerDelegate
-        .currentConfiguration
-        .uri
-        .toString();
-    expect(location, startsWith('/notes/'));
-    expect(location, isNot('/ask/other'));
+    final router = GoRouter.of(tester.element(find.byType(NoteEditorScreen)));
+    final matches = router.routerDelegate.currentConfiguration.matches;
+
+    expect(
+      router.routerDelegate.currentConfiguration.last.matchedLocation,
+      startsWith('/notes/'),
+    );
+    expect(
+      matches[matches.length - 2].matchedLocation,
+      '/ask/other',
+      reason: 'the retrieved-notes page must stay underneath the note',
+    );
+    expect(
+      router.routeInformationProvider.value.uri.toString(),
+      startsWith('/notes/'),
+      reason: 'the address still names the note that was opened',
+    );
   });
 
   testWidgets('no action when every passage was cited', (tester) async {

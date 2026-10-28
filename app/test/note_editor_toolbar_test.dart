@@ -68,6 +68,37 @@ Finder toolbarButton(String name) => find.byWidgetPredicate(
 bool keyActive(WidgetTester tester, String name) =>
     tester.widget<IconButton>(toolbarButton(name)).isSelected ?? false;
 
+List<Map<String, dynamic>> documentOps(quill.QuillController controller) =>
+    controller.document.toDelta().toJson().cast<Map<String, dynamic>>();
+
+Map<String, dynamic>? opContaining(
+  quill.QuillController controller,
+  String text,
+) {
+  for (final op in documentOps(controller)) {
+    final insert = op['insert'];
+    if (insert is String && insert.contains(text)) return op;
+  }
+  return null;
+}
+
+bool opHasAttribute(Map<String, dynamic>? op, String attribute) {
+  final attributes = op?['attributes'];
+  return attributes is Map && attributes[attribute] == true;
+}
+
+Future<void> typeAtCaret(WidgetTester tester, String text) async {
+  final controller = richBodyController(tester)!;
+  final at = controller.selection.start;
+  controller.replaceText(
+    at,
+    0,
+    text,
+    TextSelection.collapsed(offset: at + text.length),
+  );
+  await tester.pump();
+}
+
 String? _listAttributeOf(quill.QuillController controller) =>
     _listOfLine(documentLines(controller.document).first);
 
@@ -819,6 +850,233 @@ void main() {
           reason: 'the "$name" key moved or resized when a state changed',
         );
       }
+    });
+  });
+
+  group('a collapsed caret is a typing style, not a selection', () {
+    testWidgets('Bold at the end leaves the last character alone and bolds the '
+        'next thing typed', (tester) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'typing-bold',
+        title: 'Typing bold',
+        body: 'Hello world\n',
+      );
+      await pumpApp(tester, database, initialLocation: '/notes/typing-bold');
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+      controller.updateSelection(
+        const TextSelection.collapsed(offset: 11),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+
+      await tester.tap(toolbarKey('Bold'));
+      await tester.pump();
+
+      expect(bodyText(tester), 'Hello world');
+      expect(
+        documentOps(controller).toString(),
+        isNot(contains('bold: true')),
+        reason: 'the existing text was formatted before anything was typed',
+      );
+      expect(
+        keyActive(tester, 'Bold'),
+        isTrue,
+        reason: 'the pending typing style is not reflected by the toolbar',
+      );
+      expect(selection(tester).isCollapsed, isTrue);
+      expect(selection(tester).start, 11);
+
+      await typeAtCaret(tester, '!');
+
+      expect(bodyText(tester), 'Hello world!');
+      expect(
+        opHasAttribute(opContaining(controller, '!'), 'bold'),
+        isTrue,
+        reason: 'the character typed after activating Bold was not bold',
+      );
+      expect(
+        opHasAttribute(opContaining(controller, 'world'), 'bold'),
+        isFalse,
+        reason: 'the existing text was changed by the formatting action',
+      );
+    });
+
+    testWidgets('Italic in the middle leaves the neighbours alone, and turning '
+        'it off only affects the next typed run', (tester) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'typing-italic',
+        title: 'Typing italic',
+        body: 'Hello world\n',
+      );
+      await pumpApp(tester, database, initialLocation: '/notes/typing-italic');
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+      controller.updateSelection(
+        const TextSelection.collapsed(offset: 5),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+
+      await tester.tap(toolbarKey('Italic'));
+      await tester.pump();
+
+      expect(bodyText(tester), 'Hello world');
+      expect(
+        documentOps(controller).toString(),
+        isNot(contains('italic: true')),
+        reason: 'the character beside the caret was italicised',
+      );
+      expect(keyActive(tester, 'Italic'), isTrue);
+
+      await typeAtCaret(tester, 'X');
+
+      expect(bodyText(tester), 'HelloX world');
+      expect(opHasAttribute(opContaining(controller, 'X'), 'italic'), isTrue);
+      expect(
+        opHasAttribute(opContaining(controller, 'Hello'), 'italic'),
+        isFalse,
+        reason: 'the text before the caret was italicised',
+      );
+      expect(
+        opHasAttribute(opContaining(controller, 'world'), 'italic'),
+        isFalse,
+        reason: 'the text after the caret was italicised',
+      );
+
+      await tester.tap(toolbarKey('Italic'));
+      await tester.pump();
+      await typeAtCaret(tester, 'Y');
+
+      expect(bodyText(tester), 'HelloXY world');
+      expect(opHasAttribute(opContaining(controller, 'X'), 'italic'), isTrue);
+      expect(
+        opHasAttribute(opContaining(controller, 'Y'), 'italic'),
+        isFalse,
+        reason: 'the second typed character kept the disabled style',
+      );
+      expect(
+        opHasAttribute(opContaining(controller, 'Hello'), 'italic'),
+        isFalse,
+      );
+    });
+
+    testWidgets('Bold on an empty note styles only the first typed character', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'typing-empty',
+        title: 'Typing empty',
+        body: '',
+      );
+      await pumpApp(tester, database, initialLocation: '/notes/typing-empty');
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+      expect(controller.document.toPlainText(), '\n');
+
+      await tester.tap(toolbarKey('Bold'));
+      await tester.pump();
+
+      expect(
+        controller.document.toPlainText(),
+        '\n',
+        reason: 'activating Bold inserted or changed text',
+      );
+      expect(keyActive(tester, 'Bold'), isTrue);
+
+      await typeAtCaret(tester, 'A');
+
+      expect(controller.document.toPlainText(), 'A\n');
+      expect(opHasAttribute(opContaining(controller, 'A'), 'bold'), isTrue);
+    });
+
+    testWidgets('a typing style is saved and reopens as formatting', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'typing-saved',
+        title: 'Typing saved',
+        body: 'Hello world',
+      );
+      await pumpApp(tester, database, initialLocation: '/notes/typing-saved');
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+      controller.updateSelection(
+        const TextSelection.collapsed(offset: 11),
+        quill.ChangeSource.local,
+      );
+      await tester.pump();
+
+      await tester.tap(toolbarKey('Bold'));
+      await tester.pump();
+      await typeAtCaret(tester, '!');
+
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+      final stored = await database.noteById('typing-saved');
+      expect(stored?.body, contains('**!**'));
+
+      await pumpApp(tester, database, initialLocation: '/notes/typing-saved');
+      await focusAndRaiseKeyboard(tester);
+      final reopened = richBodyController(tester)!;
+      expect(bodyText(tester), 'Hello world!');
+      expect(opHasAttribute(opContaining(reopened, '!'), 'bold'), isTrue);
+      expect(opHasAttribute(opContaining(reopened, 'world'), 'bold'), isFalse);
+    });
+
+    testWidgets('a selected range still formats only that range', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'typing-range',
+        title: 'Typing range',
+        body: 'Hello beautiful world\n',
+      );
+      await pumpApp(tester, database, initialLocation: '/notes/typing-range');
+      await focusAndRaiseKeyboard(tester);
+      final controller = richBodyController(tester)!;
+      const range = TextSelection(baseOffset: 6, extentOffset: 15);
+      controller.updateSelection(range, quill.ChangeSource.local);
+      await tester.pump();
+
+      await tester.tap(toolbarKey('Bold'));
+      await tester.pump();
+
+      expect(bodyText(tester), 'Hello beautiful world');
+      expect(
+        opHasAttribute(opContaining(controller, 'beautiful'), 'bold'),
+        isTrue,
+        reason: 'the selected word was not bolded',
+      );
+      expect(
+        opHasAttribute(opContaining(controller, 'Hello'), 'bold'),
+        isFalse,
+      );
+      expect(
+        opHasAttribute(opContaining(controller, 'world'), 'bold'),
+        isFalse,
+      );
+      expect(selection(tester), range);
     });
   });
 

@@ -12,6 +12,8 @@ void main() {
         'actionArea': 240,
         'foldArm': 300,
         'navLabel': 250,
+        'selection': 160,
+        'themeChange': 260,
       };
       expect({
         for (final step in SynapseMotion.steps)
@@ -23,6 +25,8 @@ void main() {
       expect(SynapseMotion.actionArea.inMilliseconds, expected['actionArea']);
       expect(SynapseMotion.foldArm.inMilliseconds, expected['foldArm']);
       expect(SynapseMotion.navLabel.inMilliseconds, expected['navLabel']);
+      expect(SynapseMotion.selection.inMilliseconds, expected['selection']);
+      expect(SynapseMotion.themeChange.inMilliseconds, expected['themeChange']);
     });
 
     test('each duration is inside the range the brief gives', () {
@@ -52,6 +56,18 @@ void main() {
         SynapseMotion.navLabel.inMilliseconds,
         inInclusiveRange(200, 300),
         reason: 'the label animation left the brief\'s band',
+      );
+
+      expect(
+        SynapseMotion.selection.inMilliseconds,
+        inInclusiveRange(120, 200),
+        reason: 'the selection cross-fade left its band',
+      );
+
+      expect(
+        SynapseMotion.themeChange.inMilliseconds,
+        inInclusiveRange(200, 300),
+        reason: 'the theme transition left its band',
       );
     });
 

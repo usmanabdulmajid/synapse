@@ -91,7 +91,8 @@ class RelatedNotesRegion extends ConsumerWidget {
 
       preview: NotePreview.of(note.body),
       paper: SynapsePaperTone.byId(note.paper),
-      onTap: () => context.go(NoteDestination(id: note.id).location),
+
+      onTap: () => context.push(NoteDestination(id: note.id).location),
 
       onDelete: () => _delete(context, ref, note),
       onLongPress: () => _delete(context, ref, note),
