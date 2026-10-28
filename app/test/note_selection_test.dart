@@ -94,7 +94,7 @@ void main() {
     expect(identical(tester.state(bravo), bravoBefore), isTrue);
   });
 
-  testWidgets('a drag after the deadline withdraws the selection', (
+  testWidgets('a long press on the folded corner never selects', (
     tester,
   ) async {
     useTallPhone(tester);
@@ -104,23 +104,23 @@ void main() {
     await seedAt(database, 'bravo', 'Bravo', 1);
 
     await pumpApp(tester, database);
+    final sheet = tester.getRect(
+      find.descendant(
+        of: cardTitled('Alpha'),
+        matching: find.byKey(noteCardGestureKey),
+      ),
+    );
     final gesture = await tester.startGesture(
-      tester.getCenter(cardTitled('Alpha')),
+      sheet.topLeft + SynapsePaper.restingCorner(sheet.size),
     );
     await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('1 selected'), findsOneWidget);
 
-    await gesture.moveBy(const Offset(40, 0));
-    await tester.pump();
-
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.text('1 selected'), findsNothing);
     expect(find.byType(NoteSelectionIndicator), findsNothing);
 
     await gesture.up();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Synapse'), findsOneWidget);
-    expect(find.byType(NoteSelectionIndicator), findsNothing);
   });
 
   testWidgets('a peel after the selection deadline still acts on one note', (

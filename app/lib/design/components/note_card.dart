@@ -59,7 +59,6 @@ class NoteCard extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.onLongPressRecognized,
-    this.onLongPressDragStarted,
     this.onDelete,
     this.onShare,
     this.foldEnabled = true,
@@ -89,8 +88,6 @@ class NoteCard extends StatefulWidget {
   final VoidCallback? onLongPress;
 
   final VoidCallback? onLongPressRecognized;
-
-  final VoidCallback? onLongPressDragStarted;
 
   final VoidCallback? onDelete;
 
@@ -122,6 +119,8 @@ class _NoteCardState extends State<NoteCard>
   bool _dispatched = false;
 
   bool _recognizedLongPress = false;
+
+  bool _selectionPress = false;
 
   Offset? _dragStart;
 
@@ -349,6 +348,11 @@ class _NoteCardState extends State<NoteCard>
     );
   }
 
+  bool _isOnFold(Offset point) {
+    final leg = SynapsePaper.restingLeg(_size);
+    return point.dx >= _size.width - leg && point.dy <= leg;
+  }
+
   void _arm(LongPressStartDetails details) {
     if (!mounted || _size.isEmpty) return;
 
@@ -361,22 +365,23 @@ class _NoteCardState extends State<NoteCard>
     _movedBeyondArm = false;
 
     final recognized = widget.onLongPressRecognized;
-    _recognizedLongPress = recognized != null;
-    if (recognized != null) {
-      recognized();
+    final onFold = _isOnFold(details.localPosition);
+    _selectionPress = recognized != null && !onFold;
+    _recognizedLongPress = _selectionPress;
+    if (_selectionPress) {
+      recognized!();
     }
   }
 
   void _dragTo(Offset pointer) {
     if (!mounted || _size.isEmpty || !_armed) return;
+
+    if (_selectionPress) return;
     final origin = _dragStart ?? pointer;
     final travel = pointer - origin;
     if (!_movedBeyondArm) {
       if (travel.distance <= kTouchSlop) return;
       _movedBeyondArm = true;
-      if (_recognizedLongPress) {
-        widget.onLongPressDragStarted?.call();
-      }
     }
     final next = PaperFold.forTravel(
       size: _size,
@@ -420,6 +425,7 @@ class _NoteCardState extends State<NoteCard>
       _armed = false;
       _movedBeyondArm = false;
       _recognizedLongPress = false;
+      _selectionPress = false;
       _dragging = false;
       _active = null;
       _dragStart = null;
