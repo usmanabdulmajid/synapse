@@ -404,29 +404,25 @@ void main() {
         )
         .toList();
 
-    testWidgets('selected: no fill, a thin ink outline and a check', (
+    testWidgets('selected: a surface disc, a thin ink outline and a check', (
       tester,
     ) async {
-      const ink = SynapsePaperTone.neutral;
+      final colors = SynapseColors.dark();
       await pumpIndicator(tester, selected: true, theme: SynapseTheme.dark);
 
       final all = discs(tester);
       expect(all, hasLength(1));
       final decoration = all.single.decoration! as BoxDecoration;
       expect(decoration.shape, BoxShape.circle);
-      expect(
-        decoration.color,
-        isNull,
-        reason: 'the selected disc must let the note show through',
-      );
-      expect((decoration.border! as Border).top.color, ink.ink);
+      expect(decoration.color, colors.surface);
+      expect((decoration.border! as Border).top.color, colors.onSurface);
       expect(
         (decoration.border! as Border).top.width,
         SynapseSizing.selectionIndicatorRing,
       );
       expect(
         tester.widget<Icon>(find.byIcon(LucideIcons.check)).color,
-        ink.ink,
+        colors.onSurface,
       );
       expect(
         tester.getSize(find.byType(NoteSelectionIndicator)),

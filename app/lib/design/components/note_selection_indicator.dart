@@ -3,6 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
+import '../tokens/color_tokens.dart';
 import '../tokens/motion.dart';
 import '../tokens/scales.dart';
 import '../tokens/state_layers.dart';
@@ -27,6 +28,7 @@ class NoteSelectionIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.synapseColors;
     return Semantics(
       button: true,
       label: selected ? 'Deselect note' : 'Select note',
@@ -43,7 +45,10 @@ class NoteSelectionIndicator extends StatelessWidget {
               switchInCurve: Curves.easeOut,
               switchOutCurve: Curves.easeIn,
               child: selected
-                  ? _SelectedDisc(key: const ValueKey('selected'), ink: ink)
+                  ? _SelectedDisc(
+                      key: const ValueKey('selected'),
+                      colors: colors,
+                    )
                   : _UnselectedDisc(
                       key: const ValueKey('unselected'),
                       ink: ink,
@@ -57,9 +62,9 @@ class NoteSelectionIndicator extends StatelessWidget {
 }
 
 class _SelectedDisc extends StatelessWidget {
-  const _SelectedDisc({required this.ink, super.key});
+  const _SelectedDisc({required this.colors, super.key});
 
-  final Color ink;
+  final SynapseColors colors;
 
   @override
   Widget build(BuildContext context) {
@@ -68,15 +73,16 @@ class _SelectedDisc extends StatelessWidget {
       height: noteSelectionIndicatorSize,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
+        color: colors.surface,
         border: Border.all(
-          color: ink,
+          color: colors.onSurface,
           width: SynapseSizing.selectionIndicatorRing,
         ),
       ),
       child: Icon(
         LucideIcons.check,
         size: SynapseSizing.selectionIndicatorGlyph,
-        color: ink,
+        color: colors.onSurface,
       ),
     );
   }
