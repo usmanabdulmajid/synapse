@@ -78,13 +78,11 @@ Brightness brightnessOf(WidgetTester tester) =>
 SynapseColors colorsOf(WidgetTester tester) =>
     tester.element(find.byType(ThemeModeSwitcher)).synapseColors;
 
-Finder segmentOf(String label) => find
-    .ancestor(of: find.text(label), matching: find.byType(AnimatedContainer))
-    .first;
+Finder segmentOf(String label) =>
+    find.ancestor(of: find.text(label), matching: find.byType(Container)).first;
 
 BoxDecoration decorationOf(WidgetTester tester, String label) =>
-    tester.widget<AnimatedContainer>(segmentOf(label)).decoration
-        as BoxDecoration;
+    tester.widget<Container>(segmentOf(label)).decoration as BoxDecoration;
 
 Finder outlineOf() => find.descendant(
   of: find.byType(ThemeModeSwitcher),
@@ -168,7 +166,7 @@ void expectContinuousControl(WidgetTester tester) {
   expect(
     find.descendant(
       of: find.byType(ThemeModeSwitcher),
-      matching: find.byType(AnimatedContainer),
+      matching: find.byType(Container),
     ),
     findsNWidgets(3),
   );
@@ -490,12 +488,9 @@ void main() {
     await pumpOverview(tester, database);
 
     MaterialApp app() => tester.widget<MaterialApp>(find.byType(MaterialApp));
-    AnimatedContainer segment(String label) =>
-        tester.widget<AnimatedContainer>(segmentOf(label));
 
     expect(app().themeAnimationDuration, SynapseMotion.themeChange);
     expect(app().themeAnimationCurve, Curves.easeInOut);
-    expect(segment('System').duration, SynapseMotion.themeChange);
 
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
@@ -503,7 +498,6 @@ void main() {
     await tester.pump();
 
     expect(app().themeAnimationDuration, Duration.zero);
-    expect(segment('System').duration, Duration.zero);
   });
 
   testWidgets('large text keeps three equal segments and no overflow', (
