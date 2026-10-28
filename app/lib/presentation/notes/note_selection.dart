@@ -51,6 +51,11 @@ class NoteSelectionController extends Notifier<NoteSelection> {
     state = state.toggle(id);
   }
 
+  void deselect(String id) {
+    if (!state.contains(id)) return;
+    state = state.removeAll([id]);
+  }
+
   void clear() {
     if (!state.isActive && !state.busy) return;
     state = const NoteSelection();

@@ -59,6 +59,7 @@ class NoteCard extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.onLongPressRecognized,
+    this.onLongPressDragStarted,
     this.onDelete,
     this.onShare,
     this.foldEnabled = true,
@@ -88,6 +89,8 @@ class NoteCard extends StatefulWidget {
   final VoidCallback? onLongPress;
 
   final VoidCallback? onLongPressRecognized;
+
+  final VoidCallback? onLongPressDragStarted;
 
   final VoidCallback? onDelete;
 
@@ -371,6 +374,9 @@ class _NoteCardState extends State<NoteCard>
     if (!_movedBeyondArm) {
       if (travel.distance <= kTouchSlop) return;
       _movedBeyondArm = true;
+      if (_recognizedLongPress) {
+        widget.onLongPressDragStarted?.call();
+      }
     }
     final next = PaperFold.forTravel(
       size: _size,

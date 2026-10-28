@@ -318,6 +318,10 @@ class _NoteList extends ConsumerWidget {
                           ? null
                           : () => enterNoteSelection(ref, note.id),
 
+                      onLongPressDragStarted: () => ref
+                          .read(noteSelectionProvider.notifier)
+                          .deselect(note.id),
+
                       onDelete: () => _deleteNote(context, ref, note),
                       onShare: () {
                         ref.read(noteSelectionProvider.notifier).clear();
@@ -448,6 +452,8 @@ class _SearchResults extends ConsumerWidget {
           onLongPressRecognized: selection.isActive
               ? null
               : () => enterNoteSelection(ref, note.id),
+          onLongPressDragStarted: () =>
+              ref.read(noteSelectionProvider.notifier).deselect(note.id),
 
           onDelete: () => _delete(context, ref, note),
           onShare: () {
