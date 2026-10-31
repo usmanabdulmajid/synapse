@@ -29,31 +29,43 @@ void toggleNoteSelection(WidgetRef ref, String id) {
   ref.read(noteSelectionProvider.notifier).toggle(id);
 }
 
-Widget withSelectionIndicator(
-  WidgetRef ref,
-  NoteSelection selection,
-  String noteId,
-  Widget card,
-  Color ink,
-) {
-  return Stack(
-    clipBehavior: Clip.none,
+class _SelectableNoteCard extends ConsumerWidget {
+  const _SelectableNoteCard({
+    required this.selection,
+    required this.noteId,
+    required this.ink,
+    required this.child,
+  });
 
-    fit: StackFit.passthrough,
-    children: [
-      card,
-      if (selection.isActive)
-        Positioned(
-          top: 0,
-          left: 0,
-          child: NoteSelectionIndicator(
-            selected: selection.contains(noteId),
-            ink: ink,
-            onTap: () => toggleNoteSelection(ref, noteId),
+  final NoteSelection selection;
+
+  final String noteId;
+
+  final Color ink;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Stack(
+      clipBehavior: Clip.none,
+
+      fit: StackFit.passthrough,
+      children: [
+        child,
+        if (selection.isActive)
+          Positioned(
+            top: 0,
+            left: 0,
+            child: NoteSelectionIndicator(
+              selected: selection.contains(noteId),
+              ink: ink,
+              onTap: () => toggleNoteSelection(ref, noteId),
+            ),
           ),
-        ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class NotesScreen extends ConsumerStatefulWidget {
@@ -324,12 +336,11 @@ class _NoteList extends ConsumerWidget {
                         shareNote(context, ref, note);
                       },
                     );
-                    return withSelectionIndicator(
-                      ref,
-                      selection,
-                      note.id,
-                      card,
-                      tone.ink,
+                    return _SelectableNoteCard(
+                      selection: selection,
+                      noteId: note.id,
+                      ink: tone.ink,
+                      child: card,
                     );
                   },
                 ),
@@ -455,7 +466,12 @@ class _SearchResults extends ConsumerWidget {
             shareNote(context, ref, note);
           },
         );
-        return withSelectionIndicator(ref, selection, note.id, card, tone.ink);
+        return _SelectableNoteCard(
+          selection: selection,
+          noteId: note.id,
+          ink: tone.ink,
+          child: card,
+        );
       },
     );
   }
