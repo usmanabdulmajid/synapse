@@ -101,6 +101,16 @@ What works today:
 - create, edit and delete notes; stored locally, keyword-searchable immediately,
   chunked on save, and embedded in the background so the vector half picks them
   up without any extra step
+- **tags on a note**, and a list that can be narrowed to one: the tag sheet shows
+  this note's tags and only those, and the search scope can be pinned to a tag
+  without leaving the list
+- **checklists** as document structure rather than decoration: a checklist item is
+  a bullet with a box, Enter continues the list, and ticking one box leaves every
+  other line of the note alone
+- **a note chooses its paper**: the editor's colour picker stores the choice with
+  the note, and the card, the reader and the answer's source all wear it
+- **images**: attach a photograph to a note, see it inline where it was inserted,
+  and remove it — with undo
 - a key-free hashing embedder filling an exact vector index
 - **search that runs both retrievers at once** and explains each result: your
   words are marked in the passage that matched, and the result says whether
@@ -108,11 +118,15 @@ What works today:
 - **ask a question** and get an answer streamed back, built only from retrieved
   passages, with every claim cited to the note it came from — or an explicit
   "your notes do not answer this" instead of a guess
+- **related notes**: the same vectors, surfaced as a screen of their own, reached
+  from the note you are reading rather than searched for
 - **citation validation**: a marker the model emits that does not resolve to a
   passage it was actually given is reported as unsupported rather than rendered
   as a source
 - **loadable sample notes**, so the app can be tried in one click without writing
   notes first
+- **export and import a whole notebook**: plain text out, and an import reports the
+  conflicts it found rather than overwriting silently
 - **runs in a browser**: the built web app is loaded in headless Chrome, which
   reads back the rendered screen, the address bar and the console
 - a **demo mode** that loads the sample notes on the web, and a one-tap clear
@@ -122,10 +136,13 @@ What works today:
   says so where the add button is. The engine behind the port is **verified by
   hand** and not by any test — see
   [`app/README.md`](app/README.md#text-in-an-image)
-- **every screen has a URL**: `/notes`, `/notes/<id>`, `/ask` and `/settings` are
-  paths rather than fragments, so a link to a screen survives a reload and can be
-  shared, the browser's back and forward drive the router, and the tab title names
-  the app and the screen it is on
+- **every screen has a URL**, and they are paths rather than fragments, so a link
+  to a screen survives a reload and can be shared, the browser's back and forward
+  drive the router, and the tab title names the app and the screen it is on. The
+  addresses are `/notes`, `/notes/new`, `/notes/<id>`, `/notes/<id>/related`,
+  `/ask`, `/ask/other`, `/settings` and the five pages beneath it
+  (`/settings/answer`, `/settings/indexing`, `/settings/data`,
+  `/settings/privacy`, `/settings/advanced`)
 
 ## What it looks like
 
