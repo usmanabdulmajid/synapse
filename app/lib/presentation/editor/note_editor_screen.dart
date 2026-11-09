@@ -14,7 +14,9 @@ import '../../app/destinations.dart';
 import '../../core/note_body_projection.dart';
 import '../../core/failure.dart';
 import '../../design/design.dart';
+import '../../domain/attachments.dart' show AttachmentOutcome;
 import '../../domain/entities.dart';
+import '../../domain/repositories.dart' show NoteRepository;
 import '../../injection.dart';
 import '../notebook/indexing_providers.dart';
 import '../notebook/library_providers.dart';
@@ -151,15 +153,21 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final noteId = _note?.id;
     if (noteId == null) return;
 
+    final container = _container;
+
     final SaveFailureNotice recorder;
     try {
       recorder = ref.read(saveFailureNoticeProvider.notifier);
     } on Object {
       return;
     }
+
+    try {
+      if (await _discardIfBornBlank(container)) return;
+    } on Object {}
     SaveOutcome outcome;
     try {
-      outcome = await _write();
+      outcome = await _write(container);
     } on Object {
       outcome = const SaveOutcome.failed('the write did not complete');
     }
@@ -217,6 +225,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _adopt(note);
   }
 
+  bool _openedBlank = false;
+
   Future<void> _create() async {
     final noteId = widget.noteId;
     final note = await ref.read(notesProvider.notifier).createNote();
@@ -227,6 +237,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   void _adopt(Note note) {
     _note = note;
+    _openedBlank = note.title.trim().isEmpty && note.body.trim().isEmpty;
 
     _paper = SynapsePaperTone.byId(note.paper);
 
@@ -299,7 +310,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   }
 
   Future<SaveOutcome> _save() async {
-    final outcome = await _write();
+    final outcome = await _write(_container);
     final noteId = _note?.id;
     if (mounted) {
       setState(() => _saveNotice = outcome);
@@ -310,7 +321,42 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     return outcome;
   }
 
-  Future<SaveOutcome> _write() async {
+  ProviderContainer get _container => ref.container;
+
+  bool get _isBlank => _title.text.trim().isEmpty && _bodyText.trim().isEmpty;
+
+  Future<bool> _discardIfBornBlank(ProviderContainer container) async {
+    final note = _note;
+    if (!_openedBlank || note == null || !_isBlank) return false;
+
+    final NoteRepository repository;
+    final NotesNotifier notes;
+    try {
+      repository = container.read(noteRepositoryProvider);
+      notes = container.read(notesProvider.notifier);
+    } on Object {
+      return false;
+    }
+
+    final List<AttachmentOutcome> attached;
+    try {
+      attached =
+          (await repository.attachmentsOn(note.id)).valueOrNull?.outcomes ??
+          const [];
+    } on Object {
+      return false;
+    }
+    if (attached.isNotEmpty) return false;
+    _note = null;
+    try {
+      await notes.delete(note.id);
+    } on Object {
+      await repository.deleteNote(note.id);
+    }
+    return true;
+  }
+
+  Future<SaveOutcome> _write(ProviderContainer container) async {
     final note = _note;
     if (note == null) return const SaveOutcome.nothingToSave();
 
@@ -322,7 +368,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       return const SaveOutcome.nothingToSave();
     }
 
-    final container = ref.container;
     final updated = Note(
       id: note.id,
       title: _title.text,
@@ -352,6 +397,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   Future<void> _saveAndClose() async {
     _debounce?.cancel();
+    final container = _container;
+    if (await _discardIfBornBlank(container)) {
+      if (mounted) handleBack(GoRouter.of(context));
+      return;
+    }
     final outcome = await _save();
     if (!mounted) return;
     if (saveStatusAllowsLeaving(outcome)) {
