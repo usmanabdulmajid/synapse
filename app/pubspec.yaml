@@ -102,7 +102,7 @@ dependencies:
   #
   # It declares `android` and `ios` platform implementations and no web one,
   # which is exactly the shape the conditional import is for.
-  google_mlkit_text_recognition: ^0.17.1
+  google_mlkit_text_recognition: ^1.0.1
 
   # The platform's own share sheet, **on the device only**, behind the same
   # conditional import as everything else that needs a host capability.
