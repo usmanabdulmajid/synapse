@@ -108,9 +108,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get editorDeleteNote => 'Notiz löschen';
 
   @override
-  String get editorGot => 'Verstanden';
-
-  @override
   String get editorLoadingImage => 'Bild wird geladen';
 
   @override
@@ -436,10 +433,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get editorNoteNotFoundBody =>
       'Diese Notiz ist nicht in Ihrem Notizbuch. Vielleicht wurde sie gelöscht, oder der Link ist veraltet.';
-
-  @override
-  String get editorMarkdownHint =>
-      'Markdown wird hier dargestellt. Um ein Zeichen als Text anzuzeigen, setzen Sie einen Backslash davor (\\*) oder schließen Sie es in Backticks ein (`*`).';
 
   @override
   String get notebookSaveFailedBody =>

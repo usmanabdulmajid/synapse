@@ -108,9 +108,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get editorDeleteNote => 'حذف الملاحظة';
 
   @override
-  String get editorGot => 'فهمت';
-
-  @override
   String get editorLoadingImage => 'جارٍ تحميل الصورة';
 
   @override
@@ -431,10 +428,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get editorNoteNotFoundBody =>
       'هذه الملاحظة ليست في دفتر ملاحظاتك. ربما حُذفت، أو ربما كان الرابط قديمًا.';
-
-  @override
-  String get editorMarkdownHint =>
-      'يُعرض Markdown هنا. لإظهار علامة كنص، ضع شرطة مائلة عكسية قبلها (\\*)، أو ضعها بين علامتي اقتباس خلفية (`*`).';
 
   @override
   String get notebookSaveFailedBody =>

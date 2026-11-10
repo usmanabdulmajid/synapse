@@ -108,9 +108,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorDeleteNote => 'Delete note';
 
   @override
-  String get editorGot => 'Got it';
-
-  @override
   String get editorLoadingImage => 'Loading image';
 
   @override
@@ -434,10 +431,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get editorNoteNotFoundBody =>
       'This note is not in your notebook. It may have been deleted, or the link may be out of date.';
-
-  @override
-  String get editorMarkdownHint =>
-      'Markdown is rendered here. To show a marker as text, put a backslash before it (\\*), or wrap it in backticks (`*`).';
 
   @override
   String get notebookSaveFailedBody =>

@@ -13,7 +13,7 @@ import 'package:synapse_app/presentation/editor/note_editing_toolbar.dart';
 import 'package:synapse_app/presentation/notebook/note_tag_picker.dart';
 
 import 'note_editor_toolbar_test.dart' show toolbarKey;
-import 'notes_flow_test.dart' show seedNote;
+import 'notes_flow_test.dart' show seedNote, settleSave;
 import 'related_notes_screen_test.dart'
     show
         note,
@@ -338,5 +338,42 @@ void main() {
 
     expect(find.byType(NoteCard), findsNothing);
     await record(tester, 'note_editor_related_button.png');
+  });
+
+  testWidgets('the save status in the app bar, beside the overflow', (
+    tester,
+  ) async {
+    useGoldenPhone(tester);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(
+      database,
+      id: 'status',
+      title: 'Bike maintenance',
+      body: _restBody,
+    );
+
+    await openNote(tester, database, 'status');
+    await typeBody(tester, 'A line the reader added after opening the note.');
+    await settleSave(tester);
+
+    final notice = find.byKey(saveStatusNotice);
+    final overflow = find.byTooltip('More note actions');
+    expect(
+      notice,
+      findsOneWidget,
+      reason: 'the image is of the status, so the status has to be in it',
+    );
+    expect(
+      find.ancestor(of: notice, matching: find.byType(AppBar)),
+      findsOneWidget,
+      reason: 'the image records the bar, so the status has to be in the bar',
+    );
+    expect(
+      tester.getRect(notice).right,
+      lessThanOrEqualTo(tester.getRect(overflow).left),
+      reason: 'the status runs into the overflow control',
+    );
+    await record(tester, 'note_editor_save_status.png');
   });
 }

@@ -1,5 +1,7 @@
 library;
 
+import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
@@ -44,11 +46,32 @@ Future<AlwaysFailingRepository> _pumpWithAFailingWrite(
   return repository;
 }
 
-InlineNotice? _noteSaveNotice(WidgetTester tester) {
-  final finder = find.byKey(saveStatusNotice);
-  if (finder.evaluate().isEmpty) return null;
-  return tester.widget<InlineNotice>(finder);
+Finder _noteSaveNotice() => find.byKey(saveStatusNotice);
+
+String? _noteSaveMessage(WidgetTester tester) {
+  final text = find.descendant(
+    of: _noteSaveNotice(),
+    matching: find.byType(Text),
+  );
+  if (text.evaluate().isEmpty) return null;
+  return tester.widget<Text>(text).data;
 }
+
+bool _noteSaveFailed(WidgetTester tester) => find
+    .descendant(
+      of: _noteSaveNotice(),
+      matching: find.byIcon(LucideIcons.circle_alert),
+    )
+    .evaluate()
+    .isNotEmpty;
+
+bool _noteSaveSucceeded(WidgetTester tester) => find
+    .descendant(
+      of: _noteSaveNotice(),
+      matching: find.byIcon(LucideIcons.circle_check),
+    )
+    .evaluate()
+    .isNotEmpty;
 
 InlineNotice? _listSaveNotice(WidgetTester tester) {
   final finder = find.byKey(saveFailureNotice);
@@ -86,10 +109,12 @@ void main() {
 
     await settleSave(tester);
 
-    final notice = _noteSaveNotice(tester);
-    expect(notice, isNotNull, reason: 'a failed write must not be silent');
-    expect(notice!.message, _noteFailureMessage);
-    expect(notice.tone, NoticeTone.error);
+    expect(
+      _noteSaveMessage(tester),
+      _noteFailureMessage,
+      reason: 'a failed write must not be silent',
+    );
+    expect(_noteSaveFailed(tester), isTrue);
 
     expect(bodyText(tester), contains(_typed));
 
@@ -112,17 +137,16 @@ void main() {
     final repository = await _pumpWithAFailingWrite(tester, database);
     await typeBody(tester, _typed);
     await settleSave(tester);
-    expect(_noteSaveNotice(tester)!.tone, NoticeTone.error);
+    expect(_noteSaveFailed(tester), isTrue);
 
     repository.failSaves = false;
     await typeBody(tester, '$_typed AND THEN STORAGE CAME BACK.');
     await settleSave(tester);
 
-    final notice = _noteSaveNotice(tester);
-    expect(notice, isNotNull);
+    expect(_noteSaveMessage(tester), isNotNull);
     expect(
-      notice!.tone,
-      NoticeTone.success,
+      _noteSaveSucceeded(tester),
+      isTrue,
       reason: 'the failure must not outlive the write that answered it',
     );
     expect(
@@ -154,9 +178,8 @@ void main() {
       reason: 'a failed write must not cost the reader their page',
     );
     expect(find.byType(NoteEditorScreen), findsOneWidget);
-    final notice = _noteSaveNotice(tester);
-    expect(notice, isNotNull);
-    expect(notice!.message, _noteFailureMessage);
+    expect(_noteSaveMessage(tester), _noteFailureMessage);
+    expect(_noteSaveFailed(tester), isTrue);
     expect(bodyText(tester), contains(_typed));
   });
 
@@ -217,7 +240,7 @@ void main() {
       reason: 'the unchanged guard must still suppress a pointless write',
     );
     expect(
-      _noteSaveNotice(tester),
+      _noteSaveMessage(tester),
       isNull,
       reason: 'nothing was attempted, so there is nothing to report',
     );
@@ -225,19 +248,18 @@ void main() {
     await typeBody(tester, _typed);
     await settleSave(tester);
     expect(repository.saveAttempts, 1);
-    expect(_noteSaveNotice(tester)!.tone, NoticeTone.error);
-    expect(_noteSaveNotice(tester)!.message, _noteFailureMessage);
+    expect(_noteSaveFailed(tester), isTrue);
+    expect(_noteSaveMessage(tester), _noteFailureMessage);
 
     repository.failSaves = false;
     await typeBody(tester, '$_typed AND THEN IT WORKED.');
     await settleSave(tester);
 
     expect(repository.saveAttempts, 2, reason: 'the retry must write');
-    final notice = _noteSaveNotice(tester);
-    expect(notice, isNotNull);
-    expect(notice!.tone, NoticeTone.success);
+    expect(_noteSaveMessage(tester), isNotNull);
+    expect(_noteSaveSucceeded(tester), isTrue);
     expect(
-      notice.message,
+      _noteSaveMessage(tester),
       isNot(_noteFailureMessage),
       reason:
           'a write that happened must not be described as the one that '
@@ -263,7 +285,7 @@ void main() {
     final repository = await _pumpWithAFailingWrite(tester, database);
     await typeBody(tester, _typed);
     await settleSave(tester);
-    expect(_noteSaveNotice(tester), isNotNull);
+    expect(_noteSaveMessage(tester), isNotNull);
 
     expect(bodyText(tester), contains(_typed));
 
@@ -338,7 +360,54 @@ void main() {
   });
 
   testWidgets(
-    'a failed read-mode flush is reported on the note, not swallowed',
+    'the last write\'s status sits in the app bar, beside the overflow',
+    (tester) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'probe',
+        title: 'Probe note',
+        body: 'The original body.',
+      );
+
+      await _pumpWithAFailingWrite(tester, database);
+      final overflow = find.byTooltip('More note actions');
+      final overflowBefore = tester.getRect(overflow);
+
+      await typeBody(tester, _typed);
+      await settleSave(tester);
+
+      final notice = _noteSaveNotice();
+      expect(notice, findsOneWidget);
+      expect(
+        find.ancestor(of: notice, matching: find.byType(AppBar)),
+        findsOneWidget,
+        reason: 'the status is not in the app bar',
+      );
+      final noticeRect = tester.getRect(notice);
+      final overflowRect = tester.getRect(overflow);
+      expect(
+        noticeRect.right,
+        lessThanOrEqualTo(overflowRect.left),
+        reason: 'the status runs into the overflow control',
+      );
+      expect(
+        noticeRect.top,
+        lessThan(overflowRect.bottom),
+        reason: 'the status and the overflow are not on the same bar row',
+      );
+
+      expect(
+        overflowRect,
+        overflowBefore,
+        reason: 'the overflow moved when the status arrived',
+      );
+    },
+  );
+
+  testWidgets(
+    'a failed read-mode flush is reported in the app bar, not swallowed',
     (tester) async {
       final database = createTestDatabase();
       addTearDown(database.close);
@@ -358,14 +427,16 @@ void main() {
       await tester.tap(find.text('Read note'));
       await tester.pumpAndSettle();
 
+      expect(_noteSaveFailed(tester), isTrue);
+      expect(_noteSaveMessage(tester), _noteFailureMessage);
+
       await tester.tap(find.byTooltip('More note actions'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit note'));
       await tester.pumpAndSettle();
 
-      final notice = _noteSaveNotice(tester);
-      expect(notice, isNotNull);
-      expect(notice!.message, _noteFailureMessage);
+      expect(_noteSaveMessage(tester), _noteFailureMessage);
+      expect(_noteSaveFailed(tester), isTrue);
       expect(bodyText(tester), contains(_typed));
     },
   );

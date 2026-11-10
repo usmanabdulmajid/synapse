@@ -108,9 +108,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get editorDeleteNote => 'Eliminar nota';
 
   @override
-  String get editorGot => 'Entendi';
-
-  @override
   String get editorLoadingImage => 'A carregar imagem';
 
   @override
@@ -435,10 +432,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get editorNoteNotFoundBody =>
       'Esta nota não está no seu caderno. Pode ter sido eliminada ou a ligação pode estar desatualizada.';
-
-  @override
-  String get editorMarkdownHint =>
-      'O Markdown é renderizado aqui. Para mostrar um marcador como texto, coloque uma barra invertida antes dele (\\*), ou envolva-o em acentos graves (`*`).';
 
   @override
   String get notebookSaveFailedBody =>

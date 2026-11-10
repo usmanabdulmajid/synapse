@@ -304,12 +304,6 @@ abstract class AppLocalizations {
   /// **'Delete note'**
   String get editorDeleteNote;
 
-  /// No description provided for @editorGot.
-  ///
-  /// In en, this message translates to:
-  /// **'Got it'**
-  String get editorGot;
-
   /// No description provided for @editorLoadingImage.
   ///
   /// In en, this message translates to:
@@ -891,12 +885,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This note is not in your notebook. It may have been deleted, or the link may be out of date.'**
   String get editorNoteNotFoundBody;
-
-  /// No description provided for @editorMarkdownHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Markdown is rendered here. To show a marker as text, put a backslash before it (\\*), or wrap it in backticks (`*`).'**
-  String get editorMarkdownHint;
 
   /// No description provided for @notebookSaveFailedBody.
   ///

@@ -108,9 +108,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get editorDeleteNote => 'Supprimer la note';
 
   @override
-  String get editorGot => 'Compris';
-
-  @override
   String get editorLoadingImage => 'Chargement de l’image';
 
   @override
@@ -436,10 +433,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get editorNoteNotFoundBody =>
       'Cette note ne figure pas dans votre carnet. Elle a peut-être été supprimée, ou le lien est peut-être obsolète.';
-
-  @override
-  String get editorMarkdownHint =>
-      'Markdown est affiché ici. Pour afficher un marqueur tel quel, précédez-le d’une barre oblique inversée (\\*), ou entourez-le d’accents graves (`*`).';
 
   @override
   String get notebookSaveFailedBody =>

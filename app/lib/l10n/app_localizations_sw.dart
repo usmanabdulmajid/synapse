@@ -109,9 +109,6 @@ class AppLocalizationsSw extends AppLocalizations {
   String get editorDeleteNote => 'Futa dokezo';
 
   @override
-  String get editorGot => 'Nimeelewa';
-
-  @override
   String get editorLoadingImage => 'Inapakia picha';
 
   @override
@@ -438,10 +435,6 @@ class AppLocalizationsSw extends AppLocalizations {
   @override
   String get editorNoteNotFoundBody =>
       'Dokezo hili haliko kwenye daftari lako. Huenda lilifutwa, au kiungo kimepitwa na wakati.';
-
-  @override
-  String get editorMarkdownHint =>
-      'Markdown huonyeshwa hapa. Ili kuonyesha alama kama maandishi, weka mkwaju wa nyuma kabla yake (\\*), au uifunge kwa alama za nyuma (`*`).';
 
   @override
   String get notebookSaveFailedBody =>

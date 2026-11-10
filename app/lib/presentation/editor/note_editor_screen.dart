@@ -126,8 +126,6 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   SaveOutcome? _saveNotice;
 
-  bool _showsEscapingHint = true;
-
   @override
   void initState() {
     super.initState();
@@ -472,6 +470,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         : SynapsePaperTone.fallback;
 
     final overlayStyle = systemUiStyleForSurface(tone.paper);
+    final statusMessage = saveStatusMessage(
+      context.l10n,
+      _saveNotice ?? const NothingToSave(),
+    );
     return SystemUiRegion(
       style: overlayStyle,
       child: Scaffold(
@@ -495,7 +497,25 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           ),
 
           actions: [
-            if (_state == _LoadState.ready)
+            if (_state == _LoadState.ready) ...[
+              if (statusMessage.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    end: SynapseSpacing.sm,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: _appBarStatusWidth(context),
+                    ),
+                    child: _SaveStatus(
+                      key: saveStatusNotice,
+                      message: statusMessage,
+                      tone: saveStatusTone(_saveNotice!),
+                      ink: tone.ink,
+                    ),
+                  ),
+                ),
+
               SizedBox(
                 width: SynapseSizing.tapTargetMin,
                 height: SynapseSizing.tapTargetMin,
@@ -523,6 +543,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   ],
                 ),
               ),
+            ],
           ],
         ),
         body: switch (_state) {
@@ -550,11 +571,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             editorBody: _editorBody,
             highlightStart: widget.highlightStart,
             reading: _reading,
-            showsEscapingHint: _showsEscapingHint,
             inlineImageFailure: _inlineImageFailure,
-            saveNotice: _saveNotice,
-            onDismissEscapingHint: () =>
-                setState(() => _showsEscapingHint = false),
 
             onTags: _openTagPicker,
 
@@ -563,6 +580,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         },
       ),
     );
+  }
+
+  double _appBarStatusWidth(BuildContext context) {
+    final available =
+        MediaQuery.sizeOf(context).width -
+        kToolbarHeight -
+        SynapseSizing.tapTargetMin -
+        SynapseSpacing.lg;
+    return available < 0 ? 0 : available;
   }
 
   void _openTagPicker() => showNoteTagPicker(context, widget.noteId);
@@ -596,10 +622,7 @@ class _EditorBody extends ConsumerStatefulWidget {
     this.editorBody,
     this.highlightStart,
     this.reading = false,
-    this.showsEscapingHint = false,
     this.inlineImageFailure = '',
-    this.saveNotice,
-    this.onDismissEscapingHint,
   });
 
   final String noteId;
@@ -617,13 +640,7 @@ class _EditorBody extends ConsumerStatefulWidget {
 
   final bool reading;
 
-  final bool showsEscapingHint;
-
   final String inlineImageFailure;
-
-  final SaveOutcome? saveNotice;
-
-  final VoidCallback? onDismissEscapingHint;
 
   final int? highlightStart;
 
@@ -726,8 +743,6 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
   TextEditingController get body => widget.body;
   EditorBody? get editorBody => widget.editorBody;
   bool get reading => widget.reading;
-  bool get showsEscapingHint => widget.showsEscapingHint;
-  VoidCallback? get onDismissEscapingHint => widget.onDismissEscapingHint;
   int? get highlightStart => widget.highlightStart;
 
   void _revealNote() {
@@ -920,9 +935,6 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (reading && widget.showsEscapingHint)
-                _EscapingHint(onDismiss: widget.onDismissEscapingHint),
-
               ConstrainedBox(
                 constraints: const BoxConstraints(
                   minHeight: SynapseSizing.tapTargetMin,
@@ -1007,18 +1019,6 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
                 ),
               ],
 
-              if (saveStatusMessage(
-                    context.l10n,
-                    widget.saveNotice ?? const NothingToSave(),
-                  )
-                  case final message when message.isNotEmpty) ...[
-                const SizedBox(height: SynapseSpacing.sm),
-                InlineNotice(
-                  key: saveStatusNotice,
-                  tone: saveStatusTone(widget.saveNotice!),
-                  message: message,
-                ),
-              ],
               const SizedBox(height: SynapseSpacing.md),
             ],
           ),
@@ -1263,19 +1263,47 @@ class _RenderedNote extends StatelessWidget {
   }
 }
 
-class _EscapingHint extends StatelessWidget {
-  const _EscapingHint({this.onDismiss});
+class _SaveStatus extends StatelessWidget {
+  const _SaveStatus({
+    required this.message,
+    required this.tone,
+    required this.ink,
+    super.key,
+  });
 
-  final VoidCallback? onDismiss;
+  final String message;
+
+  final NoticeTone tone;
+
+  final Color ink;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialBanner(
-      content: Text(context.l10n.editorMarkdownHint),
-      leading: const Icon(LucideIcons.circle_question_mark),
-      actions: [
-        TextButton(onPressed: onDismiss, child: Text(context.l10n.editorGot)),
-      ],
+    final colours = context.synapseColors;
+    final failed = tone == NoticeTone.error;
+    return Tooltip(
+      message: message,
+      excludeFromSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            failed ? LucideIcons.circle_alert : LucideIcons.circle_check,
+            size: SynapseSizing.glyphSm,
+            color: failed ? colours.error : colours.primary,
+          ),
+          const SizedBox(width: SynapseSpacing.xs),
+          Flexible(
+            child: Text(
+              message,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: ink),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1387,7 +1415,7 @@ class _EditorBottomStrip extends ConsumerWidget {
             ],
 
             if (related)
-              Expanded(
+              Flexible(
                 child: _SeeRelatedNotesButton(noteId: noteId, ink: tone.ink),
               ),
           ],

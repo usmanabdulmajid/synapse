@@ -300,7 +300,7 @@ void main() {
   });
 
   group('escaping', () {
-    testWidgets('the read view says how to escape a marker', (tester) async {
+    testWidgets('the read view carries no markdown hint', (tester) async {
       final database = createTestDatabase();
       addTearDown(database.close);
       await seedNote(
@@ -313,16 +313,9 @@ void main() {
       await openNote(tester, database, 'espresso');
       await tapRead(tester);
 
-      expect(find.textContaining('put a backslash'), findsOneWidget);
-      expect(find.textContaining('backticks'), findsOneWidget);
-
-      await tester.tap(find.text('Got it'));
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('put a backslash'),
-        findsNothing,
-        reason: 'the hint is shown once, not on every read',
-      );
+      expect(find.byType(MaterialBanner), findsNothing);
+      expect(find.text('Got it'), findsNothing);
+      expect(find.textContaining('put a backslash'), findsNothing);
     });
 
     testWidgets('a backslash keeps the marker as text', (tester) async {

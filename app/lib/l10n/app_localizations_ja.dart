@@ -108,9 +108,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get editorDeleteNote => 'ノートを削除';
 
   @override
-  String get editorGot => 'わかりました';
-
-  @override
   String get editorLoadingImage => '画像を読み込み中';
 
   @override
@@ -422,10 +419,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get editorNoteNotFoundBody =>
       'このノートはノートブックにありません。削除されたか、リンクが古い可能性があります。';
-
-  @override
-  String get editorMarkdownHint =>
-      'ここでは Markdown が描画されます。記号を文字として表示するには、その前にバックスラッシュを付ける（\\*）か、バッククォートで囲みます（`*`）。';
 
   @override
   String get notebookSaveFailedBody =>

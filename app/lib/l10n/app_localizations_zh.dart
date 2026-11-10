@@ -108,9 +108,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editorDeleteNote => '删除笔记';
 
   @override
-  String get editorGot => '知道了';
-
-  @override
   String get editorLoadingImage => '正在加载图片';
 
   @override
@@ -416,10 +413,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get editorNoteNotFoundBody => '这条笔记不在你的笔记本中。它可能已被删除，或者链接已经失效。';
-
-  @override
-  String get editorMarkdownHint =>
-      '此处会渲染 Markdown。若要把标记显示为文字，请在它前面加一个反斜杠（\\*），或用反引号包住（`*`）。';
 
   @override
   String get notebookSaveFailedBody => '有一条笔记无法保存，因此你最后的编辑只存在于笔记本身。请打开它再试一次。';

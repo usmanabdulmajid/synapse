@@ -546,6 +546,39 @@ void main() {
     );
 
     testWidgets(
+      'the related button hugs its label, so its splash stays compact',
+      (tester) async {
+        usePhoneScreen(tester);
+        final database = createTestDatabase();
+        addTearDown(database.close);
+        await seedWithBoth(tester, database);
+
+        final stripRect = tester.getRect(strip());
+        final countRect = tester.getRect(find.text('2 tags'));
+        final buttonRect = tester.getRect(find.byKey(seeRelatedNotesButton));
+
+        final remaining =
+            stripRect.right -
+            SynapseSpacing.lg -
+            (countRect.right + SynapseSpacing.md);
+        expect(
+          buttonRect.width,
+          lessThan(remaining),
+          reason:
+              'the button is ${buttonRect.width} wide with $remaining left in '
+              'the row: it still fills the strip, and so does its splash',
+        );
+        expect(
+          buttonRect.right,
+          lessThan(stripRect.right - SynapseSpacing.lg),
+          reason:
+              'the button ends at ${buttonRect.right}, on the strip\'s right '
+              'edge, so its splash reaches the edge',
+        );
+      },
+    );
+
+    testWidgets(
       'with the keyboard down the count and button are at the bottom, out of '
       'the page',
       (tester) async {
