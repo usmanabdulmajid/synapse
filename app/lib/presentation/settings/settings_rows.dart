@@ -53,6 +53,10 @@ class SettingsRow extends StatelessWidget {
         (quiet ? theme.textTheme.bodyLarge : theme.textTheme.titleMedium)
             ?.copyWith(color: titleColour);
 
+    final chevron = Directionality.of(context) == TextDirection.rtl
+        ? LucideIcons.chevron_left
+        : LucideIcons.chevron_right;
+
     final standalone =
         showBorder && !_SettingsGroupScope.suppressesRowBorder(context);
     final content = InkWell(
@@ -98,7 +102,7 @@ class SettingsRow extends StatelessWidget {
               ] else if (onTap != null && showChevron) ...[
                 const SizedBox(width: SynapseSpacing.sm),
                 Icon(
-                  LucideIcons.chevron_right,
+                  chevron,
                   size: SynapseSizing.glyphSm,
                   color: colors.onSurfaceVariant,
                 ),
