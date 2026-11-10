@@ -3,7 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:synapse_app/presentation/shell/home_screen.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'package:synapse_app/core/result.dart';
@@ -37,11 +37,7 @@ String locationOf(WidgetTester tester) {
   final anchor = find.byType(HomeScreen).evaluate().isNotEmpty
       ? find.byType(HomeScreen)
       : find.byType(NoteEditorScreen);
-  return GoRouter.of(tester.element(anchor))
-      .routerDelegate
-      .currentConfiguration
-      .last
-      .matchedLocation;
+  return AutoRouter.of(tester.element(anchor)).currentUrl;
 }
 
 void main() {
@@ -99,14 +95,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
 
-    final router = GoRouter.of(tester.element(find.byType(NoteEditorScreen)));
-    expect(
-      router.routerDelegate.currentConfiguration.last.matchedLocation,
-      '/notes/house',
-    );
-    final address = router.routeInformationProvider.value.uri.toString();
-    expect(address, startsWith('/notes/house?start='));
-    expect(address, contains('end='));
+    final router = AutoRouter.of(tester.element(find.byType(NoteEditorScreen)));
+    expect(router.currentPath, '/notes/house');
+    expect(router.currentUrl, startsWith('/notes/house?start='));
+    expect(router.currentUrl, contains('end='));
+
+    expect(router.canPop(), isTrue);
     expect(find.byType(NoteEditorScreen), findsOneWidget);
   });
 }

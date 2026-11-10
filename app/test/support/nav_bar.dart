@@ -3,7 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'package:synapse_app/presentation/shell/home_screen.dart';
@@ -49,9 +49,6 @@ String locationOf(WidgetTester tester) {
       : find.byType(NoteEditorScreen).evaluate().isNotEmpty
       ? find.byType(NoteEditorScreen)
       : find.byType(Scaffold);
-  return GoRouter.of(tester.element(anchor))
-      .routerDelegate
-      .currentConfiguration
-      .last
-      .matchedLocation;
+
+  return AutoRouter.of(tester.element(anchor.first)).currentUrl;
 }

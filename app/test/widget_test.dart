@@ -13,7 +13,7 @@ void main() {
 
     await pumpApp(tester, database);
 
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
     expect(find.text('No notes yet'), findsOneWidget);
 
     expect(navAddButton(), findsOneWidget);
@@ -44,10 +44,7 @@ void main() {
     await pumpApp(tester, database);
     await tapTab(tester, 'Ask');
 
-    expect(
-      find.textContaining('currently extracted directly from your notes'),
-      findsOneWidget,
-    );
+    expect(find.text('Extracted from your notes'), findsOneWidget);
   });
 
   testWidgets('the settings directory leads to the key and to privacy', (
@@ -67,18 +64,16 @@ void main() {
     expect(find.text('API key'), findsNothing);
 
     await tester.tap(find.widgetWithText(SettingsRow, 'Answer generation'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+
+    await tester.pumpAndSettle();
 
     expect(find.text('API key'), findsOneWidget);
     expect(find.text('Save key'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Back'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(SettingsRow, 'Privacy & storage'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
 
     expect(find.textContaining('no secure storage'), findsOneWidget);
   });
@@ -93,17 +88,25 @@ void main() {
     await tapTab(tester, 'Settings');
 
     await tester.tap(find.widgetWithText(SettingsRow, 'Search & indexing'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
     expect(find.text('Index now'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Back'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(SettingsRow, 'Advanced / Demo'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    final advanced = find.widgetWithText(SettingsRow, 'Advanced / Demo');
+    await tester.scrollUntilVisible(
+      advanced,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(advanced);
+    await tester.pumpAndSettle();
     expect(find.text('Load sample notes'), findsOneWidget);
     expect(find.text('Replace with sample notes'), findsOneWidget);
   });

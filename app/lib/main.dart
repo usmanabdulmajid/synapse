@@ -43,9 +43,9 @@ class _SynapseAppState extends ConsumerState<SynapseApp>
 
   Future<void> _retitle() async {
     final configuration = _router.delegate.currentConfiguration;
-    final location = configuration.isEmpty
-        ? configuration.uri.toString()
-        : configuration.last.matchedLocation;
+
+    if (configuration == null || !configuration.hasSegments) return;
+    final location = configuration.uri.toString();
     final title = pageTitleFor(const RouteResolver().resolve(location));
     if (title == _lastTitle) return;
     _lastTitle = title;

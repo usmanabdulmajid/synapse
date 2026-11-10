@@ -2,7 +2,7 @@ library;
 
 import 'package:flutter/material.dart';
 
-import 'seed.dart';
+import 'palette.dart';
 
 typedef ColorResolver = Color Function(ColorScheme scheme);
 
@@ -140,12 +140,9 @@ final class SynapseColors extends ThemeExtension<SynapseColors> {
     required this.scrim,
   });
 
-  factory SynapseColors.light() =>
-      SynapseColors.of(ColorScheme.fromSeed(seedColor: synapseSeed));
+  factory SynapseColors.light() => SynapseColors.of(SynapseSchemes.light);
 
-  factory SynapseColors.dark() => SynapseColors.of(
-    ColorScheme.fromSeed(seedColor: synapseSeed, brightness: Brightness.dark),
-  );
+  factory SynapseColors.dark() => SynapseColors.of(SynapseSchemes.dark);
 
   factory SynapseColors.of(ColorScheme scheme) => SynapseColors._(
     canvas: ColorRole.canvas.resolve(scheme),

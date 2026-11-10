@@ -36,7 +36,7 @@ void main() {
 
     await pumpAppAt(tester, database, '/notes');
 
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
     expect(find.text('No notes yet'), findsOneWidget);
   });
 
@@ -79,9 +79,23 @@ void main() {
       'Search & indexing',
       'Notebook & data',
       'Privacy & storage',
+      'How Synapse works',
       'Advanced / Demo',
     ]) {
-      expect(find.text(row), findsOneWidget, reason: row);
+      final finder = find.text(row);
+      if (finder.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          finder,
+          200,
+          scrollable: find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+      }
+      expect(finder, findsOneWidget, reason: row);
     }
     expect(find.text('Save key'), findsNothing);
     expect(find.text('Load sample notes'), findsNothing);
@@ -127,7 +141,7 @@ void main() {
 
     await pumpAppAt(tester, database, '/not-a-screen');
 
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
     expect(find.text('No notes yet'), findsOneWidget);
   });
 

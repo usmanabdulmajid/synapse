@@ -2,14 +2,15 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 
 import '../../app/back.dart';
 import '../../app/destinations.dart';
 import 'related_notes_region.dart';
 
+@RoutePage()
 class RelatedNotesScreen extends StatelessWidget {
-  const RelatedNotesScreen({required this.noteId, super.key});
+  const RelatedNotesScreen({@PathParam('id') required this.noteId, super.key});
 
   final String noteId;
 
@@ -20,7 +21,7 @@ class RelatedNotesScreen extends StatelessWidget {
         leading: IconButton(
           icon: const Icon(LucideIcons.arrow_left),
           tooltip: 'Back',
-          onPressed: () => handleBack(GoRouter.of(context)),
+          onPressed: () => handleBack(context.router.root),
         ),
 
         title: Text(RelatedNotesDestination(noteId: noteId).displayTitle),

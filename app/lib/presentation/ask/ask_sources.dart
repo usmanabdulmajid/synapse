@@ -6,6 +6,7 @@ import '../../app/destinations.dart';
 import '../../design/design.dart';
 import '../../domain/entities.dart';
 import 'ask_providers.dart';
+import '../match_label.dart';
 
 @immutable
 class AskSource {
@@ -31,7 +32,7 @@ class AskSource {
     return 'Saved ${savedLabel(note.updatedAt)}';
   }
 
-  String get matchLabel => 'Matched on ${passage.matchReason}';
+  String get matchLabel => matchLabelFor(passage);
 
   String get location =>
       '${NoteDestination(id: passage.noteId).location}'

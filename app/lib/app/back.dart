@@ -1,22 +1,39 @@
 library;
 
-import 'package:go_router/go_router.dart';
+import 'dart:async';
+
+import 'package:auto_route/auto_route.dart';
 
 import 'destinations.dart';
 
-bool handleBack(GoRouter router) {
+bool handleBack(StackRouter router) {
   final decision = const RouteResolver().back(
-    router.routerDelegate.currentConfiguration.uri.toString(),
+    router.currentPath,
     canPop: router.canPop(),
   );
   switch (decision) {
     case PopBack():
-      router.pop();
+      unawaited(router.maybePop());
       return true;
     case GoBack(:final destination):
-      router.go(destination.location);
+      unawaited(_goBackTo(router, destination.location));
       return true;
     case LeaveApp():
       return false;
   }
+}
+
+Future<void> _goBackTo(StackRouter router, String location) async {
+  final shellMounted = router.stackData.any((page) => page.path == '/');
+  if (shellMounted) {
+    await router.navigatePath(location, includePrefixMatches: true);
+    return;
+  }
+
+  final routes = router.buildPageRoutesStack(
+    location,
+    includePrefixMatches: true,
+  );
+  if (routes == null || routes.isEmpty) return;
+  await router.replaceAll(routes);
 }

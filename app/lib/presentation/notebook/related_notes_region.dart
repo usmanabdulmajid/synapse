@@ -2,10 +2,11 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:synapse_core/synapse_core.dart';
 
-import '../../app/destinations.dart';
+import '../../app/app_router.gr.dart';
+
 import '../../design/design.dart';
 import '../../domain/entities.dart';
 import 'note_actions.dart';
@@ -92,7 +93,7 @@ class RelatedNotesRegion extends ConsumerWidget {
       preview: NotePreview.of(note.body),
       paper: SynapsePaperTone.byId(note.paper),
 
-      onTap: () => context.push(NoteDestination(id: note.id).location),
+      onTap: () => context.router.root.push(NoteEditorRoute(noteId: note.id)),
 
       onDelete: () => _delete(context, ref, note),
       onLongPress: () => _delete(context, ref, note),

@@ -3,6 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:auto_route/auto_route.dart';
 
 import '../../app/destinations.dart';
 import '../../design/design.dart';
@@ -13,6 +14,7 @@ import 'backup_restore_section.dart';
 import 'settings_page.dart';
 import 'settings_rows.dart';
 
+@RoutePage()
 class NotebookDataScreen extends ConsumerStatefulWidget {
   const NotebookDataScreen({super.key});
 

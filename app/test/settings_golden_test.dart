@@ -85,6 +85,7 @@ void main() {
       'Search & indexing',
       'Notebook & data',
       'Privacy & storage',
+      'How Synapse works',
       'Advanced / Demo',
     ]) {
       expect(find.text(title), findsOneWidget, reason: title);
@@ -153,6 +154,25 @@ void main() {
 
     await record(tester, 'settings_overview_dark_preference.png');
   });
+
+  for (final brightness in [Brightness.light, Brightness.dark]) {
+    testWidgets('how it works reads as a page, in $brightness', (tester) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+
+      await openPage(
+        tester,
+        database,
+        '/settings/how-it-works',
+        brightness: brightness,
+      );
+
+      expect(find.text('Two ways to answer'), findsOneWidget);
+      expect(find.text('Add an API key'), findsOneWidget);
+
+      await record(tester, 'settings_how_it_works_${brightness.name}.png');
+    });
+  }
 
   testWidgets('answer generation shows the key form and its state', (
     tester,

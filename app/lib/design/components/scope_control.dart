@@ -1,6 +1,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../tokens/color_tokens.dart';
 import '../tokens/scales.dart';
@@ -67,7 +68,20 @@ class ScopeControl<T> extends StatelessWidget {
                           : colors.borderInteractive,
                     ),
                   ),
-                  child: Text(option.label, style: theme.textTheme.labelMedium),
+
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isSelected) ...[
+                        const Icon(
+                          LucideIcons.check,
+                          size: SynapseSizing.glyphSm,
+                        ),
+                        const SizedBox(width: SynapseSpacing.xs),
+                      ],
+                      Text(option.label, style: theme.textTheme.labelMedium),
+                    ],
+                  ),
                 ),
               ),
             ),

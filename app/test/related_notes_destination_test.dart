@@ -3,7 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:synapse_app/app/destinations.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
@@ -58,11 +58,7 @@ Future<void> openRelated(
 }
 
 String locationOf(WidgetTester tester) =>
-    GoRouter.of(tester.element(screen()))
-        .routerDelegate
-        .currentConfiguration
-        .last
-        .matchedLocation;
+    AutoRouter.of(tester.element(screen())).currentUrl;
 
 void main() {
   group('the address', () {
@@ -149,8 +145,8 @@ void main() {
 
       await pumpApp(tester, database, initialLocation: '/notes/$readId');
       await tester.pumpAndSettle();
-      GoRouter.of(tester.element(find.byType(NoteEditorScreen)))
-          .go('/notes/$relatedId/related');
+      AutoRouter.of(tester.element(find.byType(NoteEditorScreen)))
+          .navigatePath('/notes/$relatedId/related');
       await tester.pumpAndSettle();
 
       expect(screen(), findsOneWidget);

@@ -69,6 +69,7 @@ class GlassNavBar extends StatelessWidget {
                     key: navDestinationsKey,
                     child: _NavSurface(
                       clip: _pill,
+                      border: context.synapseColors.outlineHairline,
                       child: Padding(
                         padding: const EdgeInsets.all(SynapseGlass.barPadding),
                         child: Row(
@@ -94,6 +95,7 @@ class GlassNavBar extends StatelessWidget {
                   ),
                   _NavSurface(
                     clip: _round,
+                    fill: context.synapseColors.primary,
 
                     child: Semantics(
                       container: true,
@@ -105,11 +107,15 @@ class GlassNavBar extends StatelessWidget {
                         child: InkWell(
                           onTap: onAddNote,
                           customBorder: const CircleBorder(),
-                          child: const SizedBox(
+                          child: SizedBox(
                             width: SynapseGlass.addButton,
                             height: SynapseGlass.addButton,
                             child: Center(
-                              child: ExcludeSemantics(child: _AddGlyph()),
+                              child: ExcludeSemantics(
+                                child: _AddGlyph(
+                                  color: context.synapseColors.onPrimary,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -134,11 +140,13 @@ const BorderRadius _round = BorderRadius.all(
 );
 
 class _AddGlyph extends StatelessWidget {
-  const _AddGlyph();
+  const _AddGlyph({required this.color});
+
+  final Color color;
 
   @override
   Widget build(BuildContext context) =>
-      Icon(LucideIcons.plus, size: SynapseGlass.icon);
+      Icon(LucideIcons.plus, size: SynapseGlass.icon, color: color);
 }
 
 class _NavItem extends StatefulWidget {
@@ -189,7 +197,10 @@ class _NavItemState extends State<_NavItem>
 
   @override
   Widget build(BuildContext context) {
-    final foreground = SynapseInk.foreground(Theme.of(context).brightness);
+    final colors = context.synapseColors;
+    final foreground = widget.selected
+        ? colors.primary
+        : colors.onSurfaceVariant;
 
     return Semantics(
       container: true,
@@ -279,22 +290,30 @@ class _NavItemState extends State<_NavItem>
 }
 
 class _NavSurface extends StatelessWidget {
-  const _NavSurface({required this.clip, required this.child});
+  const _NavSurface({
+    required this.clip,
+    required this.child,
+    this.fill,
+    this.border,
+  });
 
   final BorderRadius clip;
   final Widget child;
+
+  final Color? fill;
+
+  final Color? border;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.synapseColors;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: fill ?? colors.surface,
         borderRadius: clip,
-        border: Border.all(
-          color: colors.outlineHairline,
-          width: SynapseGlass.hairline,
-        ),
+        border: border == null
+            ? null
+            : Border.all(color: border!, width: SynapseGlass.hairline),
       ),
       child: ClipRRect(borderRadius: clip, child: child),
     );

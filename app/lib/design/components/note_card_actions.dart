@@ -186,7 +186,14 @@ class NoteCardActionTarget extends StatelessWidget {
 
             clipBehavior: Clip.antiAlias,
             child: active
-                ? NoteCardActionAnimation(action: action, fallback: glyph)
+                ? ColorFiltered(
+                    colorFilter: ColorFilter.mode(ink, BlendMode.srcIn),
+                    child: NoteCardActionAnimation(
+                      action: action,
+
+                      fallback: glyph,
+                    ),
+                  )
                 : glyph,
           ),
           const SizedBox(height: SynapseSpacing.xs),

@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/entities.dart';
@@ -209,8 +209,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(_sent().systemNavigationBarColor, SynapsePaperTone.pink.paper);
 
-    GoRouter.of(tester.element(find.byType(NoteEditorScreen)))
-        .go('/notes/blue');
+    AutoRouter.of(tester.element(find.byType(NoteEditorScreen)))
+        .navigatePath('/notes/blue');
     await tester.pumpAndSettle();
 
     expect(_sent().statusBarColor, SynapsePaperTone.blue.paper);

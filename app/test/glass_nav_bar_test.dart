@@ -30,9 +30,8 @@ Future<void> tapAdd(WidgetTester tester) async {
   await tester.tap(navAddButton());
 
   expect(locationOf(tester), '/notes/new');
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 50));
-  await tester.pump(const Duration(milliseconds: 50));
+
+  await tester.pumpAndSettle();
 }
 
 void main() {

@@ -3,15 +3,17 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 
-import '../../app/destinations.dart';
+import '../../app/app_router.gr.dart';
+
 import '../../design/design.dart';
 import '../../injection.dart';
 import '../notebook/notes_providers.dart';
 import 'ask_providers.dart';
 import 'ask_sources.dart';
 
+@RoutePage()
 class AskScreen extends ConsumerStatefulWidget {
   const AskScreen({super.key});
 
@@ -53,7 +55,7 @@ class _AskScreenState extends ConsumerState<AskScreen> {
             onAsk: _ask,
           ),
         ),
-        const _ProviderNotice(),
+        const _ModeLine(),
         Expanded(
           child: !state.hasAsked
               ? const _AskEmptyState()
@@ -92,8 +94,8 @@ class _AskScreenState extends ConsumerState<AskScreen> {
                         otherSourceCount: otherNoteCount,
                         onViewOtherSources: state.isStreaming || other.isEmpty
                             ? null
-                            : () => context.push(
-                                const OtherRetrievedNotesDestination().location,
+                            : () => context.router.root.push(
+                                const OtherRetrievedNotesRoute(),
                               ),
                       ),
                   ],
@@ -104,7 +106,13 @@ class _AskScreenState extends ConsumerState<AskScreen> {
   }
 
   void _open(AskSource source) {
-    context.push(source.location);
+    context.router.root.push(
+      NoteEditorRoute(
+        noteId: source.passage.noteId,
+        highlightStart: source.passage.start,
+        highlightEnd: source.passage.end,
+      ),
+    );
   }
 
   void _ask(String question) {
@@ -211,8 +219,8 @@ class _QuestionComposer extends StatelessWidget {
   }
 }
 
-class _ProviderNotice extends ConsumerWidget {
-  const _ProviderNotice();
+class _ModeLine extends ConsumerWidget {
+  const _ModeLine();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -223,9 +231,8 @@ class _ProviderNotice extends ConsumerWidget {
     if (llm.hasError) return const SizedBox.shrink();
     final provider = llm.value;
     if (provider == null) return const SizedBox.shrink();
-    if (provider.providerId != 'extractive-demo') {
-      return const SizedBox.shrink();
-    }
+
+    final generated = provider.providerId != 'extractive-demo';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -234,41 +241,29 @@ class _ProviderNotice extends ConsumerWidget {
         SynapseSpacing.lg,
         SynapseSpacing.sm,
       ),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          SynapseSpacing.md,
-          SynapseSpacing.xs,
-          SynapseSpacing.xs,
-          SynapseSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: const BorderRadius.all(
-            Radius.circular(SynapseRadius.xxl),
+      child: Row(
+        children: [
+          Icon(
+            generated ? LucideIcons.sparkles : LucideIcons.info,
+            size: SynapseSizing.glyphSm,
+            color: colors.onSurfaceVariant,
           ),
-          border: Border.all(color: colors.outlineHairline),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(
-              LucideIcons.info,
-              size: SynapseSizing.glyphSm,
-              color: colors.onSurfaceVariant,
-            ),
-            const SizedBox(width: SynapseSpacing.sm),
-            Expanded(
-              child: Text(
-                'Answers are currently extracted directly from your notes. '
-                'Add an API key to generate answers.',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
+          const SizedBox(width: SynapseSpacing.sm),
+          Expanded(
+            child: Text(
+              generated
+                  ? 'Generated with your API key'
+                  : 'Extracted from your notes',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colors.onSurfaceVariant,
               ),
             ),
+          ),
+
+          if (!generated)
             TextButton(
               onPressed: () =>
-                  context.push(const AnswerGenerationDestination().location),
+                  context.router.root.push(const AnswerGenerationRoute()),
               style: TextButton.styleFrom(
                 minimumSize: const Size(0, SynapseSizing.tapTargetMin),
                 padding: const EdgeInsets.symmetric(
@@ -279,8 +274,7 @@ class _ProviderNotice extends ConsumerWidget {
               ),
               child: const Text('Add API key'),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -290,43 +284,14 @@ class _AskEmptyState extends StatelessWidget {
   const _AskEmptyState();
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.synapseColors;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: SynapseSpacing.huge,
-          vertical: SynapseSpacing.xxl,
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                LucideIcons.messages_square,
-                size: SynapseSizing.glyphLg - SynapseSizing.glyphSm,
-                color: colors.onSurfaceVariant,
-              ),
-              const SizedBox(height: SynapseSpacing.lg),
-              Text('Ask your notebook', style: theme.textTheme.titleMedium),
-              const SizedBox(height: SynapseSpacing.sm),
-              Text(
-                'Answers are based solely on your notes, with links to the '
-                'passages that support them. If your notes don’t contain enough '
-                'information to answer a question, you’ll be told rather than given a guess.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const EmptyState(
+    icon: LucideIcons.messages_square,
+    title: 'Ask your notebook',
+    message:
+        'Answers are based solely on your notes, with links to the passages '
+        'that support them. If your notes don’t contain enough information to '
+        'answer a question, you’ll be told rather than given a guess.',
+  );
 }
 
 class _FailureCard extends StatelessWidget {

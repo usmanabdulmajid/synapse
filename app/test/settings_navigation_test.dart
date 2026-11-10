@@ -13,6 +13,7 @@ const List<(String, String, String)> destinations = [
   ('Search & indexing', '/settings/indexing', 'Index now'),
   ('Notebook & data', '/settings/data', 'Export notebook'),
   ('Privacy & storage', '/settings/privacy', 'Where your notes live'),
+  ('How Synapse works', '/settings/how-it-works', 'Two ways to answer'),
   ('Advanced / Demo', '/settings/advanced', 'Load sample notes'),
 ];
 
@@ -81,6 +82,21 @@ void main() {
     expect(find.text('Clear all notes'), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
 
-    expect(find.byType(SettingsRow), findsNWidgets(destinations.length));
+    final scrollable = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final seen = <String>{};
+    for (final (title, _, _) in destinations) {
+      final row = find.widgetWithText(SettingsRow, title);
+      if (row.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(row, 200, scrollable: scrollable);
+      }
+      expect(row, findsOneWidget, reason: title);
+      seen.add(title);
+    }
+    expect(seen.length, destinations.length, reason: 'a row is missing');
   });
 }

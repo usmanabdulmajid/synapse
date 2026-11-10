@@ -3,7 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/secret_store.dart';
 import 'package:synapse_app/design/design.dart';
@@ -38,11 +38,7 @@ String locationOf(WidgetTester tester) {
       : find.byType(HomeScreen).evaluate().isNotEmpty
       ? find.byType(HomeScreen)
       : find.byType(Scaffold).first;
-  return GoRouter.of(tester.element(anchor))
-      .routerDelegate
-      .currentConfiguration
-      .last
-      .matchedLocation;
+  return AutoRouter.of(tester.element(anchor)).currentUrl;
 }
 
 Note note(String id, String title, String body, DateTime saved) =>
@@ -221,7 +217,7 @@ void main() {
     await settle(tester);
     expect(locationOf(tester), '/notes/probe');
 
-    final editor = GoRouter.of(tester.element(find.byType(NoteEditorScreen)));
+    final editor = AutoRouter.of(tester.element(find.byType(NoteEditorScreen)));
     expect(
       editor.canPop(),
       isTrue,
@@ -284,7 +280,7 @@ void main() {
     await settle(tester);
     expect(locationOf(tester), '/settings/answer');
 
-    final page = GoRouter.of(
+    final page = AutoRouter.of(
       tester.element(find.widgetWithText(AppBar, 'Answer generation')),
     );
     expect(
@@ -312,7 +308,7 @@ void main() {
     expect(find.byType(NoteEditorScreen), findsOneWidget);
     expect(locationOf(tester), startsWith('/notes/'));
 
-    final editor = GoRouter.of(tester.element(find.byType(NoteEditorScreen)));
+    final editor = AutoRouter.of(tester.element(find.byType(NoteEditorScreen)));
     expect(
       editor.canPop(),
       isTrue,

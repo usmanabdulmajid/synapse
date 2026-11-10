@@ -2,6 +2,7 @@ library;
 
 export 'components/answer_panel.dart';
 export 'components/citation_chip.dart';
+export 'components/empty_state.dart';
 export 'components/glass_nav_bar.dart';
 export 'components/inline_notice.dart';
 export 'components/marked_text.dart';
@@ -23,6 +24,7 @@ export 'tokens/motion.dart';
 export 'tokens/note_type.dart';
 export 'tokens/paper.dart';
 export 'tokens/paper_palette.dart';
+export 'tokens/palette.dart';
 export 'tokens/scales.dart';
 export 'tokens/seed.dart';
 export 'tokens/state_layers.dart';

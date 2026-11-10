@@ -2,13 +2,16 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
+
+import '../../app/app_router.gr.dart';
 
 import '../../app/destinations.dart';
 import '../../design/design.dart';
 import 'appearance_switcher.dart';
 import 'settings_rows.dart';
 
+@RoutePage()
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -68,6 +71,12 @@ class SettingsScreen extends StatelessWidget {
               subtitle: 'Where your notes and key are kept.',
               onTap: () => _open(context, const PrivacyStorageDestination()),
             ),
+            SettingsRow(
+              icon: LucideIcons.book_open,
+              title: 'How Synapse works',
+              subtitle: 'Writing, finding and asking, in one page.',
+              onTap: () => _open(context, const HowItWorksDestination()),
+            ),
           ],
         ),
         const SizedBox(height: SynapseSpacing.xxl),
@@ -83,6 +92,13 @@ class SettingsScreen extends StatelessWidget {
   }
 
   void _open(BuildContext context, SettingsPageDestination destination) {
-    context.push(destination.location);
+    context.router.root.push(switch (destination) {
+      AnswerGenerationDestination() => const AnswerGenerationRoute(),
+      SearchIndexingDestination() => const SearchIndexingRoute(),
+      NotebookDataDestination() => const NotebookDataRoute(),
+      PrivacyStorageDestination() => const PrivacyStorageRoute(),
+      HowItWorksDestination() => const HowItWorksRoute(),
+      AdvancedDemoDestination() => const AdvancedDemoRoute(),
+    });
   }
 }

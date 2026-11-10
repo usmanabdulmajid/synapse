@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
 import 'package:synapse_app/presentation/notebook/related_notes_region.dart';
@@ -32,11 +32,7 @@ import 'support/test_harness.dart';
 Finder button() => find.byKey(seeRelatedNotesButton);
 
 String locationOf(WidgetTester tester) =>
-    GoRouter.of(tester.element(find.byType(RelatedNotesScreen)))
-        .routerDelegate
-        .currentConfiguration
-        .last
-        .matchedLocation;
+    AutoRouter.of(tester.element(find.byType(RelatedNotesScreen))).currentUrl;
 
 const String buttonLabel = 'See related notes';
 

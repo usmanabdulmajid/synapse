@@ -7,7 +7,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
+
+import '../../app/app_router.gr.dart';
 
 import '../../app/back.dart';
 import '../../app/destinations.dart';
@@ -78,11 +80,12 @@ NoticeTone saveStatusTone(SaveOutcome outcome) =>
 
 enum _NoteMenuAction { read, edit, delete }
 
+@RoutePage()
 class NoteEditorScreen extends ConsumerStatefulWidget {
   const NoteEditorScreen({
-    required this.noteId,
-    this.highlightStart,
-    this.highlightEnd,
+    @PathParam('id') required this.noteId,
+    @QueryParam('start') this.highlightStart,
+    @QueryParam('end') this.highlightEnd,
     super.key,
   });
 
@@ -232,7 +235,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final note = await ref.read(notesProvider.notifier).createNote();
     if (!mounted || widget.noteId != noteId) return;
 
-    context.pushReplacement(NoteDestination(id: note.id).location);
+    context.router.root.replace(NoteEditorRoute(noteId: note.id));
   }
 
   void _adopt(Note note) {
@@ -399,13 +402,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _debounce?.cancel();
     final container = _container;
     if (await _discardIfBornBlank(container)) {
-      if (mounted) handleBack(GoRouter.of(context));
+      if (mounted) handleBack(context.router.root);
       return;
     }
     final outcome = await _save();
     if (!mounted) return;
     if (saveStatusAllowsLeaving(outcome)) {
-      handleBack(GoRouter.of(context));
+      handleBack(context.router.root);
       return;
     }
   }
@@ -418,7 +421,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _debounce?.cancel();
     await ref.read(notesProvider.notifier).delete(note.id);
     if (!mounted) return;
-    context.go(const NotesListDestination().location);
+    context.router.root.navigatePath(const NotesListDestination().location);
   }
 
   void _onMenuAction(_NoteMenuAction action) {
@@ -846,32 +849,43 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
         child: Column(
           children: [
             Expanded(child: _page(context, bodyStyle, tone)),
-            KeyedSubtree(
-              key: _stripKey,
-              child: _EditorBottomStrip(noteId: widget.noteId, tone: tone),
+
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: SynapseSizing.readingWidth,
+              ),
+              child: KeyedSubtree(
+                key: _stripKey,
+                child: _EditorBottomStrip(noteId: widget.noteId, tone: tone),
+              ),
             ),
             if (_showsToolbar)
-              NoteEditingToolbar(
-                key: _toolbarKey,
-                tone: tone,
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: SynapseSizing.readingWidth,
+                ),
+                child: NoteEditingToolbar(
+                  key: _toolbarKey,
+                  tone: tone,
 
-                controller: switch (editorBody) {
-                  final RichTextBody rich => rich.controller,
-                  _ => null,
-                },
+                  controller: switch (editorBody) {
+                    final RichTextBody rich => rich.controller,
+                    _ => null,
+                  },
 
-                onBold: () => _toggleInline(quill.Attribute.bold),
-                onItalic: () => _toggleInline(quill.Attribute.italic),
-                onCode: () => _toggleInline(quill.Attribute.inlineCode),
-                onHeading: _toggleHeadingAtCaret,
-                onBulletedList: () => _shapeSelection(BlockMarker.bulleted),
-                onNumberedList: () => _shapeSelection(BlockMarker.numbered),
-                onChecklist: _toggleChecklist,
-                onImage: _attachImage,
+                  onBold: () => _toggleInline(quill.Attribute.bold),
+                  onItalic: () => _toggleInline(quill.Attribute.italic),
+                  onCode: () => _toggleInline(quill.Attribute.inlineCode),
+                  onHeading: _toggleHeadingAtCaret,
+                  onBulletedList: () => _shapeSelection(BlockMarker.bulleted),
+                  onNumberedList: () => _shapeSelection(BlockMarker.numbered),
+                  onChecklist: _toggleChecklist,
+                  onImage: _attachImage,
 
-                onTags: widget.onTags,
+                  onTags: widget.onTags,
 
-                onPaper: widget.onPaper,
+                  onPaper: widget.onPaper,
+                ),
               ),
           ],
         ),
@@ -889,107 +903,115 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
     final ink = tone.ink;
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (reading && widget.showsEscapingHint)
-            _EscapingHint(onDismiss: widget.onDismissEscapingHint),
 
-          ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: SynapseSizing.tapTargetMin,
-            ),
-            child: reading
-                ? Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text.rich(
-                      renderedInline(
-                        widget.title.text,
-                        _titleStyle(theme, ink),
-                      ),
-                    ),
-                  )
-                : TextField(
-                    controller: widget.title,
-
-                    decoration: InputDecoration(
-                      hintText: 'Title',
-                      labelText: 'Note title',
-                      hintStyle: TextStyle(color: ink),
-                      labelStyle: TextStyle(color: ink),
-                      floatingLabelStyle: TextStyle(color: ink),
-                      border: InputBorder.none,
-                    ),
-                    style: _titleStyle(theme, ink),
-                  ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: SynapseSizing.readingWidth,
           ),
-          const SizedBox(height: SynapseSpacing.sm),
-          if (highlightStart != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: SynapseSpacing.sm),
-              child: Text(
-                'Opened at the cited passage.',
-                style: theme.textTheme.labelSmall?.copyWith(color: ink),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (reading && widget.showsEscapingHint)
+                _EscapingHint(onDismiss: widget.onDismissEscapingHint),
+
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: SynapseSizing.tapTargetMin,
+                ),
+                child: reading
+                    ? Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text.rich(
+                          renderedInline(
+                            widget.title.text,
+                            _titleStyle(theme, ink),
+                          ),
+                        ),
+                      )
+                    : TextField(
+                        controller: widget.title,
+
+                        decoration: InputDecoration(
+                          hintText: 'Title',
+                          labelText: 'Note title',
+                          hintStyle: TextStyle(color: ink),
+                          labelStyle: TextStyle(color: ink),
+                          floatingLabelStyle: TextStyle(color: ink),
+                          border: InputBorder.none,
+                        ),
+                        style: _titleStyle(theme, ink),
+                      ),
               ),
-            ),
+              const SizedBox(height: SynapseSpacing.sm),
+              if (highlightStart != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: SynapseSpacing.sm),
+                  child: Text(
+                    'Opened at the cited passage.',
+                    style: theme.textTheme.labelSmall?.copyWith(color: ink),
+                  ),
+                ),
 
-          ConstrainedBox(
-            key: _noteKey,
-            constraints: const BoxConstraints(
-              minHeight: SynapseSizing.tapTargetMin,
-            ),
-            child: reading
-                ? _RenderedNote(body: widget.body.text, ink: ink)
-                : switch (editorBody) {
-                    final RichTextBody body => _RichBodyEditor(
-                      noteId: widget.noteId,
-                      controller: body.controller,
+              ConstrainedBox(
+                key: _noteKey,
+                constraints: const BoxConstraints(
+                  minHeight: SynapseSizing.tapTargetMin,
+                ),
+                child: reading
+                    ? _RenderedNote(body: widget.body.text, ink: ink)
+                    : switch (editorBody) {
+                        final RichTextBody body => _RichBodyEditor(
+                          noteId: widget.noteId,
+                          controller: body.controller,
 
-                      onRemoveMarker: body.removeImageMarker,
-                      focusNode: _bodyFocus,
-                      scrollController: _editorScroll,
-                      style: bodyStyle,
-                    ),
+                          onRemoveMarker: body.removeImageMarker,
+                          focusNode: _bodyFocus,
+                          scrollController: _editorScroll,
+                          style: bodyStyle,
+                        ),
 
-                    _ => TextField(
-                      key: noteBodyField,
-                      controller: widget.body,
-                      focusNode: _bodyFocus,
-                      maxLines: null,
-                      keyboardType: TextInputType.multiline,
-                      decoration: InputDecoration(
-                        hintText: 'Write a note…',
-                        labelText: 'Note body',
-                        hintStyle: TextStyle(color: ink),
-                        labelStyle: TextStyle(color: ink),
-                        floatingLabelStyle: TextStyle(color: ink),
-                        border: InputBorder.none,
-                      ),
-                      style: bodyStyle,
-                    ),
-                  },
+                        _ => TextField(
+                          key: noteBodyField,
+                          controller: widget.body,
+                          focusNode: _bodyFocus,
+                          maxLines: null,
+                          keyboardType: TextInputType.multiline,
+                          decoration: InputDecoration(
+                            hintText: 'Write a note…',
+                            labelText: 'Note body',
+                            hintStyle: TextStyle(color: ink),
+                            labelStyle: TextStyle(color: ink),
+                            floatingLabelStyle: TextStyle(color: ink),
+                            border: InputBorder.none,
+                          ),
+                          style: bodyStyle,
+                        ),
+                      },
+              ),
+
+              if (!reading && widget.inlineImageFailure.isNotEmpty) ...[
+                const SizedBox(height: SynapseSpacing.sm),
+                InlineNotice(
+                  key: inlineImageFailureNotice,
+                  tone: NoticeTone.error,
+                  message: widget.inlineImageFailure,
+                ),
+              ],
+
+              if (saveStatusMessage(widget.saveNotice ?? const NothingToSave())
+                  case final message when message.isNotEmpty) ...[
+                const SizedBox(height: SynapseSpacing.sm),
+                InlineNotice(
+                  key: saveStatusNotice,
+                  tone: saveStatusTone(widget.saveNotice!),
+                  message: message,
+                ),
+              ],
+              const SizedBox(height: SynapseSpacing.md),
+            ],
           ),
-
-          if (!reading && widget.inlineImageFailure.isNotEmpty) ...[
-            const SizedBox(height: SynapseSpacing.sm),
-            InlineNotice(
-              key: inlineImageFailureNotice,
-              tone: NoticeTone.error,
-              message: widget.inlineImageFailure,
-            ),
-          ],
-
-          if (saveStatusMessage(widget.saveNotice ?? const NothingToSave())
-              case final message when message.isNotEmpty) ...[
-            const SizedBox(height: SynapseSpacing.sm),
-            InlineNotice(
-              key: saveStatusNotice,
-              tone: saveStatusTone(widget.saveNotice!),
-              message: message,
-            ),
-          ],
-          const SizedBox(height: SynapseSpacing.md),
-        ],
+        ),
       ),
     );
   }
@@ -1263,31 +1285,8 @@ class _EditorMessage extends StatelessWidget {
   final Color ink;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.huge),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: SynapseSizing.glyphLg, color: ink),
-            const SizedBox(height: SynapseSpacing.lg),
-            Text(
-              title,
-              style: theme.textTheme.titleMedium?.copyWith(color: ink),
-            ),
-            const SizedBox(height: SynapseSpacing.sm),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(color: ink),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      EmptyState(icon: icon, title: title, message: message, ink: ink);
 }
 
 bool _hasRelatedNotes(WidgetRef ref, String noteId) {
@@ -1326,7 +1325,7 @@ class _SeeRelatedNotesButton extends StatelessWidget {
     return TextButton(
       key: seeRelatedNotesButton,
       onPressed: () =>
-          context.push(RelatedNotesDestination(noteId: noteId).location),
+          context.router.root.push(RelatedNotesRoute(noteId: noteId)),
 
       style: TextButton.styleFrom(
         minimumSize: const Size(0, SynapseSizing.tapTargetMin),

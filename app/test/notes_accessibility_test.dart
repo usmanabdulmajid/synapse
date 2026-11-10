@@ -8,6 +8,7 @@ import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
+import 'package:synapse_app/presentation/notes/notes_screen.dart';
 
 import 'support/accessibility.dart';
 import 'support/focus_stops.dart';
@@ -116,8 +117,8 @@ void main() {
 
       await pumpApp(tester, database);
 
-      final search = find.widgetWithIcon(IconButton, LucideIcons.search);
-      expectAnnounced(tester, search, 'Search');
+      final search = find.byKey(noteSearchControl);
+      expectAnnounced(tester, search, 'Search your notes');
       await expectFocusable(tester, search);
       expectMinimumTarget(tester, search);
 
@@ -176,8 +177,9 @@ void main() {
       addTearDown(database.close);
 
       await pumpApp(tester, database);
-      await tester.tap(find.widgetWithIcon(IconButton, LucideIcons.search));
+      await tester.tap(find.byKey(noteSearchControl));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
 
       expectAnnounced(
         tester,

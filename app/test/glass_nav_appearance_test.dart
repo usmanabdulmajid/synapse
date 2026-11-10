@@ -80,33 +80,50 @@ class BarHarness {
 void main() {
   for (final brightness in Brightness.values) {
     final name = brightness.name;
-    final expected = SynapseInk.foreground(brightness);
+    final colors = brightness == Brightness.dark
+        ? SynapseColors.dark()
+        : SynapseColors.light();
 
     group('in the $name theme', () {
-      testWidgets('every destination icon is the one foreground colour', (
+      testWidgets('the current destination is the accent, the others are ink', (
         tester,
       ) async {
         final bar = BarHarness(tester, brightness: brightness);
         await bar.pump();
         final icons = bar.navIcons().toList();
         expect(icons, hasLength(3));
-        for (final icon in icons) {
-          expect(icon.color, expected, reason: '${icon.icon} is tinted');
+
+        expect(
+          icons[0].color,
+          colors.primary,
+          reason: 'the current destination is not the accent',
+        );
+        for (final icon in icons.skip(1)) {
+          expect(
+            icon.color,
+            colors.onSurfaceVariant,
+            reason:
+                '${icon.icon} is not the quiet ink an unselected item takes',
+          );
         }
 
         await bar.select(1);
         await tester.pump(SynapseMotion.navLabel);
-        for (final icon in bar.navIcons()) {
-          expect(icon.color, expected);
-        }
+        final after = bar.navIcons().toList();
+        expect(after[0].color, colors.onSurfaceVariant);
+        expect(after[1].color, colors.primary);
       });
 
-      testWidgets('the selected label is that same colour', (tester) async {
+      testWidgets('the selected label is the accent too', (tester) async {
         final bar = BarHarness(tester, brightness: brightness);
         await bar.pump();
         final label = bar.label('Notes');
         expect(label, isNotNull);
-        expect(label!.style?.color, expected);
+        expect(
+          label!.style?.color,
+          colors.primary,
+          reason: 'the label and the glyph of the current destination disagree',
+        );
       });
 
       testWidgets('there is no selected fill or indicator behind the item', (

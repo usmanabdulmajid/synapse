@@ -159,14 +159,43 @@ void main() {
         llm: const ExtractiveLlmProvider(),
       );
 
-      expect(
-        find.textContaining('currently extracted directly from your notes'),
-        findsOneWidget,
-      );
+      expect(find.text('Extracted from your notes'), findsOneWidget);
       expect(find.text('Add API key'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('with no key, the screen says the answer is extracted', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await pumpAskApp(
+      tester,
+      database: database,
+      llm: const ExtractiveLlmProvider(),
+    );
+
+    expect(find.text('Extracted from your notes'), findsOneWidget);
+    expect(find.text('Generated with your API key'), findsNothing);
+  });
+
+  testWidgets('with a key, the screen says the answer is generated', (
+    tester,
+  ) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await pumpAskApp(
+      tester,
+      database: database,
+      llm: FixedReplyLlm('The spare key is under the third flowerpot.'),
+    );
+
+    expect(find.text('Generated with your API key'), findsOneWidget);
+    expect(find.text('Extracted from your notes'), findsNothing);
+
+    expect(find.text('Add API key'), findsNothing);
+  });
 
   testWidgets('the demo notice offers the existing API-key page', (
     tester,
@@ -181,10 +210,7 @@ void main() {
 
     expect(find.textContaining('Demo mode'), findsNothing);
     expect(find.byIcon(LucideIcons.info), findsOneWidget);
-    expect(
-      find.textContaining('currently extracted directly from your notes'),
-      findsOneWidget,
-    );
+    expect(find.text('Extracted from your notes'), findsOneWidget);
     expect(find.text('Add API key'), findsOneWidget);
 
     await tester.tap(find.text('Add API key'));

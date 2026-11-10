@@ -2,7 +2,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 
 import '../../app/back.dart';
 import '../../design/design.dart';
@@ -20,6 +20,10 @@ class SettingsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        centerTitle: false,
+        titleSpacing: SynapseSpacing.lg,
+        backgroundColor: context.synapseColors.canvas,
+        scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(LucideIcons.arrow_left),
           tooltip: 'Back',
@@ -40,6 +44,6 @@ class SettingsPage extends StatelessWidget {
   }
 
   void _back(BuildContext context) {
-    handleBack(GoRouter.of(context));
+    handleBack(context.router.root);
   }
 }

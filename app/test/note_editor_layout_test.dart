@@ -42,6 +42,57 @@ Future<void> seedTags(
 
 void main() {
   group('the note is the surface', () {
+    testWidgets('a wide window keeps the note to a reading measure', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1200, 900);
+      addTearDown(tester.view.reset);
+
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(
+        database,
+        id: 'wide',
+        title: 'Wide note',
+        body: 'One line.',
+      );
+      await pumpApp(tester, database, initialLocation: '/notes/wide');
+      await tester.pumpAndSettle();
+
+      final title = tester.getRect(find.byType(TextField).first);
+      expect(
+        title.width,
+        lessThanOrEqualTo(SynapseSizing.readingWidth),
+        reason: 'the note stretched to the window instead of to a measure',
+      );
+      expect(
+        title.width,
+        closeTo(SynapseSizing.readingWidth, 0.5),
+        reason: 'the note should take the full measure on a wide window',
+      );
+
+      final left = title.left;
+      final right = 1200 - title.right;
+      expect((left - right).abs(), lessThan(1));
+    });
+
+    testWidgets('a phone window still fills the page', (tester) async {
+      usePhoneScreen(tester);
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      await seedNote(database, id: 'phone', title: 'Phone note', body: 'One.');
+      await pumpApp(tester, database, initialLocation: '/notes/phone');
+      await tester.pumpAndSettle();
+
+      final title = tester.getRect(find.byType(TextField).first);
+      expect(
+        title.width,
+        closeTo(390 - 2 * SynapseSpacing.lg, 0.5),
+        reason: 'the measure must not shrink a phone page',
+      );
+    });
+
     testWidgets('a long note is not capped and the page is what scrolls', (
       tester,
     ) async {

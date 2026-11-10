@@ -68,20 +68,28 @@ void main() {
       }
     });
 
-    testWidgets('${brightness.name}: both elements are the theme surface', (
-      tester,
-    ) async {
-      await _pumpBar(tester, brightness);
-      final surface = brightness == Brightness.dark
-          ? SynapseColors.dark().surface
-          : SynapseColors.light().surface;
-      final surfaces = _fills(tester).where((color) => color == surface);
-      expect(
-        surfaces,
-        hasLength(2),
-        reason:
-            'the pill and the add button do not both paint the surface role',
-      );
-    });
+    testWidgets(
+      '${brightness.name}: the pill is the surface, the add button is the accent',
+      (tester) async {
+        await _pumpBar(tester, brightness);
+        final colors = brightness == Brightness.dark
+            ? SynapseColors.dark()
+            : SynapseColors.light();
+        final fills = _fills(tester);
+        expect(
+          fills.where((color) => color == colors.surface),
+          hasLength(1),
+          reason:
+              'the destinations\' pill does not paint the surface role once',
+        );
+        expect(
+          fills.where((color) => color == colors.primary),
+          hasLength(1),
+          reason:
+              'the add button is the bar\'s one action, and the direction gives '
+              'it the accent fill rather than a hairline box',
+        );
+      },
+    );
   }
 }

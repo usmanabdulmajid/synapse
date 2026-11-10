@@ -3,7 +3,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
+
+import '../../app/app_router.gr.dart';
 
 import '../../app/back.dart';
 import '../../app/destinations.dart';
@@ -12,6 +14,7 @@ import '../notebook/notes_providers.dart';
 import 'ask_providers.dart';
 import 'ask_sources.dart';
 
+@RoutePage()
 class OtherRetrievedNotesScreen extends ConsumerWidget {
   const OtherRetrievedNotesScreen({super.key});
 
@@ -28,7 +31,7 @@ class OtherRetrievedNotesScreen extends ConsumerWidget {
           icon: const Icon(LucideIcons.arrow_left),
           tooltip: 'Back',
 
-          onPressed: () => handleBack(GoRouter.of(context)),
+          onPressed: () => handleBack(context.router.root),
         ),
         title: Text(const OtherRetrievedNotesDestination().displayTitle),
       ),
@@ -57,7 +60,13 @@ class OtherRetrievedNotesScreen extends ConsumerWidget {
                   source: source.toAnswerSource(
                     onTap: source.note == null
                         ? null
-                        : () => context.push(source.location),
+                        : () => context.router.root.push(
+                            NoteEditorRoute(
+                              noteId: source.passage.noteId,
+                              highlightStart: source.passage.start,
+                              highlightEnd: source.passage.end,
+                            ),
+                          ),
                   ),
                 );
               },
@@ -84,9 +93,6 @@ class _EmptyOtherNotes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.synapseColors;
-
     final message = !asked
         ? 'Ask a question to see the passages behind its answer.'
         : failed && !hasSources
@@ -97,33 +103,10 @@ class _EmptyOtherNotes extends StatelessWidget {
               'in Sources.'
         : 'There are no other retrieved passages for this answer.';
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.huge),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              LucideIcons.file_search,
-              size: SynapseSizing.glyphLg,
-              color: colors.onSurfaceVariant,
-            ),
-            const SizedBox(height: SynapseSpacing.lg),
-            Text(
-              'No other retrieved notes',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: SynapseSpacing.sm),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return EmptyState(
+      icon: LucideIcons.file_search,
+      title: 'No other retrieved notes',
+      message: message,
     );
   }
 }

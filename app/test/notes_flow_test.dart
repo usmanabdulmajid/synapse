@@ -3,7 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/design/design.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/note_repository_impl.dart';
 import 'package:synapse_app/data/providers.dart';
@@ -21,11 +21,7 @@ String locationOf(WidgetTester tester) {
   final anchor = find.byType(HomeScreen).evaluate().isNotEmpty
       ? find.byType(HomeScreen)
       : find.byType(NoteEditorScreen);
-  return GoRouter.of(tester.element(anchor))
-      .routerDelegate
-      .currentConfiguration
-      .last
-      .matchedLocation;
+  return AutoRouter.of(tester.element(anchor)).currentUrl;
 }
 
 Finder editorTitleField() => find.byWidgetPredicate(
@@ -65,9 +61,9 @@ Future<void> settleSave(WidgetTester tester) async {
 
 Future<void> closeEditor(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Close note'));
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 50));
-  await tester.pump(const Duration(milliseconds: 50));
+
+  await tester.pumpAndSettle();
+  await tester.pumpAndSettle();
 }
 
 Future<void> openEditorMenu(WidgetTester tester) async {
@@ -274,8 +270,8 @@ void main() {
 
       await pumpApp(tester, database);
       await tester.tap(cardTitled('Probe note'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.pumpAndSettle();
       expect(locationOf(tester), '/notes/probe');
 
       await chooseEditorAction(tester, 'Delete note');
@@ -303,8 +299,8 @@ void main() {
 
       await pumpApp(tester, database);
       await tester.tap(cardTitled('Probe note'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.pumpAndSettle();
 
       await chooseEditorAction(tester, 'Delete note');
       await tester.pump(const Duration(milliseconds: 300));
@@ -344,10 +340,10 @@ void main() {
         expect(locationOf(tester), '/notes/alpha');
         expect(bodyText(tester), 'Alpha body.');
 
-        GoRouter.of(tester.element(find.byType(NoteEditorScreen)))
-            .go('/notes/zebra');
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
+        AutoRouter.of(tester.element(find.byType(NoteEditorScreen)))
+            .navigatePath('/notes/zebra');
+
+        await tester.pumpAndSettle();
 
         expect(locationOf(tester), '/notes/zebra');
         expect(bodyText(tester), 'Zebra body.');

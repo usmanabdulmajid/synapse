@@ -2,6 +2,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:auto_route/auto_route.dart';
 
 import '../../app/destinations.dart';
 import '../../design/design.dart';
@@ -9,6 +10,7 @@ import '../../injection.dart';
 import 'settings_page.dart';
 import 'settings_rows.dart';
 
+@RoutePage()
 class PrivacyStorageScreen extends ConsumerWidget {
   const PrivacyStorageScreen({super.key});
 

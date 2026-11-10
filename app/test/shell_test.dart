@@ -125,9 +125,10 @@ void main() {
       addTearDown(database.close);
 
       await pumpApp(tester, database, settle: false);
+      await tester.pump();
 
       expectShellFrame();
-      expect(find.text('Synapse'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
       await tester.pump();

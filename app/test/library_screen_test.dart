@@ -14,8 +14,7 @@ import 'support/test_harness.dart';
 
 Finder searchField() => find.byWidgetPredicate(
   (widget) =>
-      widget is TextField &&
-      widget.decoration?.labelText == 'Search your notes',
+      widget is TextField && widget.decoration?.hintText == 'Search your notes',
 );
 
 Future<void> openTagPicker(WidgetTester tester) async {

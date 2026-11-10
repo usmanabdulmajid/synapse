@@ -61,6 +61,7 @@ void main() {
     addTearDown(database.close);
 
     await pumpSettings(tester, database, settle: false);
+    await tester.pump();
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(apiKeyField(), findsNothing);

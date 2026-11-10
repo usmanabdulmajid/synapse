@@ -50,6 +50,7 @@ void main() {
       addTearDown(database.close);
 
       await pumpApp(tester, database, settle: false);
+      await tester.pump();
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
@@ -96,6 +97,8 @@ void main() {
         initialLocation: '/notes/probe',
         settle: false,
       );
+
+      await tester.pump();
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 

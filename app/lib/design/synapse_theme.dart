@@ -3,19 +3,14 @@ library;
 import 'package:flutter/material.dart';
 
 import 'tokens/color_tokens.dart';
-import 'tokens/seed.dart';
+import 'tokens/palette.dart';
 
 const String synapseTextFamily = 'Manrope';
 
 abstract final class SynapseTheme {
-  static final ColorScheme lightScheme = ColorScheme.fromSeed(
-    seedColor: synapseSeed,
-  );
+  static final ColorScheme lightScheme = SynapseSchemes.light;
 
-  static final ColorScheme darkScheme = ColorScheme.fromSeed(
-    seedColor: synapseSeed,
-    brightness: Brightness.dark,
-  );
+  static final ColorScheme darkScheme = SynapseSchemes.dark;
 
   static final ThemeData light = _themeOf(lightScheme);
 

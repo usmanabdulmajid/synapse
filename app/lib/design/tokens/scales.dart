@@ -151,6 +151,8 @@ abstract final class SynapseSizing {
 
   static const double selectionIndicatorRing = 1.5;
 
+  static const double readingWidth = 720;
+
   static const List<ScaleStep> steps = [
     ScaleStep('glyphSm', glyphSm),
     ScaleStep('glyphMd', glyphMd),
@@ -169,6 +171,7 @@ abstract final class SynapseSizing {
     ScaleStep('selectionIndicatorInner', selectionIndicatorInner),
     ScaleStep('selectionIndicatorGlyph', selectionIndicatorGlyph),
     ScaleStep('selectionIndicatorRing', selectionIndicatorRing),
+    ScaleStep('readingWidth', readingWidth),
   ];
 }
 

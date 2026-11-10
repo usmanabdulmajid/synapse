@@ -89,7 +89,7 @@ void main() {
     expect(identical(tester.state(bravo), bravoBefore), isTrue);
 
     await tapCard(tester, 'Alpha');
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
     expect(identical(tester.state(alpha), alphaBefore), isTrue);
     expect(identical(tester.state(bravo), bravoBefore), isTrue);
   });
@@ -120,7 +120,7 @@ void main() {
 
     await gesture.up();
     await tester.pump();
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
   });
 
   testWidgets('a peel after the selection deadline still acts on one note', (
@@ -136,7 +136,7 @@ void main() {
     await dragCardOnto(tester, cardTitled('Alpha'), NoteCardAction.share);
 
     expect(sharer.calls, hasLength(1));
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
     expect(find.byType(NoteSelectionIndicator), findsNothing);
   });
 
@@ -237,7 +237,7 @@ void main() {
     await tapCard(tester, 'Alpha');
     expect(find.text('1 selected'), findsOneWidget);
     await tapCard(tester, 'Bravo');
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
     expect(find.byType(NoteSelectionIndicator), findsNothing);
     expect(find.byTooltip('Delete selected notes'), findsNothing);
   });
@@ -258,7 +258,7 @@ void main() {
 
     await cancelSelection(tester);
 
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
     expect(find.byType(NoteSelectionIndicator), findsNothing);
     expect(cardTitled('Alpha'), findsOneWidget);
     expect(cardTitled('Bravo'), findsOneWidget);
@@ -298,7 +298,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
     expect(find.byType(NoteSelectionIndicator), findsNothing);
     expect(cardTitled('Alpha'), findsNothing);
     expect(cardTitled('Bravo'), findsNothing);
@@ -336,7 +336,7 @@ void main() {
     expect(handled, isTrue);
     expect(leftTheApp, isFalse);
     expect(locationOf(tester), '/notes');
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
     expect(find.byType(NoteSelectionIndicator), findsNothing);
     expect(cardTitled('Alpha'), findsOneWidget);
     expect((await repositoryFor(database).getNote('alpha')).isOk, isTrue);
@@ -395,7 +395,7 @@ void main() {
 
     await cancelSelection(tester);
 
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
     expect(find.byType(NoteSelectionIndicator), findsNothing);
     expect(resultCards(), findsNWidgets(2));
     expect(
@@ -439,7 +439,7 @@ void main() {
 
     expect(resultCards(), findsOneWidget);
     expect(find.byType(NoteSelectionIndicator), findsNothing);
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller?.text,
       selectedTitle == 'Probe note' ? 'shed' : 'front door',

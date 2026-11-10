@@ -59,9 +59,13 @@ dependencies:
   flutter_riverpod: ^3.4.3
 
   # Navigation. Every destination is a real location, so a URL identifies a
-  # screen. Confined to `app/app_router.dart`; resolution itself is
-  # plain Dart in `app/destinations.dart`.
-  go_router: ^18.0.2
+  # screen. Confined to `app/app_router.dart`; resolution itself is plain Dart in
+  # `app/destinations.dart`, so the policy outlives the package.
+  #
+  # Replaced go_router for the redesign. The migration kept the route model and
+  # the back policy, and go_router was removed only after the parity tests passed;
+  # the generated routes are `app/app_router.gr.dart`.
+  auto_route: ^11.2.0
 
   path_provider: ^2.1.6
   crypto: ^3.0.7
@@ -220,6 +224,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   build_runner: ^2.16.1
   drift_dev: ^2.35.1
+  auto_route_generator: ^10.6.0
 
   # The cross-platform file handle `file_selector` is typed in, declared here
   # because `test/notebook_file_store_io_test.dart` builds one directly: the file

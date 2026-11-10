@@ -7,7 +7,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/indexer.dart';
 import 'package:synapse_app/data/providers.dart';
@@ -88,12 +88,16 @@ Future<void> _openWithKeyboard(
 }
 
 Future<void> _openFromList(WidgetTester tester, String title) async {
-  await tester.tap(
-    find.ancestor(of: find.text(title), matching: find.byType(NoteCard)),
+  final card = find.ancestor(
+    of: find.text(title),
+    matching: find.byType(NoteCard),
   );
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 50));
-  await tester.pump(const Duration(milliseconds: 50));
+
+  await tester.ensureVisible(card);
+  await tester.pumpAndSettle();
+  await tester.tap(card);
+
+  await tester.pumpAndSettle();
 }
 
 Future<void> _focusBody(WidgetTester tester) async {
@@ -491,6 +495,8 @@ void main() {
         initialLocation: '/notes/new',
         settle: false,
       );
+
+      await tester.pump();
       expect(find.byType(NoteEditorScreen), findsOneWidget);
 
       _expectPaper(tester, SynapsePaperTone.fallback, body: false);
@@ -610,13 +616,13 @@ void main() {
       await tester.pumpAndSettle();
       _expectPaper(tester, SynapsePaperTone.yellow);
 
-      GoRouter.of(tester.element(find.byType(NoteEditorScreen)))
-          .go('/notes/pink-note');
+      AutoRouter.of(tester.element(find.byType(NoteEditorScreen)))
+          .navigatePath('/notes/pink-note');
       await tester.pumpAndSettle();
       _expectPaper(tester, SynapsePaperTone.pink);
 
-      GoRouter.of(tester.element(find.byType(NoteEditorScreen)))
-          .go('/notes/yellow-note');
+      AutoRouter.of(tester.element(find.byType(NoteEditorScreen)))
+          .navigatePath('/notes/yellow-note');
       await tester.pumpAndSettle();
       _expectPaper(tester, SynapsePaperTone.yellow);
     });

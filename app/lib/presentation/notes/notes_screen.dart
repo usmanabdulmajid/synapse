@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:synapse_core/synapse_core.dart';
+import 'package:auto_route/auto_route.dart';
+
+import '../../app/app_router.gr.dart';
 
 import '../../app/destinations.dart';
 import '../../design/design.dart';
+import '../match_label.dart';
 import '../../domain/entities.dart';
 import '../../domain/library.dart';
 import '../notebook/library_providers.dart';
@@ -17,6 +20,15 @@ import '../notebook/notes_providers.dart';
 import '../notebook/save_failure_notice.dart';
 import '../notebook/startup_providers.dart';
 import 'note_selection.dart';
+
+const Key noteSearchControl = Key('notes-search');
+
+EdgeInsets noteListPadding(BuildContext context) => EdgeInsets.fromLTRB(
+  SynapseSpacing.sm,
+  SynapseSpacing.none,
+  SynapseSpacing.sm,
+  MediaQuery.paddingOf(context).bottom + SynapseSpacing.xxl,
+);
 
 void enterNoteSelection(WidgetRef ref, String id) {
   if (!ref.read(noteSelectionProvider).isActive) {
@@ -68,6 +80,7 @@ class _SelectableNoteCard extends ConsumerWidget {
   }
 }
 
+@RoutePage()
 class NotesScreen extends ConsumerStatefulWidget {
   const NotesScreen({super.key});
 
@@ -129,13 +142,15 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                 count: count,
                 onDismiss: () => setState(() => _sampleBannerDismissed = true),
               ),
-          _SearchBar(
-            controller: _searchController,
-            isSearching: _isSearching,
-            onToggle: _toggleSearch,
-            onChanged: (value) =>
-                ref.read(searchProvider.notifier).search(value),
-          ),
+          if (_isSearching)
+            _SearchField(
+              controller: _searchController,
+              onClose: _toggleSearch,
+              onChanged: (value) =>
+                  ref.read(searchProvider.notifier).search(value),
+            )
+          else
+            _LibraryHeader(count: notes.value?.length, onSearch: _toggleSearch),
           if (_isSearching) const _ScopeRow(),
           Expanded(
             child: _isSearching
@@ -196,21 +211,98 @@ class _SampleNotesBanner extends StatelessWidget {
   }
 }
 
-class _SearchBar extends StatelessWidget {
-  const _SearchBar({
+class _LibraryHeader extends StatelessWidget {
+  const _LibraryHeader({required this.count, required this.onSearch});
+
+  final int? count;
+
+  final VoidCallback onSearch;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.synapseColors;
+    final quiet = theme.textTheme.labelSmall?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        SynapseSpacing.lg,
+        SynapseSpacing.sm,
+        SynapseSpacing.lg,
+        SynapseSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('Your library', style: quiet),
+              const Spacer(),
+              if (count case final count?)
+                Text(count == 1 ? '1 note' : '$count notes', style: quiet),
+            ],
+          ),
+          const SizedBox(height: SynapseSpacing.sm),
+
+          Semantics(
+            key: noteSearchControl,
+
+            container: true,
+            button: true,
+            label: 'Search your notes',
+            onTap: onSearch,
+
+            child: Tooltip(
+              message: 'Search',
+              child: InkWell(
+                onTap: onSearch,
+                borderRadius: BorderRadius.circular(SynapseRadius.md),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: SynapseSizing.tapTargetMin,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        LucideIcons.search,
+                        size: SynapseSizing.glyphMd,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: SynapseSpacing.md),
+                      Text(
+                        'Search your notes',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SearchField extends StatelessWidget {
+  const _SearchField({
     required this.controller,
-    required this.isSearching,
-    required this.onToggle,
+    required this.onClose,
     required this.onChanged,
   });
 
   final TextEditingController controller;
-  final bool isSearching;
-  final VoidCallback onToggle;
+  final VoidCallback onClose;
   final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.synapseColors;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         SynapseSpacing.lg,
@@ -218,36 +310,42 @@ class _SearchBar extends StatelessWidget {
         SynapseSpacing.sm,
         SynapseSpacing.sm,
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: isSearching
-                ? TextField(
-                    controller: controller,
-                    autofocus: true,
-                    decoration: const InputDecoration(
-                      hintText: 'Search your notes…',
-                      labelText: 'Search your notes',
-                      prefixIcon: Icon(LucideIcons.search),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.all(
-                          Radius.circular(SynapseRadius.xxl),
-                        ),
-                      ),
-                    ),
-                    onChanged: onChanged,
-                  )
-                : Text(
-                    'Your notes, searched by word and by meaning at once.',
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: const BorderRadius.all(
+            Radius.circular(SynapseRadius.xxl),
           ),
-          IconButton(
-            icon: Icon(isSearching ? LucideIcons.x : LucideIcons.search),
-            tooltip: isSearching ? 'Close search' : 'Search',
-            onPressed: onToggle,
+          border: Border.all(color: colors.borderInteractive),
+        ),
+
+        child: Semantics(
+          label: 'Search your notes',
+          textField: true,
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: 'Search your notes',
+              hintStyle: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: colors.onSurfaceVariant),
+              prefixIcon: Icon(
+                LucideIcons.search,
+                color: colors.onSurfaceVariant,
+              ),
+              suffixIcon: IconButton(
+                icon: const Icon(LucideIcons.x),
+                tooltip: 'Close search',
+                onPressed: onClose,
+              ),
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: SynapseSpacing.md,
+              ),
+            ),
+            onChanged: onChanged,
           ),
-        ],
+        ),
       ),
     );
   }
@@ -281,7 +379,7 @@ class _NoteList extends ConsumerWidget {
     if (!deleted) return;
     if (!context.mounted) return;
 
-    context.go(const NotesListDestination().location);
+    context.router.root.navigatePath(const NotesListDestination().location);
   }
 
   @override
@@ -299,13 +397,13 @@ class _NoteList extends ConsumerWidget {
                   icon: LucideIcons.file_plus,
                   title: 'No notes yet',
                   message:
-                      'Write your first note. It is chunked and indexed on this '
-                      'device, then you can search it and ask questions about it.',
+                      'Write your first note. It stays on this device and is '
+                      'indexed here, so you can search it by word or by meaning '
+                      '— and ask questions about it, with links to the passages '
+                      'an answer used.',
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: SynapseSpacing.sm,
-                  ),
+                  padding: noteListPadding(context),
                   itemCount: notes.length,
                   itemBuilder: (context, index) {
                     final note = notes[index];
@@ -322,8 +420,8 @@ class _NoteList extends ConsumerWidget {
 
                       onTap: selection.isActive
                           ? () => toggleNoteSelection(ref, note.id)
-                          : () => context.push(
-                              NoteDestination(id: note.id).location,
+                          : () => context.router.root.push(
+                              NoteEditorRoute(noteId: note.id),
                             ),
 
                       onLongPressRecognized: selection.isActive
@@ -365,7 +463,12 @@ class _SearchResults extends ConsumerWidget {
     final search = ref.watch(searchProvider);
     final notes = ref.watch(notesProvider).value;
 
-    if (search.hasError) return _ErrorState(message: '${search.error}');
+    if (search.hasError) {
+      return _ErrorState(
+        message: '${search.error}',
+        onRetry: () => ref.read(searchProvider.notifier).rerun(),
+      );
+    }
 
     final results = search.value;
     if (results == null) {
@@ -415,7 +518,7 @@ class _SearchResults extends ConsumerWidget {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.sm),
+      padding: noteListPadding(context),
       itemCount: ranked.length,
       itemBuilder: (context, index) {
         final note = ranked[index];
@@ -440,21 +543,19 @@ class _SearchResults extends ConsumerWidget {
                   ],
                 ),
 
-          caption: hit == null
-              ? null
-              : 'Matched on ${hit.matchReason} · '
-                    '${hit.score.toStringAsFixed(3)}',
+          caption: hit == null ? null : matchLabelFor(hit),
           semanticsHint: selection.isActive
               ? (selected ? 'Deselect note' : 'Select note')
               : null,
 
           onTap: selection.isActive
               ? () => toggleNoteSelection(ref, note.id)
-              : () => context.push(
-                  hit == null
-                      ? NoteDestination(id: note.id).location
-                      : '${NoteDestination(id: note.id).location}'
-                            '?start=${hit.start}&end=${hit.end}',
+              : () => context.router.root.push(
+                  NoteEditorRoute(
+                    noteId: note.id,
+                    highlightStart: hit?.start,
+                    highlightEnd: hit?.end,
+                  ),
                 ),
           onLongPressRecognized: selection.isActive
               ? null
@@ -523,46 +624,26 @@ class _EmptyState extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.message,
+    this.action,
   });
 
   final IconData icon;
   final String title;
   final String message;
 
+  final Widget? action;
+
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.synapseColors;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: SynapseSpacing.huge),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: SynapseSizing.glyphLg,
-              color: colors.onSurfaceVariant,
-            ),
-            const SizedBox(height: SynapseSpacing.lg),
-            Text(title, style: theme.textTheme.titleMedium),
-            const SizedBox(height: SynapseSpacing.sm),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      EmptyState(icon: icon, title: title, message: message, action: action);
 }
 
 class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.message});
+  const _ErrorState({required this.message, this.onRetry});
 
   final String message;
+
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -570,6 +651,9 @@ class _ErrorState extends StatelessWidget {
       icon: LucideIcons.circle_alert,
       title: 'Something went wrong',
       message: message,
+      action: onRetry == null
+          ? null
+          : TextButton(onPressed: onRetry, child: const Text('Try again')),
     );
   }
 }

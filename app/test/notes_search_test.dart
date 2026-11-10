@@ -15,6 +15,7 @@ import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/library.dart';
 import 'package:synapse_app/domain/repositories.dart';
 import 'package:synapse_app/injection.dart';
+import 'package:synapse_app/presentation/match_label.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import 'support/meaning_embedder.dart';
@@ -22,8 +23,7 @@ import 'support/test_harness.dart';
 
 Finder searchField() => find.byWidgetPredicate(
   (widget) =>
-      widget is TextField &&
-      widget.decoration?.labelText == 'Search your notes',
+      widget is TextField && widget.decoration?.hintText == 'Search your notes',
 );
 
 Finder resultCards() => find.byType(NoteCard);
@@ -139,7 +139,41 @@ class NeverAnsweringSearchRepository implements NoteRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+RetrievedPassage passageWith({int? keywordRank, int? vectorRank}) =>
+    RetrievedPassage(
+      chunkId: 'chunk',
+      noteId: 'note',
+      text: 'the passage',
+      start: 0,
+      end: 11,
+      score: 0.0123,
+      keywordRank: keywordRank,
+      vectorRank: vectorRank,
+    );
+
 void main() {
+  group('the match reason', () {
+    test('each half of retrieval becomes a sentence, and both becomes one', () {
+      expect(matchLabelFor(passageWith(keywordRank: 1)), 'Matched by keywords');
+      expect(matchLabelFor(passageWith(vectorRank: 2)), 'Matched by meaning');
+      expect(
+        matchLabelFor(passageWith(keywordRank: 1, vectorRank: 3)),
+        'Matched by both',
+      );
+
+      expect(matchLabelFor(passageWith()), 'Matched');
+    });
+
+    test('the label carries no fused score', () {
+      final label = matchLabelFor(passageWith(keywordRank: 1, vectorRank: 2));
+      expect(
+        label,
+        isNot(matches(RegExp(r'\d\.\d'))),
+        reason: 'a fused score is an ordering device, not user-facing metadata',
+      );
+    });
+  });
+
   group('a query sharing no words with a note still finds that note', () {
     testWidgets('the result is on screen and says meaning found it', (
       tester,
@@ -173,7 +207,7 @@ void main() {
 
       expect(
         tester.widget<NoteCard>(resultCards()).caption,
-        contains('Matched on meaning'),
+        contains('Matched by meaning'),
       );
       expect(tester.widget<NoteCard>(resultCards()).semanticsHint, isNull);
     });
@@ -199,7 +233,7 @@ void main() {
       expect(resultCards(), findsOneWidget);
       expect(
         tester.widget<NoteCard>(resultCards()).caption,
-        contains('Matched on keywords'),
+        contains('Matched by keywords'),
       );
       expect(tester.widget<NoteCard>(resultCards()).semanticsHint, isNull);
     });
@@ -231,7 +265,7 @@ void main() {
       expect(card.snippet, isNotNull);
       expect(card.snippet!.text, contains('flowerpot'));
       expect(card.snippet!.marks, isNotEmpty);
-      expect(card.caption, contains('Matched on'));
+      expect(card.caption, contains('Matched by'));
 
       final painted = <String>[];
       void collect(InlineSpan span) {
@@ -317,7 +351,7 @@ void main() {
 
       expect(label, contains('Probe note'));
 
-      expect(label, contains('Matched on keywords'));
+      expect(label, contains('Matched by keywords'));
       handle.dispose();
     });
   });

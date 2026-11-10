@@ -114,15 +114,10 @@ class SettingsRow extends StatelessWidget {
     }
 
     return MergeSemantics(
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(SynapseRadius.xxl),
-          border: Border.all(
-            color: colors.outlineHairline,
-            width: SynapseGlass.hairline,
-          ),
-        ),
+      child: Material(
+        color: colors.surface,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(SynapseRadius.xxl),
         child: content,
       ),
     );
@@ -153,10 +148,6 @@ class SettingsGroup extends StatelessWidget {
         color: colors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(SynapseRadius.xxl),
-          side: BorderSide(
-            color: colors.outlineHairline,
-            width: SynapseGlass.hairline,
-          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -283,8 +274,10 @@ class SettingsSectionHeading extends StatelessWidget {
       child: ExcludeSemantics(
         child: Text(
           title,
-          style: theme.textTheme.titleSmall?.copyWith(
+
+          style: theme.textTheme.labelSmall?.copyWith(
             color: colors.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),

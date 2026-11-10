@@ -48,44 +48,50 @@ Future<void> pumpSurface(
   );
 }
 
-Finder rowOutline(Finder scope) => find.descendant(
+Finder outlines(Finder scope) => find.descendant(
   of: scope,
-  matching: find.byWidgetPredicate(
-    (widget) =>
-        widget is DecoratedBox &&
-        widget.position == DecorationPosition.foreground &&
-        widget.decoration is BoxDecoration &&
-        (widget.decoration as BoxDecoration).border != null,
-  ),
+  matching: find.byWidgetPredicate((widget) {
+    if (widget is! DecoratedBox) return false;
+    final decoration = widget.decoration;
+    if (decoration is! BoxDecoration) return false;
+    final border = decoration.border;
+    if (border is! Border) return false;
+    return border.top.width > 0 && border.left.width > 0;
+  }),
 );
 
-Material groupMaterial(WidgetTester tester) => tester.widget<Material>(
-  find
-      .descendant(
-        of: find.byType(SettingsGroup),
-        matching: find.byType(Material),
-      )
-      .first,
-);
+Color surfaceColour(Brightness brightness) =>
+    (brightness == Brightness.light
+            ? SynapseColors.light()
+            : SynapseColors.dark())
+        .surface;
+
+Color dividerColour(Brightness brightness) =>
+    (brightness == Brightness.light
+            ? SynapseColors.light()
+            : SynapseColors.dark())
+        .outlineHairline;
+
+List<Color?> fillsOf(WidgetTester tester, Finder scope) => [
+  for (final material in tester.widgetList<Material>(
+    find.descendant(of: scope, matching: find.byType(Material)),
+  ))
+    material.color,
+];
+
+Color? fillOf(WidgetTester tester, Finder scope) {
+  for (final color in fillsOf(tester, scope)) {
+    if (color != null) return color;
+  }
+  return null;
+}
 
 InkWell rowInk(WidgetTester tester, Finder row) => tester.widget<InkWell>(
   find.descendant(of: row, matching: find.byType(InkWell)).first,
 );
 
-RoundedRectangleBorder groupShape(WidgetTester tester) {
-  final shape = groupMaterial(tester).shape;
-  expect(shape, isA<RoundedRectangleBorder>());
-  return shape! as RoundedRectangleBorder;
-}
-
-Color dividerColour(Brightness brightness) => SynapseColors.of(
-  brightness == Brightness.light
-      ? SynapseTheme.lightScheme
-      : SynapseTheme.darkScheme,
-).outlineHairline;
-
 void main() {
-  testWidgets('a standalone row owns one border, with its surface radius', (
+  testWidgets('a standalone row is a quiet surface, not an outlined box', (
     tester,
   ) async {
     await pumpSurface(tester, sampleRow());
@@ -93,27 +99,20 @@ void main() {
     final row = find.byType(SettingsRow);
     expect(row, findsOneWidget);
     expect(
-      rowOutline(row),
-      findsOneWidget,
-      reason: 'a standalone row must be an outlined surface',
+      outlines(find.byType(Scaffold)),
+      findsNothing,
+      reason: 'a list row must not be drawn as a box',
     );
-
-    final box =
-        tester.widget<DecoratedBox>(rowOutline(row)).decoration
-            as BoxDecoration;
-    final border = box.border! as Border;
-    expect(border.top.color, dividerColour(Brightness.light));
-    expect(border.top.width, SynapseGlass.hairline);
     expect(
-      box.borderRadius,
-      BorderRadius.circular(SynapseRadius.xxl),
-      reason: 'the outline must follow the surface radius, not a new one',
+      fillOf(tester, row),
+      surfaceColour(Brightness.light),
+      reason: 'the standalone row does not paint the quiet surface',
     );
 
     expect(tester.getSize(row).height, greaterThanOrEqualTo(44));
   });
 
-  testWidgets('a standalone row clips its splash to its own corner', (
+  testWidgets('a standalone row clips its splash to the surface corner', (
     tester,
   ) async {
     await pumpSurface(tester, sampleRow());
@@ -123,16 +122,22 @@ void main() {
     expect(
       ink.borderRadius,
       BorderRadius.circular(SynapseRadius.xxl),
-      reason:
-          'the ink must follow the standalone border, not spill past its '
-          'rounded corners',
+      reason: 'the ink must follow the row\'s corner, not spill past it',
     );
     expect(ink.onTap, isNotNull);
+
+    final material = tester.widget<Material>(
+      find.descendant(of: row, matching: find.byType(Material)).first,
+    );
+    expect(
+      material.borderRadius,
+      BorderRadius.circular(SynapseRadius.xxl),
+      reason: 'the surface and the ink must share one corner',
+    );
   });
 
-  testWidgets('a group owns the border and suppresses its children', (
-    tester,
-  ) async {
+  testWidgets('a group is one surface with no outline, and suppresses its '
+      'children\'s surfaces', (tester) async {
     await pumpSurface(
       tester,
       SettingsGroup(
@@ -153,38 +158,25 @@ void main() {
     final group = find.byType(SettingsGroup);
     expect(group, findsOneWidget);
     expect(
-      rowOutline(group),
+      outlines(group),
       findsNothing,
-      reason: 'a grouped row must not paint a second rounded rectangle',
+      reason: 'the group must not draw a box around the list',
     );
 
-    final shape = groupShape(tester);
-    expect(shape.side.color, dividerColour(Brightness.light));
-    expect(shape.side.width, SynapseGlass.hairline);
-    expect(shape.borderRadius, BorderRadius.circular(SynapseRadius.xxl));
+    expect(fillsOf(tester, group).whereType<Color>().toList(), [
+      surfaceColour(Brightness.light),
+    ], reason: 'one surface for the group, not one per row');
 
     final divider = tester.widget<Divider>(find.byType(Divider).first);
     expect(
-      shape.side.color,
       divider.color,
-      reason: 'the group border must reuse the divider colour',
+      dividerColour(Brightness.light),
+      reason: 'the separator is not the divider role',
     );
-
-    final groupRect = tester.getRect(group);
-    final rows = find.byType(SettingsRow);
-    for (var index = 0; index < rows.evaluate().length; index++) {
-      expect(
-        rowInk(tester, rows.at(index)).borderRadius,
-        isNull,
-        reason: 'grouped rows must not clip their own splash',
-      );
-      final rowRect = tester.getRect(rows.at(index));
-      expect(rowRect.top, greaterThanOrEqualTo(groupRect.top));
-      expect(rowRect.bottom, lessThanOrEqualTo(groupRect.bottom));
-    }
+    expect(divider.thickness, SynapseGlass.hairline);
   });
 
-  testWidgets('a single-row group still has one border, not two', (
+  testWidgets('a single-row group still paints one surface, not two', (
     tester,
   ) async {
     await pumpSurface(
@@ -192,18 +184,27 @@ void main() {
       SettingsGroup(children: [sampleRow(title: 'Only row')]),
     );
 
-    expect(find.byType(SettingsRow), findsOneWidget);
-    expect(rowOutline(find.byType(SettingsGroup)), findsNothing);
-    expect(groupShape(tester).side.width, SynapseGlass.hairline);
+    expect(fillsOf(tester, find.byType(SettingsGroup)).whereType<Color>(), [
+      surfaceColour(Brightness.light),
+    ]);
+
+    expect(find.byType(Divider), findsNothing);
   });
 
-  testWidgets('showBorder: false opts a standalone row out', (tester) async {
+  testWidgets('showBorder: false opts a standalone row out of its surface', (
+    tester,
+  ) async {
     await pumpSurface(tester, sampleRow(showBorder: false));
 
-    expect(rowOutline(find.byType(SettingsRow)), findsNothing);
+    expect(
+      fillOf(tester, find.byType(SettingsRow)),
+      isNull,
+      reason: 'the row painted a surface it was told not to',
+    );
+    expect(outlines(find.byType(SettingsRow)), findsNothing);
   });
 
-  testWidgets('the border colour follows the theme in both modes', (
+  testWidgets('the surface and the separator follow the theme in both modes', (
     tester,
   ) async {
     for (final brightness in [Brightness.light, Brightness.dark]) {
@@ -213,28 +214,32 @@ void main() {
           children: [
             sampleRow(title: 'Standalone'),
             const SizedBox(height: SynapseSpacing.md),
-            SettingsGroup(children: [sampleRow(title: 'Grouped')]),
+
+            SettingsGroup(
+              children: [
+                sampleRow(title: 'Grouped'),
+                sampleRow(title: 'Also grouped'),
+              ],
+            ),
           ],
         ),
         brightness: brightness,
       );
 
-      final rowBorder =
-          tester
-                  .widget<DecoratedBox>(
-                    rowOutline(find.byType(SettingsRow).first),
-                  )
-                  .decoration
-              as BoxDecoration;
       expect(
-        (rowBorder.border! as Border).top.color,
-        dividerColour(brightness),
-        reason: 'the standalone outline is not the theme role',
+        fillOf(tester, find.byType(SettingsRow).first),
+        surfaceColour(brightness),
+        reason: 'the standalone surface is not the theme role in $brightness',
       );
       expect(
-        groupShape(tester).side.color,
+        fillOf(tester, find.byType(SettingsGroup)),
+        surfaceColour(brightness),
+        reason: 'the group surface is not the theme role in $brightness',
+      );
+      expect(
+        tester.widget<Divider>(find.byType(Divider).first).color,
         dividerColour(brightness),
-        reason: 'the group outline is not the theme role',
+        reason: 'the separator is not the divider role in $brightness',
       );
     }
   });
@@ -246,7 +251,7 @@ void main() {
     expect(find.byType(SettingsGroup), findsOneWidget);
   });
 
-  testWidgets('the overview leaves borders to the right surface', (
+  testWidgets('the overview boxes nothing, and groups every everyday row', (
     tester,
   ) async {
     final database = createTestDatabase();
@@ -255,7 +260,20 @@ void main() {
     await pumpApp(tester, database, initialLocation: '/settings');
 
     final advanced = find.widgetWithText(SettingsRow, 'Advanced / Demo');
-    expect(rowOutline(advanced), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      advanced,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    expect(fillOf(tester, advanced), surfaceColour(Brightness.light));
+    expect(outlines(advanced), findsNothing);
 
     for (final title in [
       'Answer generation',
@@ -264,20 +282,13 @@ void main() {
       'Privacy & storage',
     ]) {
       final row = find.widgetWithText(SettingsRow, title);
-      expect(rowOutline(row), findsNothing, reason: title);
+      expect(outlines(row), findsNothing, reason: title);
     }
     expect(find.byType(SettingsGroup), findsNWidgets(2));
     for (var index = 0; index < 2; index++) {
       final group = find.byType(SettingsGroup).at(index);
-      expect(
-        tester
-            .widget<Material>(
-              find.descendant(of: group, matching: find.byType(Material)).first,
-            )
-            .shape,
-        isA<RoundedRectangleBorder>(),
-        reason: 'group $index has no outer border',
-      );
+      expect(outlines(group), findsNothing, reason: 'group $index is boxed');
+      expect(fillOf(tester, group), surfaceColour(Brightness.light));
     }
   });
 }

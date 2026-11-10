@@ -3,7 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:synapse_app/app/back.dart';
 import 'package:synapse_app/presentation/shell/home_screen.dart';
 import 'package:synapse_app/presentation/editor/note_editor_screen.dart';
@@ -19,11 +19,7 @@ String locationOf(WidgetTester tester) {
       : find.byType(NoteEditorScreen).evaluate().isNotEmpty
       ? find.byType(NoteEditorScreen)
       : find.byType(Scaffold);
-  return GoRouter.of(tester.element(anchor))
-      .routerDelegate
-      .currentConfiguration
-      .last
-      .matchedLocation;
+  return AutoRouter.of(tester.element(anchor)).currentUrl;
 }
 
 Future<bool> pressBack(WidgetTester tester) => tester.binding.handlePopRoute();
@@ -161,7 +157,7 @@ void main() {
     await settleAfterBack(tester);
     expect(find.text('Delete this note?'), findsOneWidget);
 
-    final router = GoRouter.of(tester.element(find.byType(HomeScreen)));
+    final router = AutoRouter.of(tester.element(find.byType(HomeScreen))).root;
     expect(
       handleBack(router),
       isTrue,
@@ -176,7 +172,7 @@ void main() {
     await pressBack(tester);
     await settleAfterBack(tester);
 
-    expect(find.text('Synapse'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Notes'), findsOneWidget);
     expect(
       locationOf(tester),
       '/notes',

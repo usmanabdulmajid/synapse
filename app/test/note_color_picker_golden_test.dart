@@ -1,3 +1,4 @@
+@Tags(['golden'])
 library;
 
 import 'package:flutter/material.dart';

@@ -88,6 +88,8 @@ Future<void> pumpApp(
     ),
   );
   if (!settle) return;
+
+  await tester.pump();
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
 }

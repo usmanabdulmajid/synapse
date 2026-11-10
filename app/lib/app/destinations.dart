@@ -201,6 +201,16 @@ class PrivacyStorageDestination extends SettingsPageDestination {
   String get displayTitle => 'Privacy & storage';
 }
 
+class HowItWorksDestination extends SettingsPageDestination {
+  const HowItWorksDestination();
+
+  @override
+  String get location => '/settings/how-it-works';
+
+  @override
+  String get displayTitle => 'How Synapse works';
+}
+
 class AdvancedDemoDestination extends SettingsPageDestination {
   const AdvancedDemoDestination();
 

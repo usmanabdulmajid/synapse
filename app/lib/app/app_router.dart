@@ -1,166 +1,96 @@
 library;
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
-import '../presentation/ask/ask_screen.dart';
-import '../presentation/ask/other_retrieved_notes_screen.dart';
-import '../presentation/editor/note_editor_screen.dart';
-import '../presentation/notebook/related_notes_screen.dart';
-import '../presentation/notes/notes_screen.dart';
-import '../presentation/settings/advanced_screen.dart';
-import '../presentation/settings/answer_generation_screen.dart';
-import '../presentation/settings/notebook_data_screen.dart';
-import '../presentation/settings/privacy_storage_screen.dart';
-import '../presentation/settings/search_indexing_screen.dart';
-import '../presentation/settings/settings_screen.dart';
-import '../presentation/shell/home_screen.dart';
+import '../design/design.dart';
 import 'back.dart';
 import 'destinations.dart';
 
+import 'app_router.gr.dart';
+
+@AutoRouterConfig()
+class AppRouter extends RootStackRouter {
+  @override
+  List<AutoRoute> get routes => [
+    RedirectRoute(path: '/', redirectTo: defaultLocation),
+
+    AutoRoute(path: '/notes/:id/related', page: RelatedNotesRoute.page),
+    AutoRoute(path: '/notes/:id', page: NoteEditorRoute.page),
+    AutoRoute(path: '/ask/other', page: OtherRetrievedNotesRoute.page),
+    AutoRoute(path: '/settings/answer', page: AnswerGenerationRoute.page),
+    AutoRoute(path: '/settings/indexing', page: SearchIndexingRoute.page),
+    AutoRoute(path: '/settings/data', page: NotebookDataRoute.page),
+    AutoRoute(path: '/settings/privacy', page: PrivacyStorageRoute.page),
+    AutoRoute(path: '/settings/how-it-works', page: HowItWorksRoute.page),
+    AutoRoute(path: '/settings/advanced', page: AdvancedDemoRoute.page),
+
+    AutoRoute(
+      path: '/',
+      page: HomeRoute.page,
+      children: [
+        AutoRoute(path: 'notes', page: NotesRoute.page, initial: true),
+        AutoRoute(path: 'ask', page: AskRoute.page),
+        AutoRoute(path: 'settings', page: SettingsRoute.page),
+      ],
+    ),
+
+    RedirectRoute(path: '*', redirectTo: defaultLocation),
+  ];
+}
+
 SynapseRouter createAppRouter({String? initialLocation}) {
-  GoRouter.optionURLReflectsImperativeAPIs = true;
+  final router = AppRouter();
 
-  final rootNavigatorKey = GlobalKey<NavigatorState>();
-  final notesNavigatorKey = GlobalKey<NavigatorState>();
-  final askNavigatorKey = GlobalKey<NavigatorState>();
-  final settingsNavigatorKey = GlobalKey<NavigatorState>();
-
-  const resolver = RouteResolver();
-
-  late final GoRouter router;
+  final delegate = router.delegate(
+    placeholder: (context) => ColoredBox(
+      color: context.synapseColors.canvas,
+      child: const SizedBox.expand(),
+    ),
+  );
+  final provider = router.routeInfoProvider(
+    initialRouteInformation: initialLocation == null
+        ? null
+        : RouteInformation(uri: Uri.parse(initialLocation)),
+  );
 
   final backDispatcher = _BackDispatcher(() => handleBack(router));
 
-  router = GoRouter(
-    navigatorKey: rootNavigatorKey,
-    initialLocation: initialLocation,
-
-    redirect: (context, state) =>
-        resolver.isKnown(state.uri.toString()) ? null : defaultLocation,
-    routes: [
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
-            HomeScreen(navigationShell: navigationShell),
-        branches: [
-          StatefulShellBranch(
-            navigatorKey: notesNavigatorKey,
-            routes: [
-              GoRoute(
-                path: defaultLocation,
-                builder: (context, state) => const NotesScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            navigatorKey: askNavigatorKey,
-            routes: [
-              GoRoute(
-                path: '/ask',
-                builder: (context, state) => const AskScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            navigatorKey: settingsNavigatorKey,
-            routes: [
-              GoRoute(
-                path: '/settings',
-                builder: (context, state) => const SettingsScreen(),
-              ),
-            ],
-          ),
-        ],
-      ),
-
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
-        path: '/settings/answer',
-        builder: (context, state) => const AnswerGenerationScreen(),
-      ),
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
-        path: '/settings/indexing',
-        builder: (context, state) => const SearchIndexingScreen(),
-      ),
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
-        path: '/settings/data',
-        builder: (context, state) => const NotebookDataScreen(),
-      ),
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
-        path: '/settings/privacy',
-        builder: (context, state) => const PrivacyStorageScreen(),
-      ),
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
-        path: '/settings/advanced',
-        builder: (context, state) => const AdvancedDemoScreen(),
-      ),
-
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
-        path: '/ask/other',
-        builder: (context, state) => const OtherRetrievedNotesScreen(),
-      ),
-
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
-        path: '/notes/$newNoteSegment',
-        builder: (context, state) =>
-            const NoteEditorScreen(noteId: newNoteSegment),
-      ),
-
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
-        path: '/notes/:id/related',
-        builder: (context, state) =>
-            RelatedNotesScreen(noteId: state.pathParameters['id']!),
-      ),
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
-        path: '/notes/:id',
-        builder: (context, state) => NoteEditorScreen(
-          noteId: state.pathParameters['id']!,
-          highlightStart: _offset(state, 'start'),
-          highlightEnd: _offset(state, 'end'),
-        ),
-      ),
-    ],
+  final config = RouterConfig<UrlState>(
+    routeInformationParser: router.defaultRouteParser(),
+    routeInformationProvider: provider,
+    backButtonDispatcher: backDispatcher,
+    routerDelegate: delegate,
   );
 
   return SynapseRouter(
     router: router,
-    config: _ConfigWithBack(
-      router: router,
-      backButtonDispatcher: backDispatcher,
-    ),
+    config: config,
+    delegate: delegate,
+    provider: provider,
   );
 }
 
 class SynapseRouter {
-  SynapseRouter({required this.router, required this.config});
+  SynapseRouter({
+    required this.router,
+    required this.config,
+    required this.delegate,
+    required this.provider,
+  });
 
-  final GoRouter router;
+  final AppRouter router;
 
-  final RouterConfig<Object> config;
+  final RouterConfig<UrlState> config;
 
-  GoRouterDelegate get delegate => router.routerDelegate;
+  final AutoRouterDelegate delegate;
 
-  void dispose() => router.dispose();
-}
+  final AutoRouteInformationProvider provider;
 
-class _ConfigWithBack extends RouterConfig<Object> {
-  _ConfigWithBack({
-    required GoRouter router,
-    required BackButtonDispatcher backButtonDispatcher,
-  }) : super(
-         routeInformationProvider: router.routeInformationProvider,
-         routeInformationParser: router.routeInformationParser,
-         routerDelegate: router.routerDelegate,
-         backButtonDispatcher: backButtonDispatcher,
-       );
+  void dispose() {
+    router.dispose();
+    provider.dispose();
+  }
 }
 
 class _BackDispatcher extends RootBackButtonDispatcher {
@@ -172,6 +102,3 @@ class _BackDispatcher extends RootBackButtonDispatcher {
   Future<bool> invokeCallback(Future<bool> defaultValue) async =>
       onBack() || await super.invokeCallback(defaultValue);
 }
-
-int? _offset(GoRouterState state, String name) =>
-    int.tryParse(state.uri.queryParameters[name] ?? '');

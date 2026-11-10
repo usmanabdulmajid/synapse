@@ -3,7 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/secret_store.dart';
 import 'package:synapse_app/design/design.dart';
@@ -148,20 +148,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.byType(NoteEditorScreen), findsOneWidget);
-    final router = GoRouter.of(tester.element(find.byType(NoteEditorScreen)));
-    final matches = router.routerDelegate.currentConfiguration.matches;
+    final router = AutoRouter.of(tester.element(find.byType(NoteEditorScreen)));
 
+    final stack = router.stackData.map((page) => page.path).toList();
+    expect(stack.last, startsWith('/notes/'));
     expect(
-      router.routerDelegate.currentConfiguration.last.matchedLocation,
-      startsWith('/notes/'),
-    );
-    expect(
-      matches[matches.length - 2].matchedLocation,
+      stack[stack.length - 2],
       '/ask/other',
       reason: 'the retrieved-notes page must stay underneath the note',
     );
     expect(
-      router.routeInformationProvider.value.uri.toString(),
+      router.currentUrl,
       startsWith('/notes/'),
       reason: 'the address still names the note that was opened',
     );
@@ -181,7 +178,8 @@ void main() {
 
     expect(find.textContaining('other retrieved'), findsNothing);
 
-    GoRouter.of(tester.element(find.byType(AskScreen))).push('/ask/other');
+    AutoRouter.of(tester.element(find.byType(AskScreen)))
+        .pushPath('/ask/other');
     await tester.pumpAndSettle();
 
     expect(find.text('Other Retrieved Notes'), findsOneWidget);

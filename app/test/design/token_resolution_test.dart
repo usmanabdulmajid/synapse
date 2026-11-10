@@ -77,17 +77,15 @@ void main() {
       );
     });
 
-    test('the theme scheme is the one the app already rendered', () {
+    test('the theme installs the approved palette', () {
+      expect(SynapseTheme.lightScheme, SynapseSchemes.light);
+      expect(SynapseTheme.darkScheme, SynapseSchemes.dark);
       expect(
-        SynapseTheme.lightScheme,
-        ColorScheme.fromSeed(seedColor: synapseSeed),
-      );
-      expect(
-        SynapseTheme.darkScheme,
-        ColorScheme.fromSeed(
-          seedColor: synapseSeed,
-          brightness: Brightness.dark,
-        ),
+        SynapseTheme.lightScheme.primary,
+        isNot(ColorScheme.fromSeed(seedColor: synapseSeed).primary),
+        reason:
+            'the approved palette overrides the generated scheme; if these '
+            'match, the palette is no longer being applied',
       );
       expect(SynapseTheme.light.useMaterial3, isTrue);
       expect(SynapseTheme.dark.useMaterial3, isTrue);
@@ -97,13 +95,17 @@ void main() {
       expect(SynapseTheme.dark.extensions, hasLength(1));
     });
 
-    test('a bare scheme derives the same tier as the light theme', () {
-      final bare = ColorScheme.fromSeed(seedColor: synapseSeed);
-      expect(
-        SynapseColors.of(bare),
-        SynapseColors.of(SynapseTheme.lightScheme),
-      );
-    });
+    test(
+      'a bare scheme derives a tier from that scheme, not from the theme',
+      () {
+        final bare = ColorScheme.fromSeed(seedColor: synapseSeed);
+        final derived = SynapseColors.of(bare);
+        expect(derived.canvas, bare.surface);
+        expect(derived.primary, bare.primary);
+        expect(derived.onSurfaceVariant, bare.onSurfaceVariant);
+        expect(derived, isNot(SynapseColors.of(SynapseTheme.lightScheme)));
+      },
+    );
   });
 
   group('reading the tier from a context', () {
@@ -125,11 +127,10 @@ void main() {
 
     testWidgets('derives one when a theme carries no tier', (tester) async {
       late SynapseColors read;
+      final bareScheme = ColorScheme.fromSeed(seedColor: synapseSeed);
       await tester.pumpWidget(
         MaterialApp(
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: synapseSeed),
-          ),
+          theme: ThemeData(colorScheme: bareScheme),
           home: Builder(
             builder: (context) {
               read = context.synapseColors;
@@ -138,7 +139,9 @@ void main() {
           ),
         ),
       );
-      expect(read, SynapseColors.light());
+
+      expect(read.canvas, bareScheme.surface);
+      expect(read, isNot(SynapseColors.light()));
     });
   });
 
@@ -223,6 +226,7 @@ void main() {
           'toolbarHeight': 56,
           'toolbarKey': 48,
 
+          'readingWidth': 720,
           'fieldSm': 160,
 
           'imageMax': 480,
@@ -277,7 +281,7 @@ void main() {
     });
 
     test('the state layers are opacity over a base colour, never a fill', () {
-      const base = Color(0xFF3A5BA0);
+      const base = SynapsePaletteLight.primary;
       expect(SynapseStateLayers.hover, lessThan(SynapseStateLayers.focus));
       expect(SynapseStateLayers.focus, lessThan(SynapseStateLayers.pressed));
       for (final opacity in [

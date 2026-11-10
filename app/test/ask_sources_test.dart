@@ -33,7 +33,41 @@ Citation citation(int marker, String chunkId, String noteId, {int start = 0}) =>
       end: start + 10,
     );
 
+RetrievedPassage ranked({int? keywordRank, int? vectorRank}) =>
+    RetrievedPassage(
+      chunkId: 'chunk',
+      noteId: 'house',
+      text: 'Passage.',
+      start: 0,
+      end: 8,
+      score: 0.5,
+      keywordRank: keywordRank,
+      vectorRank: vectorRank,
+    );
+
 void main() {
+  group('the source caption', () {
+    test('says which half of retrieval found it, in search\'s own words', () {
+      expect(
+        AskSource(passage: ranked(keywordRank: 1)).matchLabel,
+        'Matched by keywords',
+      );
+      expect(
+        AskSource(passage: ranked(vectorRank: 2)).matchLabel,
+        'Matched by meaning',
+      );
+      expect(
+        AskSource(passage: ranked(keywordRank: 1, vectorRank: 3)).matchLabel,
+        'Matched by both',
+      );
+
+      expect(
+        AskSource(passage: ranked(keywordRank: 1)).toAnswerSource().subtitle,
+        'Matched by keywords',
+      );
+    });
+  });
+
   final saved = DateTime(2026, 10, 12);
   final notes = [
     note('house', 'House access details', saved, paper: 'pink'),
