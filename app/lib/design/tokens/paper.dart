@@ -4,7 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart'
-    show Color, Offset, Path, PathOperation, Radius, RRect, Size;
+    show Color, Offset, Path, PathOperation, Radius, RRect, Size, TextDirection;
 
 import 'color_tokens.dart';
 
@@ -33,13 +33,22 @@ abstract final class SynapsePaper {
     return leg < fit ? leg : fit;
   }
 
-  static Offset restingTravel(Size size) {
+  static Offset restingTravel(
+    Size size, {
+    TextDirection textDirection = TextDirection.ltr,
+  }) {
     final leg = restingLeg(size);
-    return Offset(-leg, leg);
+    return textDirection == TextDirection.rtl
+        ? Offset(leg, leg)
+        : Offset(-leg, leg);
   }
 
-  static Offset restingCorner(Size size) =>
-      Offset(size.width, 0) + restingTravel(size);
+  static Offset restingCorner(
+    Size size, {
+    TextDirection textDirection = TextDirection.ltr,
+  }) =>
+      _anchor(size, textDirection) +
+      restingTravel(size, textDirection: textDirection);
 
   static const double backLift = 0.06;
 
@@ -65,33 +74,59 @@ abstract final class SynapsePaper {
 
 @immutable
 final class PaperFold {
-  PaperFold({required this.size, required Offset foldedCorner})
-    : foldedCorner = _clampFoldedCorner(foldedCorner, size);
+  PaperFold({
+    required this.size,
+    required Offset foldedCorner,
+    this.textDirection = TextDirection.ltr,
+  }) : foldedCorner = _clampFoldedCorner(foldedCorner, size, textDirection);
 
-  factory PaperFold.resting(Size size) =>
-      PaperFold(size: size, foldedCorner: SynapsePaper.restingCorner(size));
+  factory PaperFold.resting(
+    Size size, {
+    TextDirection textDirection = TextDirection.ltr,
+  }) => PaperFold(
+    size: size,
+    foldedCorner: SynapsePaper.restingCorner(
+      size,
+      textDirection: textDirection,
+    ),
+    textDirection: textDirection,
+  );
 
   factory PaperFold.forTravel({
     required Size size,
     required Offset travel,
     Offset? foldedCorner,
+    TextDirection textDirection = TextDirection.ltr,
   }) {
-    final from = foldedCorner ?? SynapsePaper.restingCorner(size);
-    return PaperFold(size: size, foldedCorner: from + travel);
+    final from =
+        foldedCorner ??
+        SynapsePaper.restingCorner(size, textDirection: textDirection);
+    return PaperFold(
+      size: size,
+      foldedCorner: from + travel,
+      textDirection: textDirection,
+    );
   }
 
   final Size size;
 
+  final TextDirection textDirection;
+
   final Offset foldedCorner;
 
-  Offset get corner => Offset(size.width, 0);
+  Offset get corner => _anchor(size, textDirection);
+
+  Offset get farCorner => _farCorner(size, textDirection);
 
   Offset get travel => foldedCorner - corner;
 
   Offset get midpoint => corner + travel / 2;
 
   bool get isResting =>
-      (foldedCorner - SynapsePaper.restingCorner(size)).distance <= 1e-9;
+      (foldedCorner -
+              SynapsePaper.restingCorner(size, textDirection: textDirection))
+          .distance <=
+      1e-9;
 
   List<Offset> get removedRegion => _clipToHalfPlane(_cardCorners());
 
@@ -136,7 +171,7 @@ final class PaperFold {
   bool get isAttached => _onCard(crease.from) && _onCard(crease.to);
 
   bool get isSimple =>
-      travel.dx < 0 &&
+      travel.dx * (textDirection == TextDirection.rtl ? 1 : -1) > 0 &&
       travel.dy > 0 &&
       foldArea > 0 &&
       removedRegion.length >= 3;
@@ -251,24 +286,35 @@ final class PaperFold {
     return result;
   }
 
-  static Offset _clampFoldedCorner(Offset foldedCorner, Size size) {
-    final anchor = Offset(size.width, 0);
+  static Offset _clampFoldedCorner(
+    Offset foldedCorner,
+    Size size,
+    TextDirection textDirection,
+  ) {
+    final anchor = _anchor(size, textDirection);
     final leg = SynapsePaper.restingLeg(size);
-    if (leg <= 0 || size.isEmpty) return SynapsePaper.restingCorner(size);
+    if (leg <= 0 || size.isEmpty) {
+      return SynapsePaper.restingCorner(size, textDirection: textDirection);
+    }
 
     final halfLeg = leg / 2;
     final raw = (foldedCorner - anchor) / 2;
     var offset = Offset(
-      raw.dx < -halfLeg ? raw.dx : -halfLeg,
+      textDirection == TextDirection.rtl
+          ? (raw.dx > halfLeg ? raw.dx : halfLeg)
+          : (raw.dx < -halfLeg ? raw.dx : -halfLeg),
       raw.dy > halfLeg ? raw.dy : halfLeg,
     );
 
-    final restingOffset = SynapsePaper.restingTravel(size) / 2;
+    final restingOffset =
+        SynapsePaper.restingTravel(size, textDirection: textDirection) / 2;
     final drag = offset - restingOffset;
     final reach = drag.distance;
-    if (reach == 0) return SynapsePaper.restingCorner(size);
+    if (reach == 0) {
+      return SynapsePaper.restingCorner(size, textDirection: textDirection);
+    }
 
-    final far = Offset(0, size.height);
+    final far = _farCorner(size, textDirection);
     final centre = (anchor + far) / 2;
     final radius = (far - anchor).distance / 2;
     final fromCentre = anchor + restingOffset - centre;
@@ -283,6 +329,14 @@ final class PaperFold {
     return anchor + offset * 2;
   }
 }
+
+Offset _anchor(Size size, TextDirection textDirection) =>
+    textDirection == TextDirection.rtl ? Offset.zero : Offset(size.width, 0);
+
+Offset _farCorner(Size size, TextDirection textDirection) =>
+    textDirection == TextDirection.rtl
+    ? Offset(size.width, size.height)
+    : Offset(0, size.height);
 
 final double _root2 = math.sqrt(2);
 

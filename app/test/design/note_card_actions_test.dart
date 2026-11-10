@@ -69,6 +69,7 @@ Offset circleCentre(WidgetTester tester, NoteCardAction action) {
   return NoteCardActionsLayout(
     width: sheet.width,
     actions: NoteCardAction.values,
+    textDirection: TextDirection.ltr,
   ).circleOf(action).center;
 }
 
@@ -180,6 +181,7 @@ void main() {
         final layout = NoteCardActionsLayout(
           width: cardWidth,
           actions: NoteCardAction.values,
+          textDirection: TextDirection.ltr,
         );
         final remove = layout.circleOf(NoteCardAction.delete);
         final send = layout.circleOf(NoteCardAction.share);
@@ -213,6 +215,7 @@ void main() {
       final layout = NoteCardActionsLayout(
         width: cardWidth,
         actions: NoteCardAction.values,
+        textDirection: TextDirection.ltr,
       );
       final remove = layout.circleOf(NoteCardAction.delete);
       final send = layout.circleOf(NoteCardAction.share);
@@ -255,6 +258,7 @@ void main() {
       final layout = NoteCardActionsLayout(
         width: cardWidth,
         actions: NoteCardAction.values,
+        textDirection: TextDirection.ltr,
       );
       final send = layout.circleOf(NoteCardAction.share);
 
@@ -266,6 +270,7 @@ void main() {
       final layout = NoteCardActionsLayout(
         width: cardWidth,
         actions: NoteCardAction.values,
+        textDirection: TextDirection.ltr,
       );
       final remove = layout.circleOf(NoteCardAction.delete);
       final send = layout.circleOf(NoteCardAction.share);
@@ -435,6 +440,7 @@ void main() {
         NoteCardActionsLayout(
           width: sheetRect(tester).width,
           actions: NoteCardAction.values,
+          textDirection: TextDirection.ltr,
         ).circleOf(action);
 
     testWidgets('crossing the card lights nothing, and the fold still tracks', (

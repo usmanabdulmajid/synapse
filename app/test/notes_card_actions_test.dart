@@ -56,6 +56,7 @@ Future<void> dragCardOnto(
   final layout = NoteCardActionsLayout(
     width: sheet.width,
     actions: NoteCardAction.values,
+    textDirection: TextDirection.ltr,
   );
   final circle = layout.circleOf(action);
 

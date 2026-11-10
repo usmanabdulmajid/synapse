@@ -49,7 +49,11 @@ const Key noteCardActionStripKey = Key('note-card-action-strip');
 
 @immutable
 final class NoteCardActionsLayout {
-  const NoteCardActionsLayout({required this.width, required this.actions});
+  const NoteCardActionsLayout({
+    required this.width,
+    required this.actions,
+    required this.textDirection,
+  });
 
   static const int slots = 3;
 
@@ -60,6 +64,8 @@ final class NoteCardActionsLayout {
   static const double hysteresis = SynapseSpacing.xs;
 
   final double width;
+
+  final TextDirection textDirection;
 
   final List<NoteCardAction> actions;
 
@@ -78,12 +84,12 @@ final class NoteCardActionsLayout {
 
   Rect circleOf(NoteCardAction action) {
     final index = actions.indexOf(action);
-    return Rect.fromLTWH(
-      inset + index * (diameter + _spacingBetween),
-      0,
-      diameter,
-      diameter,
-    );
+    final fromStart = inset + index * (diameter + _spacingBetween);
+    final left = switch (textDirection) {
+      TextDirection.rtl => width - fromStart - diameter,
+      TextDirection.ltr => fromStart,
+    };
+    return Rect.fromLTWH(left, 0, diameter, diameter);
   }
 
   NoteCardAction? targetAt(Offset pointer, {NoteCardAction? current}) {
@@ -118,6 +124,7 @@ class NoteCardActionStrip extends StatelessWidget {
         final layout = NoteCardActionsLayout(
           width: constraints.maxWidth,
           actions: actions,
+          textDirection: Directionality.of(context),
         );
         return Padding(
           key: noteCardActionStripKey,

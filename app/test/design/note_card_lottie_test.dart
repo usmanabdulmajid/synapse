@@ -34,6 +34,7 @@ Offset circleCentre(WidgetTester tester, NoteCardAction action) =>
     NoteCardActionsLayout(
       width: sheetRect(tester).width,
       actions: NoteCardAction.values,
+      textDirection: TextDirection.ltr,
     ).circleOf(action).center;
 
 Offset pointerFor(WidgetTester tester, NoteCardAction action) {

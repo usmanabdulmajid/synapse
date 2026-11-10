@@ -147,11 +147,14 @@ class _NoteCardState extends State<NoteCard>
 
   bool get _revealed => _dragging && _actions.isNotEmpty;
 
-  PaperFold get _geometry {
+  PaperFold _geometryFor(TextDirection textDirection) {
     final size = _size.isEmpty ? const Size(1, 1) : _size;
     return PaperFold(
       size: size,
-      foldedCorner: _foldedCorner ?? SynapsePaper.restingCorner(size),
+      foldedCorner:
+          _foldedCorner ??
+          SynapsePaper.restingCorner(size, textDirection: textDirection),
+      textDirection: textDirection,
     );
   }
 
@@ -190,7 +193,8 @@ class _NoteCardState extends State<NoteCard>
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
 
-    final geometry = _geometry;
+    final textDirection = Directionality.of(context);
+    final geometry = _geometryFor(textDirection);
 
     final tone = widget.paper;
     final paperColor = tone?.paper ?? colors.surface;
@@ -296,7 +300,10 @@ class _NoteCardState extends State<NoteCard>
                         radius: const Radius.circular(SynapseRadius.lg),
                       ),
                       child: ClipPath(
-                        clipper: NoteCardPaperClipper(_foldedCorner),
+                        clipper: NoteCardPaperClipper(
+                          _foldedCorner,
+                          textDirection: textDirection,
+                        ),
 
                         child: preview == null
                             ? ConstrainedBox(
@@ -351,24 +358,29 @@ class _NoteCardState extends State<NoteCard>
     );
   }
 
-  bool _isOnFold(Offset point) {
+  bool _isOnFold(Offset point, TextDirection textDirection) {
     final leg = SynapsePaper.restingLeg(_size);
-    return point.dx >= _size.width - leg && point.dy <= leg;
+    return textDirection == TextDirection.rtl
+        ? point.dx <= leg && point.dy <= leg
+        : point.dx >= _size.width - leg && point.dy <= leg;
   }
 
   void _arm(LongPressStartDetails details) {
     if (!mounted || _size.isEmpty) return;
+    final textDirection = Directionality.of(context);
 
     _dispatched = false;
     _dragStart = details.localPosition;
     _foldReset.stop();
     _resetFrom = null;
-    _foldedCornerAtStart = _foldedCorner ?? SynapsePaper.restingCorner(_size);
+    _foldedCornerAtStart =
+        _foldedCorner ??
+        SynapsePaper.restingCorner(_size, textDirection: textDirection);
     _armed = true;
     _movedBeyondArm = false;
 
     final recognized = widget.onLongPressRecognized;
-    final onFold = _isOnFold(details.localPosition);
+    final onFold = _isOnFold(details.localPosition, textDirection);
     _selectionPress = recognized != null && !onFold;
     _recognizedLongPress = _selectionPress;
     if (_selectionPress) {
@@ -390,6 +402,7 @@ class _NoteCardState extends State<NoteCard>
       size: _size,
       travel: travel,
       foldedCorner: _foldedCornerAtStart,
+      textDirection: Directionality.of(context),
     ).foldedCorner;
     final target = _targetAt(pointer);
     if (next == _foldedCorner && target == _active) return;
@@ -403,7 +416,11 @@ class _NoteCardState extends State<NoteCard>
   NoteCardAction? _targetAt(Offset pointer) {
     final actions = _actions;
     if (actions.isEmpty) return null;
-    return NoteCardActionsLayout(width: _size.width, actions: actions).targetAt(
+    return NoteCardActionsLayout(
+      width: _size.width,
+      actions: actions,
+      textDirection: Directionality.of(context),
+    ).targetAt(
       pointer - Offset(0, _size.height + SynapseSpacing.sm),
       current: _active,
     );
@@ -450,7 +467,10 @@ class _NoteCardState extends State<NoteCard>
     final from = _foldedCorner;
     _foldedCornerAtStart = null;
     if (from == null) return;
-    final resting = SynapsePaper.restingCorner(_size);
+    final resting = SynapsePaper.restingCorner(
+      _size,
+      textDirection: Directionality.of(context),
+    );
     if ((from - resting).distance <= 1e-9) {
       setState(() => _foldedCorner = null);
       return;
@@ -611,19 +631,28 @@ class _NotePreviewContent extends StatelessWidget {
 }
 
 class NoteCardPaperClipper extends CustomClipper<Path> {
-  const NoteCardPaperClipper(this.foldedCorner);
+  const NoteCardPaperClipper(
+    this.foldedCorner, {
+    this.textDirection = TextDirection.ltr,
+  });
 
   final Offset? foldedCorner;
+
+  final TextDirection textDirection;
 
   @override
   Path getClip(Size size) => PaperFold(
     size: size,
-    foldedCorner: foldedCorner ?? SynapsePaper.restingCorner(size),
+    foldedCorner:
+        foldedCorner ??
+        SynapsePaper.restingCorner(size, textDirection: textDirection),
+    textDirection: textDirection,
   ).bodyPath(const Radius.circular(SynapseRadius.lg));
 
   @override
   bool shouldReclip(NoteCardPaperClipper oldClipper) =>
-      oldClipper.foldedCorner != foldedCorner;
+      oldClipper.foldedCorner != foldedCorner ||
+      oldClipper.textDirection != textDirection;
 }
 
 class NoteCardPaperPainter extends CustomPainter {
@@ -702,6 +731,7 @@ class NoteCardPaperPainter extends CustomPainter {
   bool shouldRepaint(NoteCardPaperPainter oldDelegate) =>
       oldDelegate.geometry.foldedCorner != geometry.foldedCorner ||
       oldDelegate.geometry.size != geometry.size ||
+      oldDelegate.geometry.textDirection != geometry.textDirection ||
       oldDelegate.paper != paper ||
       oldDelegate.back != back ||
       oldDelegate.crease != crease ||
@@ -736,6 +766,7 @@ class _FoldOverlayPainter extends CustomPainter {
   bool shouldRepaint(_FoldOverlayPainter oldDelegate) =>
       oldDelegate.geometry.foldedCorner != geometry.foldedCorner ||
       oldDelegate.geometry.size != geometry.size ||
+      oldDelegate.geometry.textDirection != geometry.textDirection ||
       oldDelegate.back != back ||
       oldDelegate.radius != radius;
 }

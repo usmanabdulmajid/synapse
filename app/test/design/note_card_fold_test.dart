@@ -665,6 +665,7 @@ void main() {
     final layout = NoteCardActionsLayout(
       width: sheet.width,
       actions: const [NoteCardAction.delete, NoteCardAction.share],
+      textDirection: TextDirection.ltr,
     );
 
     final circle = layout.circleOf(NoteCardAction.delete);
