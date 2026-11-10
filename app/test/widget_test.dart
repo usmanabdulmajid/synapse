@@ -105,6 +105,9 @@ void main() {
           )
           .first,
     );
+
+    await tester.ensureVisible(advanced);
+    await tester.pumpAndSettle();
     await tester.tap(advanced);
     await tester.pumpAndSettle();
     expect(find.text('Load sample notes'), findsOneWidget);

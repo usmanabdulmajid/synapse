@@ -8,9 +8,10 @@ import 'package:synapse_core/synapse_core.dart';
 import 'package:auto_route/auto_route.dart';
 
 import '../../app/app_router.gr.dart';
-
 import '../../app/destinations.dart';
 import '../../design/design.dart';
+import '../../l10n/failure_text.dart';
+import '../../l10n/l10n.dart';
 import '../match_label.dart';
 import '../../domain/entities.dart';
 import '../../domain/library.dart';
@@ -172,9 +173,12 @@ class _ScopeRow extends ConsumerWidget {
     final tags = ref.watch(allTagsProvider).value ?? const <Tag>[];
 
     final options = <ScopeOption<SearchScope>>[
-      const ScopeOption(label: 'All notes', scope: SearchScope.all),
+      ScopeOption(label: context.l10n.notesAllNotes, scope: SearchScope.all),
       for (final tag in tags)
-        ScopeOption(label: '#${tag.name}', scope: SearchScope.tag(tag.name)),
+        ScopeOption(
+          label: context.l10n.notesTagScopeLabel(tag.name),
+          scope: SearchScope.tag(tag.name),
+        ),
     ];
 
     final selected = options.firstWhere(
@@ -200,13 +204,11 @@ class _SampleNotesBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialBanner(
-      content: Text(
-        'Loaded $count sample notes so there is something to search. They are '
-        'ordinary notes — edit or delete them freely, or clear them from '
-        'Settings.',
-      ),
+      content: Text(context.l10n.notesSampleLoaded(count)),
       leading: const Icon(LucideIcons.flask_conical),
-      actions: [TextButton(onPressed: onDismiss, child: const Text('Got it'))],
+      actions: [
+        TextButton(onPressed: onDismiss, child: Text(context.l10n.notesGot)),
+      ],
     );
   }
 }
@@ -238,10 +240,10 @@ class _LibraryHeader extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('Your library', style: quiet),
+              Text(context.l10n.notesLibraryTitle, style: quiet),
               const Spacer(),
               if (count case final count?)
-                Text(count == 1 ? '1 note' : '$count notes', style: quiet),
+                Text(context.l10n.notesLibraryCount(count), style: quiet),
             ],
           ),
           const SizedBox(height: SynapseSpacing.sm),
@@ -251,11 +253,11 @@ class _LibraryHeader extends StatelessWidget {
 
             container: true,
             button: true,
-            label: 'Search your notes',
+            label: context.l10n.notesSearchLabel,
             onTap: onSearch,
 
             child: Tooltip(
-              message: 'Search',
+              message: context.l10n.notesSearchAction,
               child: InkWell(
                 onTap: onSearch,
                 borderRadius: BorderRadius.circular(SynapseRadius.md),
@@ -272,7 +274,7 @@ class _LibraryHeader extends StatelessWidget {
                       ),
                       const SizedBox(width: SynapseSpacing.md),
                       Text(
-                        'Search your notes',
+                        context.l10n.notesSearchLabel,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colors.onSurfaceVariant,
                         ),
@@ -320,13 +322,13 @@ class _SearchField extends StatelessWidget {
         ),
 
         child: Semantics(
-          label: 'Search your notes',
+          label: context.l10n.notesSearchLabel,
           textField: true,
           child: TextField(
             controller: controller,
             autofocus: true,
             decoration: InputDecoration(
-              hintText: 'Search your notes',
+              hintText: context.l10n.notesSearchLabel,
               hintStyle: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: colors.onSurfaceVariant),
               prefixIcon: Icon(
@@ -335,7 +337,7 @@ class _SearchField extends StatelessWidget {
               ),
               suffixIcon: IconButton(
                 icon: const Icon(LucideIcons.x),
-                tooltip: 'Close search',
+                tooltip: context.l10n.notesCloseSearch,
                 onPressed: onClose,
               ),
               border: InputBorder.none,
@@ -358,7 +360,9 @@ class _NotesBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (notes.hasError) return _ErrorState(message: '${notes.error}');
+    if (notes.hasError) {
+      return _ErrorState(message: errorMessage(context.l10n, notes.error));
+    }
 
     return _NoteList(notes: notes.value);
   }
@@ -393,14 +397,10 @@ class _NoteList extends ConsumerWidget {
           child: notes == null
               ? const Center(child: CircularProgressIndicator())
               : notes.isEmpty
-              ? const _EmptyState(
+              ? _EmptyState(
                   icon: LucideIcons.file_plus,
-                  title: 'No notes yet',
-                  message:
-                      'Write your first note. It stays on this device and is '
-                      'indexed here, so you can search it by word or by meaning '
-                      '— and ask questions about it, with links to the passages '
-                      'an answer used.',
+                  title: context.l10n.notesNoNotesYet,
+                  message: context.l10n.notesEmptyBody,
                 )
               : ListView.builder(
                   padding: noteListPadding(context),
@@ -415,7 +415,9 @@ class _NoteList extends ConsumerWidget {
                       preview: NotePreview.of(note.body),
                       paper: tone,
                       semanticsHint: selection.isActive
-                          ? (selected ? 'Deselect note' : 'Select note')
+                          ? (selected
+                                ? context.l10n.notesDeselectNote
+                                : context.l10n.notesSelectNote)
                           : null,
 
                       onTap: selection.isActive
@@ -465,7 +467,7 @@ class _SearchResults extends ConsumerWidget {
 
     if (search.hasError) {
       return _ErrorState(
-        message: '${search.error}',
+        message: errorMessage(context.l10n, search.error),
         onRetry: () => ref.read(searchProvider.notifier).rerun(),
       );
     }
@@ -489,21 +491,17 @@ class _SearchResults extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
     if (answering && results.isUnsearched) {
-      return const _EmptyState(
+      return _EmptyState(
         icon: LucideIcons.search,
-        title: 'Search your notes',
-        message:
-            'Type a word or a phrase. Results are ranked by relevance and '
-            'open the note they came from.',
+        title: context.l10n.notesSearchLabel,
+        message: context.l10n.notesSearchEmptyBody,
       );
     }
     if (answering && ranked.isEmpty) {
       return _EmptyState(
         icon: LucideIcons.search_x,
-        title: 'No matches',
-        message:
-            'Nothing in your notes matches “${results.query}”. Try different '
-            'words, or a phrase you remember writing.',
+        title: context.l10n.notesNoMatches,
+        message: context.l10n.notesNoMatchesBody(results.query),
       );
     }
 
@@ -543,9 +541,11 @@ class _SearchResults extends ConsumerWidget {
                   ],
                 ),
 
-          caption: hit == null ? null : matchLabelFor(hit),
+          caption: hit == null ? null : matchLabelFor(context.l10n, hit),
           semanticsHint: selection.isActive
-              ? (selected ? 'Deselect note' : 'Select note')
+              ? (selected
+                    ? context.l10n.notesDeselectNote
+                    : context.l10n.notesSelectNote)
               : null,
 
           onTap: selection.isActive
@@ -607,10 +607,7 @@ class _PendingIndexBanner extends ConsumerWidget {
       data: (count) {
         if (count == 0) return const SizedBox.shrink();
         return MaterialBanner(
-          content: Text(
-            '$count passage${count == 1 ? '' : 's'} still to be indexed. '
-            'They are searchable by keyword now.',
-          ),
+          content: Text(context.l10n.notesPendingIndex(count)),
           actions: const [SizedBox.shrink()],
         );
       },
@@ -649,11 +646,14 @@ class _ErrorState extends StatelessWidget {
   Widget build(BuildContext context) {
     return _EmptyState(
       icon: LucideIcons.circle_alert,
-      title: 'Something went wrong',
+      title: context.l10n.notesSomethingWentWrong,
       message: message,
       action: onRetry == null
           ? null
-          : TextButton(onPressed: onRetry, child: const Text('Try again')),
+          : TextButton(
+              onPressed: onRetry,
+              child: Text(context.l10n.actionRetry),
+            ),
     );
   }
 }

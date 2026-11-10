@@ -32,6 +32,7 @@ import 'notes_flow_test.dart'
         settleSave;
 import 'support/note_body.dart';
 import 'support/test_harness.dart';
+import 'support/strings.dart';
 
 Future<void> _seedPaperNote(
   AppDatabase database, {
@@ -229,7 +230,7 @@ void main() {
 
       for (final tone in SynapsePaperPalette.tones) {
         final data = tester.getSemantics(_swatch(tone)).getSemanticsData();
-        expect(data.label, noteColorLabel(tone));
+        expect(data.label, noteColorLabel(englishStrings, tone));
         expect(
           data.flagsCollection.isSelected,
           tone == SynapsePaperTone.neutral ? Tristate.isTrue : Tristate.isFalse,

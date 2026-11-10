@@ -1,19 +1,20 @@
 library;
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:auto_route/auto_route.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import '../../app/app_router.gr.dart';
-
 import '../../design/design.dart';
 import '../../domain/entities.dart';
+import '../../l10n/failure_text.dart';
+import '../../l10n/l10n.dart';
 import 'note_actions.dart';
 import 'notes_providers.dart';
 import 'related_notes_providers.dart';
 
-const String nearDuplicateLabel = 'Nearly the same as this note';
+String nearDuplicateLabel(AppLocalizations l10n) => l10n.notebookNearlySameNote;
 
 @immutable
 final class RelatedCardItem {
@@ -45,7 +46,7 @@ class RelatedNotesRegion extends ConsumerWidget {
       return Padding(
         padding: relatedNotesPadding,
         child: InlineNotice(
-          message: '${related.error}',
+          message: errorMessage(context.l10n, related.error),
           tone: NoticeTone.error,
         ),
       );
@@ -54,9 +55,9 @@ class RelatedNotesRegion extends ConsumerWidget {
     final entries = related.value;
 
     if (entries == null || notes == null) {
-      return const Padding(
+      return Padding(
         padding: relatedNotesPadding,
-        child: InlineNotice(message: 'Looking for related notes…'),
+        child: InlineNotice(message: context.l10n.notebookLookingForRelated),
       );
     }
 
@@ -68,11 +69,9 @@ class RelatedNotesRegion extends ConsumerWidget {
     ];
 
     if (items.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: relatedNotesPadding,
-        child: InlineNotice(
-          message: 'Nothing else in your notebook is close to this note yet.',
-        ),
+        child: InlineNotice(message: context.l10n.notebookNoRelatedYet),
       );
     }
 
@@ -88,7 +87,7 @@ class RelatedNotesRegion extends ConsumerWidget {
     return NoteCard(
       title: note.displayTitle,
 
-      caption: item.isNearDuplicate ? nearDuplicateLabel : null,
+      caption: item.isNearDuplicate ? nearDuplicateLabel(context.l10n) : null,
 
       preview: NotePreview.of(note.body),
       paper: SynapsePaperTone.byId(note.paper),

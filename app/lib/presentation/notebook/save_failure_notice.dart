@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../design/design.dart';
 
 const Key saveFailureNotice = Key('save-failure-notice');
@@ -47,9 +48,7 @@ class SaveFailureBanner extends ConsumerWidget {
         tone: NoticeTone.error,
         icon: LucideIcons.circle_alert,
 
-        message:
-            'A note could not be saved, so your last edit is only on the note '
-            'itself. Open it and try again.',
+        message: context.l10n.notebookSaveFailedBody,
       ),
     );
   }

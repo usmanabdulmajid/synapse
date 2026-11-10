@@ -19,6 +19,7 @@ import 'support/fake_image_picker.dart';
 import 'support/image_bytes.dart';
 import 'support/note_body.dart';
 import 'support/test_harness.dart';
+import 'support/strings.dart';
 
 Widget scoped(Widget child, AppDatabase database) => ProviderScope(
   overrides: [
@@ -259,7 +260,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(
-        find.text(inlineImageMissingMessage),
+        find.text(englishStrings.editorImageUnavailable),
         findsOneWidget,
         reason:
             'a marker with no attachment names the absence — not nothing, '

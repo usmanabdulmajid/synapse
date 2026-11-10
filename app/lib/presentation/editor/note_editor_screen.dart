@@ -10,12 +10,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:auto_route/auto_route.dart';
 
 import '../../app/app_router.gr.dart';
-
 import '../../app/back.dart';
 import '../../app/destinations.dart';
 import '../../core/note_body_projection.dart';
 import '../../core/failure.dart';
 import '../../design/design.dart';
+import '../../l10n/failure_text.dart';
+import '../../l10n/l10n.dart';
 import '../../domain/attachments.dart' show AttachmentOutcome;
 import '../../domain/entities.dart';
 import '../../domain/repositories.dart' show NoteRepository;
@@ -64,12 +65,12 @@ class NothingToSave implements SaveOutcome {
   const NothingToSave();
 }
 
-String saveStatusMessage(SaveOutcome outcome) => switch (outcome) {
-  NoteSaved() => 'Saved to your notebook.',
-  NoteSaveFailed() =>
-    'Your note could not be saved. Your text is still here — try again.',
-  NothingToSave() => '',
-};
+String saveStatusMessage(AppLocalizations l10n, SaveOutcome outcome) =>
+    switch (outcome) {
+      NoteSaved() => l10n.editorSavedNotebook,
+      NoteSaveFailed() => l10n.editorNoteCouldSavedTextStillHere,
+      NothingToSave() => '',
+    };
 
 bool saveStatusIsSuccess(SaveOutcome outcome) => outcome is NoteSaved;
 
@@ -217,7 +218,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       return;
     }
     if (result.failureOrNull case final failure?) {
-      _fail(failure.userMessage);
+      _fail(failureMessage(context.l10n, failure));
       return;
     }
     final note = result.valueOrNull;
@@ -384,7 +385,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         .read(noteRepositoryProvider)
         .saveNote(updated);
     if (result.failureOrNull case final failure?) {
-      return SaveOutcome.failed(failure.userMessage);
+      return SaveOutcome.failed(failure.toString());
     }
     _note = updated;
 
@@ -456,7 +457,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       current?.revealSelection(selection);
     }
 
-    setState(() => _inlineImageFailure = outcome.failure?.userMessage ?? '');
+    setState(
+      () => _inlineImageFailure = switch (outcome.failure) {
+        final failure? => failureMessage(context.l10n, failure),
+        null => '',
+      },
+    );
   }
 
   @override
@@ -482,7 +488,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               height: SynapseSizing.tapTargetMin,
               child: IconButton(
                 icon: const Icon(LucideIcons.arrow_left),
-                tooltip: 'Close note',
+                tooltip: context.l10n.editorCloseNote,
                 onPressed: _saveAndClose,
               ),
             ),
@@ -496,19 +502,23 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                 child: PopupMenuButton<_NoteMenuAction>(
                   icon: const Icon(LucideIcons.ellipsis_vertical),
 
-                  tooltip: 'More note actions',
+                  tooltip: context.l10n.editorMoreNoteActions,
                   onSelected: _onMenuAction,
                   itemBuilder: (context) => [
                     PopupMenuItem(
                       value: _reading
                           ? _NoteMenuAction.edit
                           : _NoteMenuAction.read,
-                      child: Text(_reading ? 'Edit note' : 'Read note'),
+                      child: Text(
+                        _reading
+                            ? context.l10n.editorEditNote
+                            : context.l10n.editorReadNote,
+                      ),
                     ),
 
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: _NoteMenuAction.delete,
-                      child: Text('Delete note'),
+                      child: Text(context.l10n.editorDeleteNote),
                     ),
                   ],
                 ),
@@ -521,15 +531,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           ),
           _LoadState.missing => _EditorMessage(
             icon: LucideIcons.search_x,
-            title: 'Note not found',
-            message:
-                'This note is not in your notebook. It may have been deleted, or '
-                'the link may be out of date.',
+            title: context.l10n.editorNoteNotFound,
+            message: context.l10n.editorNoteNotFoundBody,
             ink: tone.ink,
           ),
           _LoadState.failed => _EditorMessage(
             icon: LucideIcons.circle_alert,
-            title: 'Something went wrong',
+            title: context.l10n.editorSomethingWentWrong,
             message: _failureMessage,
             ink: tone.ink,
           ),
@@ -933,8 +941,8 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
                         controller: widget.title,
 
                         decoration: InputDecoration(
-                          hintText: 'Title',
-                          labelText: 'Note title',
+                          hintText: context.l10n.editorTitle,
+                          labelText: context.l10n.editorNoteTitle,
                           hintStyle: TextStyle(color: ink),
                           labelStyle: TextStyle(color: ink),
                           floatingLabelStyle: TextStyle(color: ink),
@@ -948,7 +956,7 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
                 Padding(
                   padding: const EdgeInsets.only(bottom: SynapseSpacing.sm),
                   child: Text(
-                    'Opened at the cited passage.',
+                    context.l10n.editorOpenedAtCitedPassage,
                     style: theme.textTheme.labelSmall?.copyWith(color: ink),
                   ),
                 ),
@@ -978,8 +986,8 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
                           maxLines: null,
                           keyboardType: TextInputType.multiline,
                           decoration: InputDecoration(
-                            hintText: 'Write a note…',
-                            labelText: 'Note body',
+                            hintText: context.l10n.editorWriteNote,
+                            labelText: context.l10n.editorNoteBody,
                             hintStyle: TextStyle(color: ink),
                             labelStyle: TextStyle(color: ink),
                             floatingLabelStyle: TextStyle(color: ink),
@@ -999,7 +1007,10 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
                 ),
               ],
 
-              if (saveStatusMessage(widget.saveNotice ?? const NothingToSave())
+              if (saveStatusMessage(
+                    context.l10n,
+                    widget.saveNotice ?? const NothingToSave(),
+                  )
                   case final message when message.isNotEmpty) ...[
                 const SizedBox(height: SynapseSpacing.sm),
                 InlineNotice(
@@ -1159,7 +1170,7 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
   }
 }
 
-const String _bodyLabel = 'Note body';
+String _bodyLabel(AppLocalizations l10n) => l10n.editorNoteBody;
 
 class _RichBodyEditor extends StatelessWidget {
   const _RichBodyEditor({
@@ -1190,7 +1201,7 @@ class _RichBodyEditor extends StatelessWidget {
 
       container: true,
       explicitChildNodes: true,
-      label: _bodyLabel,
+      label: _bodyLabel(context.l10n),
       textField: true,
 
       onTap: focusNode.requestFocus,
@@ -1209,7 +1220,7 @@ class _RichBodyEditor extends StatelessWidget {
             embedBuilders: [
               InlineImageEmbedBuilder(noteId: noteId, onRemove: onRemoveMarker),
             ],
-            placeholder: 'Write a note…',
+            placeholder: context.l10n.editorWriteNote,
             padding: EdgeInsets.zero,
             customStyles: quill.DefaultStyles(
               paragraph: quill.DefaultTextBlockStyle(
@@ -1260,12 +1271,11 @@ class _EscapingHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialBanner(
-      content: Text(
-        'Markdown is rendered here. To show a marker as text, put a backslash '
-        r'before it (\*), or wrap it in backticks (`*`).',
-      ),
+      content: Text(context.l10n.editorMarkdownHint),
       leading: const Icon(LucideIcons.circle_question_mark),
-      actions: [TextButton(onPressed: onDismiss, child: const Text('Got it'))],
+      actions: [
+        TextButton(onPressed: onDismiss, child: Text(context.l10n.editorGot)),
+      ],
     );
   }
 }
@@ -1307,7 +1317,7 @@ class _TagCount extends StatelessWidget {
   Widget build(BuildContext context) {
     if (count == 0) return const SizedBox.shrink();
     return Text(
-      '$count tag${count == 1 ? '' : 's'}',
+      context.l10n.editorTagCount(count),
       style: Theme.of(context).textTheme.labelSmall?.copyWith(color: ink),
     );
   }
@@ -1333,7 +1343,7 @@ class _SeeRelatedNotesButton extends StatelessWidget {
 
         foregroundColor: ink,
       ),
-      child: const Text('See related notes'),
+      child: Text(context.l10n.editorSeeRelatedNotes),
     );
   }
 }

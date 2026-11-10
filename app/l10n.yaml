@@ -1,0 +1,19 @@
+# How `flutter gen-l10n` builds the app's strings.
+#
+# One ARB file per locale, all in `lib/l10n/`, with English as the template: it
+# is the file that carries the descriptions and the placeholders, so the
+# untranslated keys a new locale must supply are defined in exactly one place.
+#
+# The output is committed, beside the ARB files it comes from, for the same
+# reason `lib/data/app_database.g.dart` is: a fresh clone runs `flutter test`
+# without a code-generation step. `test/l10n_test.dart` regenerates and fails on
+# a diff, which is what stops the committed copy drifting from the ARB it claims
+# to be generated from.
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false
+# Preferred rather than certain: a device set to `pt-BR` reads the Portuguese
+# file without a second one, and `en-GB` reads English.
+preferred-supported-locales: [en]

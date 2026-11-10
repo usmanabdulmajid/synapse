@@ -218,6 +218,25 @@ dependencies:
   # and the save path still writes the Markdown string it always wrote.
   flutter_quill: 11.6.0
 
+  # Localization, and the framework's own answer to it.
+  #
+  # Both are first-party: `flutter_localizations` ships with the SDK and carries
+  # the Material, Cupertino and widget localizations a Material app needs before
+  # any string of its own is translated; `intl` is what `gen-l10n` generates
+  # against and what formats plurals, dates and numbers per locale.
+  #
+  # Chosen over the alternatives rather than by default: the alternative is a
+  # hand-written string table plus a hand-written delegate, which is the same
+  # machine with fewer checks — no plural syntax, no placeholder contract, and no
+  # parity test for free. ARB plus `gen-l10n` keeps one source of truth.
+  #
+  # `any` is deliberate for `intl`: `flutter_localizations` pins it, and a caret
+  # range here would be a second opinion that can only disagree. The lock file is
+  # what fixes it, which is the file a review should read.
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -252,6 +271,10 @@ flutter:
   # state. 7,736 bytes is the price of the framework's own affordances keeping a
   # font to draw with; the numbers are in `README.md`.
   uses-material-design: true
+
+  # `flutter gen-l10n` runs as part of the build, and the output is committed.
+  # `l10n.yaml` says where it comes from and where it goes.
+  generate: true
 
   # The action feedback animations, and the app's **first** `assets:` block:
   # before ticket 0046 every non-code file this app ships was a font or a

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:synapse_core/synapse_core.dart';
 
+import '../../l10n/l10n.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/motion.dart';
 import '../tokens/note_type.dart';
@@ -99,9 +100,11 @@ class NoteCard extends StatefulWidget {
   State<NoteCard> createState() => _NoteCardState();
 }
 
-final Map<NoteCardAction, CustomSemanticsAction> _actionNames = {
+Map<NoteCardAction, CustomSemanticsAction> _actionNames(
+  AppLocalizations l10n,
+) => {
   for (final action in NoteCardAction.values)
-    action: CustomSemanticsAction(label: action.label),
+    action: CustomSemanticsAction(label: action.labelIn(l10n)),
 };
 
 class _NoteCardState extends State<NoteCard>
@@ -236,7 +239,7 @@ class _NoteCardState extends State<NoteCard>
 
     return MergeSemantics(
       child: Semantics(
-        value: _active?.label,
+        value: _active?.labelIn(context.l10n),
         hint: widget.semanticsHint,
 
         onTap: widget.onTap,
@@ -245,7 +248,7 @@ class _NoteCardState extends State<NoteCard>
 
         customSemanticsActions: {
           for (final action in _actions)
-            _actionNames[action]!: () => _run(action),
+            _actionNames(context.l10n)[action]!: () => _run(action),
         },
         child: Padding(
           padding: const EdgeInsets.only(bottom: SynapseSpacing.sm),

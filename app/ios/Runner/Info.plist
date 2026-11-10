@@ -6,6 +6,22 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<!-- The languages the app speaks, so iOS knows to offer it in the per-app
+	     language setting and the store listing. Simplified Chinese is
+	     `zh-Hans`: there is no Traditional file, and declaring `zh` would
+	     claim one. -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>fr</string>
+		<string>es</string>
+		<string>pt</string>
+		<string>de</string>
+		<string>ar</string>
+		<string>sw</string>
+		<string>zh-Hans</string>
+		<string>ja</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Synapse</string>
 	<key>CFBundleExecutable</key>

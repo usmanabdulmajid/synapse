@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import '../design/design.dart';
 import 'back.dart';
 import 'destinations.dart';
-
 import 'app_router.gr.dart';
 
 @AutoRouterConfig()
@@ -23,6 +22,7 @@ class AppRouter extends RootStackRouter {
     AutoRoute(path: '/settings/data', page: NotebookDataRoute.page),
     AutoRoute(path: '/settings/privacy', page: PrivacyStorageRoute.page),
     AutoRoute(path: '/settings/how-it-works', page: HowItWorksRoute.page),
+    AutoRoute(path: '/settings/language', page: LanguageRoute.page),
     AutoRoute(path: '/settings/advanced', page: AdvancedDemoRoute.page),
 
     AutoRoute(

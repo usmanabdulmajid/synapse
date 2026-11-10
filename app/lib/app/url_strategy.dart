@@ -8,8 +8,7 @@ const String appName = 'Synapse';
 
 const String pageTitleSuffix = ' · $appName';
 
-String pageTitleFor(Destination destination) =>
-    '${destination.displayTitle}$pageTitleSuffix';
+String pageTitleFor(String title) => '$title$pageTitleSuffix';
 
 void useShareableUrls() => usePathUrlStrategy();
 

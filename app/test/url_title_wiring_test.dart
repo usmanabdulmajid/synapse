@@ -2,7 +2,9 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:synapse_app/data/secret_store.dart';
 import 'package:synapse_app/domain/entities.dart';
+import 'package:synapse_app/presentation/settings/locale_providers.dart';
 
 import 'support/nav_bar.dart';
 import 'support/test_harness.dart';
@@ -50,6 +52,28 @@ void main() {
     recorder.clear();
     await tapTab(tester, 'Settings');
     expect(recorder.labels.last, 'Settings · Synapse');
+  });
+
+  testWidgets('the tab title is in the reader\'s language', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final store = InMemorySecretStore();
+    await store.write(appLanguageStorageKey, 'fr');
+    final recorder = _TitleRecorder()..start();
+    addTearDown(recorder.stop);
+
+    await pumpApp(
+      tester,
+      database,
+      initialLocation: '/settings',
+      secretStore: store,
+    );
+
+    expect(recorder.labels.last, 'Réglages · Synapse');
+
+    recorder.clear();
+    await tapTab(tester, 'Demander');
+    expect(recorder.labels.last, 'Demander · Synapse');
   });
 
   testWidgets('a note opened over a page names the tab for the note', (

@@ -11,6 +11,7 @@ import 'package:synapse_app/main.dart';
 import 'package:synapse_app/presentation/settings/settings_rows.dart';
 
 import 'support/test_harness.dart';
+import 'support/strings.dart';
 
 Future<void> pumpSettings(
   WidgetTester tester,
@@ -143,7 +144,7 @@ void main() {
       await pumpSettings(tester, database, location: '/settings/advanced');
       await tapRow(tester, 'Load sample notes');
 
-      expect(find.textContaining('already has notes'), findsOneWidget);
+      expect(find.text(englishStrings.errorDemoConflict), findsOneWidget);
 
       final repository = repositoryOf(createTestContainer(database));
       final notes = (await repository.listNotes()).valueOrNull!;
@@ -159,7 +160,7 @@ void main() {
       await tapRow(tester, 'Load sample notes');
 
       expect(find.textContaining('Loaded 7 sample notes'), findsOneWidget);
-      expect(find.textContaining('already has notes'), findsNothing);
+      expect(find.text(englishStrings.errorDemoConflict), findsNothing);
     });
 
     testWidgets('replacing asks before it deletes anything', (tester) async {

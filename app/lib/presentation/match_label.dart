@@ -1,11 +1,13 @@
 library;
 
 import '../domain/entities.dart';
+import '../l10n/l10n.dart';
 
-String matchLabelFor(RetrievedPassage passage) => switch (passage.matchReason) {
-  'keywords' => 'Matched by keywords',
-  'meaning' => 'Matched by meaning',
-  'keywords + meaning' => 'Matched by both',
+String matchLabelFor(AppLocalizations l10n, RetrievedPassage passage) =>
+    switch (passage.matchReason) {
+      'keywords' => l10n.matchByKeywords,
+      'meaning' => l10n.matchByMeaning,
+      'keywords + meaning' => l10n.matchByBoth,
 
-  _ => 'Matched',
-};
+      _ => l10n.matchFallback,
+    };

@@ -12,6 +12,9 @@ import 'package:synapse_core/synapse_core.dart';
 
 import 'support/file_store_fake.dart';
 import 'support/image_bytes.dart';
+
+import 'package:synapse_app/core/failure.dart';
+
 import 'support/test_harness.dart';
 
 void main() {
@@ -166,7 +169,7 @@ void main() {
 
     expect(result.isErr, isTrue);
     expect(
-      result.failureOrNull!.userMessage,
+      (result.failureOrNull! as NotebookTransferFailure).detail,
       'The browser refused the download.',
     );
   });
@@ -241,7 +244,7 @@ void main() {
 
     expect(result.isErr, isTrue);
     expect(
-      result.failureOrNull!.userMessage,
+      (result.failureOrNull! as NotebookTransferFailure).detail,
       contains('not a Synapse notebook export'),
     );
   });

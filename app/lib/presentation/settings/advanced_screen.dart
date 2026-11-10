@@ -1,13 +1,15 @@
 library;
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:auto_route/auto_route.dart';
 
 import '../../app/destinations.dart';
 import '../../design/design.dart';
 import '../../injection.dart';
+import '../../l10n/failure_text.dart';
+import '../../l10n/l10n.dart';
 import '../notebook/notes_providers.dart';
 import 'settings_page.dart';
 import 'settings_rows.dart';
@@ -31,6 +33,7 @@ class _AdvancedDemoScreenState extends ConsumerState<AdvancedDemoScreen> {
     required bool replaceExisting,
     required _SampleAction action,
   }) async {
+    final l10n = context.l10n;
     setState(() {
       _running = action;
       _message = null;
@@ -50,18 +53,19 @@ class _AdvancedDemoScreenState extends ConsumerState<AdvancedDemoScreen> {
         _running = null;
 
         _isError = true;
-        _message =
-            result.failureOrNull?.userMessage ?? 'Could not load samples.';
+        _message = result.failureOrNull == null
+            ? l10n.errorLoadSamples
+            : failureMessage(l10n, result.failureOrNull!);
       });
       return;
     }
     setState(() {
       _running = null;
       _isError = false;
-      _message =
-          'Loaded ${ref.read(demoNotesProvider).noteCount} sample notes and '
-          'indexed ${summary.embedded} passage'
-          '${summary.embedded == 1 ? '' : 's'}. Open the Ask tab.';
+      _message = context.l10n.settingsDemoLoaded(
+        ref.read(demoNotesProvider).noteCount,
+        summary.embedded,
+      );
     });
   }
 
@@ -69,19 +73,16 @@ class _AdvancedDemoScreenState extends ConsumerState<AdvancedDemoScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Replace your notebook?'),
-        content: const Text(
-          'This deletes every note on this device and replaces them with the '
-          'sample notebook. It cannot be undone.',
-        ),
+        title: Text(context.l10n.settingsReplaceNotebook),
+        content: Text(context.l10n.settingsDeletesEveryNoteDeviceReplacesThem),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.settingsCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Replace notes'),
+            child: Text(context.l10n.settingsReplaceNotes),
           ),
         ],
       ),
@@ -96,24 +97,23 @@ class _AdvancedDemoScreenState extends ConsumerState<AdvancedDemoScreen> {
     final colors = context.synapseColors;
 
     return SettingsPage(
-      title: const AdvancedDemoDestination().displayTitle,
+      title: destinationTitle(context.l10n, const AdvancedDemoDestination()),
       children: [
         Text(
-          'Tools for testing and demonstrations. These actions change the '
-          'notebook on this device.',
+          context.l10n.settingsToolsTestingDemonstrationsTheseActionsChange,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: colors.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: SynapseSpacing.xxl),
         SettingsSection(
-          title: 'Sample notes',
-          description: 'A ready-made notebook for trying the app.',
+          title: context.l10n.settingsSampleNotes,
+          description: context.l10n.settingsReadyMadeNotebookTryingApp,
           children: [
             SettingsRow(
               icon: LucideIcons.flask_conical,
-              title: 'Load sample notes',
-              subtitle: 'Adds the samples to an empty notebook.',
+              title: context.l10n.settingsLoadSampleNotes,
+              subtitle: context.l10n.settingsDemoAddsSamples,
               showChevron: false,
               onTap: _running == null
                   ? () => _loadDemo(
@@ -127,8 +127,9 @@ class _AdvancedDemoScreenState extends ConsumerState<AdvancedDemoScreen> {
             ),
             SettingsRow(
               icon: LucideIcons.rotate_ccw,
-              title: 'Replace with sample notes',
-              subtitle: 'Deletes the notes here and loads the samples instead.',
+              title: context.l10n.settingsReplaceSampleNotes,
+              subtitle:
+                  context.l10n.settingsDeletesNotesHereLoadsSamplesInstead,
               tone: SettingsRowTone.destructive,
               showChevron: false,
               onTap: _running == null ? _confirmReplace : null,

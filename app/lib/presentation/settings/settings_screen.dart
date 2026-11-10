@@ -5,7 +5,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:auto_route/auto_route.dart';
 
 import '../../app/app_router.gr.dart';
-
+import '../../l10n/l10n.dart';
 import '../../app/destinations.dart';
 import '../../design/design.dart';
 import 'appearance_switcher.dart';
@@ -32,7 +32,7 @@ class SettingsScreen extends StatelessWidget {
       ),
       children: [
         Text(
-          'Configure your notebook.',
+          context.l10n.settingsConfigureNotebook,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: colors.onSurfaceVariant,
           ),
@@ -44,14 +44,14 @@ class SettingsScreen extends StatelessWidget {
           children: [
             SettingsRow(
               icon: LucideIcons.sparkles,
-              title: 'Answer generation',
-              subtitle: 'Choose how replies are written.',
+              title: context.l10n.settingsAnswerGeneration,
+              subtitle: context.l10n.settingsChooseHowRepliesAreWritten,
               onTap: () => _open(context, const AnswerGenerationDestination()),
             ),
             SettingsRow(
               icon: LucideIcons.search,
-              title: 'Search & indexing',
-              subtitle: 'Keep every note searchable by meaning.',
+              title: context.l10n.settingsSearchIndexing,
+              subtitle: context.l10n.settingsKeepEveryNoteSearchableByMeaning,
               onTap: () => _open(context, const SearchIndexingDestination()),
             ),
           ],
@@ -61,20 +61,20 @@ class SettingsScreen extends StatelessWidget {
           children: [
             SettingsRow(
               icon: LucideIcons.notebook,
-              title: 'Notebook & data',
-              subtitle: 'Back up, restore, or clear your notes.',
+              title: context.l10n.settingsNotebookData,
+              subtitle: context.l10n.settingsBackUpRestoreClearNotes,
               onTap: () => _open(context, const NotebookDataDestination()),
             ),
             SettingsRow(
               icon: LucideIcons.shield_check,
-              title: 'Privacy & storage',
-              subtitle: 'Where your notes and key are kept.',
+              title: context.l10n.settingsPrivacyStorage,
+              subtitle: context.l10n.settingsWhereNotesKeyAreKept,
               onTap: () => _open(context, const PrivacyStorageDestination()),
             ),
             SettingsRow(
               icon: LucideIcons.book_open,
-              title: 'How Synapse works',
-              subtitle: 'Writing, finding and asking, in one page.',
+              title: context.l10n.settingsHowItWorks,
+              subtitle: context.l10n.settingsHowItWorksSubtitle,
               onTap: () => _open(context, const HowItWorksDestination()),
             ),
           ],
@@ -82,8 +82,8 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: SynapseSpacing.xxl),
         SettingsRow(
           icon: LucideIcons.flask_conical,
-          title: 'Advanced / Demo',
-          subtitle: 'Sample notes and testing tools.',
+          title: context.l10n.settingsAdvancedDemo,
+          subtitle: context.l10n.settingsSampleNotesTestingTools,
           tone: SettingsRowTone.quiet,
           onTap: () => _open(context, const AdvancedDemoDestination()),
         ),
@@ -98,6 +98,7 @@ class SettingsScreen extends StatelessWidget {
       NotebookDataDestination() => const NotebookDataRoute(),
       PrivacyStorageDestination() => const PrivacyStorageRoute(),
       HowItWorksDestination() => const HowItWorksRoute(),
+      LanguageDestination() => const LanguageRoute(),
       AdvancedDemoDestination() => const AdvancedDemoRoute(),
     });
   }

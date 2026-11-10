@@ -1,13 +1,15 @@
 library;
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:auto_route/auto_route.dart';
 
 import '../../app/destinations.dart';
 import '../../design/design.dart';
 import '../../injection.dart';
+import '../../l10n/failure_text.dart';
+import '../../l10n/l10n.dart';
 import '../notebook/notes_providers.dart';
 import '../notebook/startup_providers.dart';
 import 'backup_restore_section.dart';
@@ -28,22 +30,20 @@ class _NotebookDataScreenState extends ConsumerState<NotebookDataScreen> {
   bool _isError = false;
 
   Future<void> _confirmClear() async {
+    final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete every note?'),
-        content: const Text(
-          'This removes all notes from this device, including any sample notes. '
-          'It cannot be undone.',
-        ),
+        title: Text(context.l10n.settingsDeleteEveryNote),
+        content: Text(context.l10n.settingsRemovesAllNotesFromDeviceIncluding),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.settingsCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete all'),
+            child: Text(context.l10n.settingsDeleteAll),
           ),
         ],
       ),
@@ -67,8 +67,10 @@ class _NotebookDataScreenState extends ConsumerState<NotebookDataScreen> {
       _clearing = false;
       _isError = result.isErr;
       _message = removed == null
-          ? result.failureOrNull?.userMessage ?? 'Could not clear the notes.'
-          : 'Deleted $removed note${removed == 1 ? '' : 's'}.';
+          ? result.failureOrNull == null
+                ? l10n.errorClearNotes
+                : failureMessage(l10n, result.failureOrNull!)
+          : l10n.settingsDeletedNotes(removed);
     });
   }
 
@@ -77,23 +79,22 @@ class _NotebookDataScreenState extends ConsumerState<NotebookDataScreen> {
     final theme = Theme.of(context);
 
     return SettingsPage(
-      title: const NotebookDataDestination().displayTitle,
+      title: destinationTitle(context.l10n, const NotebookDataDestination()),
       children: [
         Text(
-          'Your notebook can leave as one file and come back the same way. '
-          'Everything here stays on this device.',
+          context.l10n.settingsNotebookCanLeaveAsOneFile,
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: SynapseSpacing.xxl),
         const BackupRestoreSection(),
         const SizedBox(height: SynapseSpacing.xxl),
         SettingsSection(
-          title: 'Manage notes',
+          title: context.l10n.settingsManageNotes,
           children: [
             SettingsRow(
               icon: LucideIcons.trash,
-              title: 'Clear all notes',
-              subtitle: 'Delete every note on this device. Cannot be undone.',
+              title: context.l10n.settingsClearAllNotes,
+              subtitle: context.l10n.settingsDeleteEveryNoteDeviceCannotBe,
               tone: SettingsRowTone.destructive,
               showChevron: false,
               onTap: _clearing ? null : _confirmClear,

@@ -1,11 +1,12 @@
 library;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import '../../core/failure_exception.dart';
 import '../../core/result.dart';
 import '../../domain/library.dart';
 import '../../injection.dart';
 import 'notes_providers.dart';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class SearchScopeNotifier extends Notifier<SearchScope> {
   @override
@@ -35,7 +36,7 @@ final effectiveScopeProvider = Provider<SearchScope>((ref) {
 final allTagsProvider = FutureProvider<List<Tag>>((ref) async {
   ref.watch(libraryRevisionProvider);
   final result = await ref.watch(noteRepositoryProvider).listTags();
-  return result.getOrElse((failure) => throw failure.userMessage);
+  return result.getOrElse((failure) => throw FailureException(failure));
 });
 
 final tagsOnNoteProvider = FutureProvider.family<List<Tag>, String>((
@@ -44,7 +45,7 @@ final tagsOnNoteProvider = FutureProvider.family<List<Tag>, String>((
 ) async {
   ref.watch(libraryRevisionProvider);
   final result = await ref.watch(noteRepositoryProvider).tagsOn(noteId);
-  return result.getOrElse((failure) => throw failure.userMessage);
+  return result.getOrElse((failure) => throw FailureException(failure));
 });
 
 class LibraryActions {

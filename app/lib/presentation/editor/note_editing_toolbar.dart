@@ -1,11 +1,12 @@
 library;
 
+import '../../core/note_body_projection.dart';
+import '../../design/design.dart';
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
-
-import '../../core/note_body_projection.dart';
-import '../../design/design.dart';
 
 const Key noteEditingToolbar = Key('note-editing-toolbar');
 
@@ -61,7 +62,7 @@ class NoteEditingToolbar extends StatelessWidget {
         final state = NoteFormattingState.from(controller);
         return Semantics(
           container: true,
-          label: toolbarLabel,
+          label: toolbarLabel(context.l10n),
 
           child: SizedBox(
             key: noteEditingToolbar,
@@ -88,62 +89,62 @@ class NoteEditingToolbar extends StatelessWidget {
                           _ToolbarKey(
                             ink: tone.ink,
                             icon: LucideIcons.bold,
-                            name: boldLabel,
+                            name: boldLabel(context.l10n),
                             active: state.bold,
                             onPressed: onBold,
                           ),
                           _ToolbarKey(
                             ink: tone.ink,
                             icon: LucideIcons.italic,
-                            name: italicLabel,
+                            name: italicLabel(context.l10n),
                             active: state.italic,
                             onPressed: onItalic,
                           ),
                           _ToolbarKey(
                             ink: tone.ink,
                             icon: LucideIcons.code,
-                            name: codeLabel,
+                            name: codeLabel(context.l10n),
                             active: state.code,
                             onPressed: onCode,
                           ),
                           _ToolbarKey(
                             ink: tone.ink,
                             icon: LucideIcons.heading_2,
-                            name: headingLabel,
+                            name: headingLabel(context.l10n),
                             active: state.heading,
                             onPressed: onHeading,
                           ),
                           _ToolbarKey(
                             ink: tone.ink,
                             icon: LucideIcons.list,
-                            name: bulletedListLabel,
+                            name: bulletedListLabel(context.l10n),
                             active: state.bulletedList,
                             onPressed: onBulletedList,
                           ),
                           _ToolbarKey(
                             ink: tone.ink,
                             icon: LucideIcons.list_ordered,
-                            name: numberedListLabel,
+                            name: numberedListLabel(context.l10n),
                             active: state.numberedList,
                             onPressed: onNumberedList,
                           ),
                           _ToolbarKey(
                             ink: tone.ink,
                             icon: LucideIcons.list_checks,
-                            name: checklistLabel,
+                            name: checklistLabel(context.l10n),
                             active: state.checklist,
                             onPressed: onChecklist,
                           ),
                           _ToolbarKey(
                             ink: tone.ink,
                             icon: LucideIcons.image,
-                            name: imageLabel,
+                            name: imageLabel(context.l10n),
                             onPressed: onImage,
                           ),
                           _ToolbarKey(
                             ink: tone.ink,
                             icon: LucideIcons.tag,
-                            name: tagsLabel,
+                            name: tagsLabel(context.l10n),
                             onPressed: onTags,
                           ),
 
@@ -151,7 +152,7 @@ class NoteEditingToolbar extends StatelessWidget {
                             ink: tone.ink,
                             key: notePaperKey,
                             gradient: _paperKeyGradient,
-                            name: paperLabel,
+                            name: paperLabel(context.l10n),
                             onPressed: onPaper,
                           ),
                         ],
@@ -370,24 +371,24 @@ enum BlockMarker {
   };
 }
 
-const String toolbarLabel = 'Editing toolbar';
+String toolbarLabel(AppLocalizations l10n) => l10n.editorEditingToolbar;
 
-const String boldLabel = 'Bold';
+String boldLabel(AppLocalizations l10n) => l10n.editorBold;
 
-const String italicLabel = 'Italic';
+String italicLabel(AppLocalizations l10n) => l10n.editorItalic;
 
-const String codeLabel = 'Code';
+String codeLabel(AppLocalizations l10n) => l10n.editorCode;
 
-const String headingLabel = 'Heading';
+String headingLabel(AppLocalizations l10n) => l10n.editorHeading;
 
-const String bulletedListLabel = 'Bulleted list';
+String bulletedListLabel(AppLocalizations l10n) => l10n.editorBulletedList;
 
-const String numberedListLabel = 'Numbered list';
+String numberedListLabel(AppLocalizations l10n) => l10n.editorNumberedList;
 
-const String checklistLabel = 'Checklist';
+String checklistLabel(AppLocalizations l10n) => l10n.editorChecklist;
 
-const String imageLabel = 'Image';
+String imageLabel(AppLocalizations l10n) => l10n.editorImage;
 
-const String tagsLabel = 'Tags';
+String tagsLabel(AppLocalizations l10n) => l10n.editorTags;
 
-const String paperLabel = 'Paper colour';
+String paperLabel(AppLocalizations l10n) => l10n.editorPaperColour;

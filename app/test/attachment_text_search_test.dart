@@ -318,7 +318,7 @@ void main() {
               'the recogniser that failed',
         );
         expect(
-          (failure! as TextRecognitionFailure).userMessage,
+          (failure! as TextRecognitionFailure).detail,
           isNotEmpty,
           reason: 'the failure must be renderable',
         );

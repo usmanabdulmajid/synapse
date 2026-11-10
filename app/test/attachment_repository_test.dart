@@ -230,7 +230,10 @@ void main() {
         isA<UnreadableAttachmentFailure>(),
         reason: 'a file that is not an image must be a stated failure',
       );
-      expect(failure!.userMessage, contains('not an image this app can show'));
+      expect(
+        (failure! as UnreadableAttachmentFailure).detail,
+        contains('not an image this app can show'),
+      );
 
       expect(await database.attachmentCount(), 0);
     });
@@ -249,7 +252,7 @@ void main() {
 
         expect(result.failureOrNull, isA<UnreadableAttachmentFailure>());
         expect(
-          result.failureOrNull!.userMessage,
+          (result.failureOrNull! as UnreadableAttachmentFailure).detail,
           'the file could not be read from the device',
         );
         expect(await database.attachmentCount(), 0);
@@ -329,7 +332,8 @@ void main() {
         );
 
         expect(result.failureOrNull, isA<AttachmentTooLargeFailure>());
-        final message = result.failureOrNull!.userMessage;
+        final message =
+            (result.failureOrNull! as AttachmentTooLargeFailure).detail;
 
         expect(message, contains('8.0 MiB'));
         expect(message, contains('over the'));

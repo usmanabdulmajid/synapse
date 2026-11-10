@@ -5,6 +5,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:auto_route/auto_route.dart';
 
+import '../../l10n/l10n.dart';
 import '../../app/destinations.dart';
 import '../../design/design.dart';
 import '../../injection.dart';
@@ -66,8 +67,8 @@ class _AnswerGenerationScreenState
     setState(() {
       _hasStoredKey = key.isNotEmpty;
       _status = key.isEmpty
-          ? 'Key removed. Answers will be extracted from your notes.'
-          : 'Key saved. Answers will be written by $llmModel.';
+          ? context.l10n.settingsKeyRemovedAnswersWillExtractedFrom
+          : context.l10n.settingsKeySavedModel(llmModel);
     });
   }
 
@@ -82,7 +83,10 @@ class _AnswerGenerationScreenState
     final colors = context.synapseColors;
 
     return SettingsPage(
-      title: const AnswerGenerationDestination().displayTitle,
+      title: destinationTitle(
+        context.l10n,
+        const AnswerGenerationDestination(),
+      ),
       children: [
         if (_loading)
           const Padding(
@@ -91,9 +95,7 @@ class _AnswerGenerationScreenState
           )
         else ...[
           Text(
-            'Synapse answers from your notes with no key at all: the reply is '
-            'extracted on this device. A key lets a model write the reply '
-            'instead — still built only from your notes, and still cited.',
+            context.l10n.settingsSynapseAnswersFromNotesNoKey,
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: SynapseSpacing.xxl),
@@ -102,10 +104,9 @@ class _AnswerGenerationScreenState
             obscureText: _obscured,
             onChanged: _edited,
             decoration: InputDecoration(
-              labelText: 'API key',
+              labelText: context.l10n.settingsApiKey,
               helperText:
-                  'Stored on this device only. Never sent anywhere but the '
-                  'provider you choose.',
+                  context.l10n.settingsStoredDeviceOnlyNeverSentAnywhere,
 
               helperMaxLines: 2,
               border: const OutlineInputBorder(
@@ -116,7 +117,9 @@ class _AnswerGenerationScreenState
               suffixIcon: IconButton(
                 icon: Icon(_obscured ? LucideIcons.eye : LucideIcons.eye_off),
 
-                tooltip: _obscured ? 'Show key' : 'Hide key',
+                tooltip: _obscured
+                    ? context.l10n.settingsShowKey
+                    : context.l10n.settingsHideKey,
                 onPressed: () => setState(() => _obscured = !_obscured),
               ),
             ),
@@ -124,11 +127,11 @@ class _AnswerGenerationScreenState
           const SizedBox(height: SynapseSpacing.md),
 
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: FilledButton.icon(
               onPressed: _save,
               icon: const Icon(LucideIcons.save),
-              label: const Text('Save key'),
+              label: Text(context.l10n.settingsSaveKey),
               style: ButtonStyle(
                 shape: WidgetStateProperty.all(
                   RoundedRectangleBorder(
@@ -143,24 +146,22 @@ class _AnswerGenerationScreenState
             message:
                 _status ??
                 (_showStoredNotice
-                    ? 'A key is saved on this device.'
-                    : 'No key saved. Answers are extracted from your notes.'),
+                    ? context.l10n.settingsKeySavedDevice
+                    : context.l10n.settingsNoKeySavedAnswersExtractedFrom),
             tone: _status == null && !_hasStoredKey
                 ? NoticeTone.info
                 : NoticeTone.success,
           ),
           const SizedBox(height: SynapseSpacing.xxl),
           Text(
-            'The key is kept in this device\'s secure storage. On the web there '
-            'is no secure storage available to a page, so a key typed into the '
-            'demo is readable by anything running on that page.',
+            context.l10n.settingsKeyKeptDevicesSecureStorage,
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: SynapseSpacing.md),
           Text(
-            'With a key saved, replies are written by $llmModel via $llmBaseUrl.',
+            context.l10n.settingsReplyModel(llmModel, llmBaseUrl),
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),

@@ -4,8 +4,6 @@ sealed class Destination {
   const Destination();
 
   String get location;
-
-  String get displayTitle;
 }
 
 class NotesListDestination extends Destination {
@@ -13,9 +11,6 @@ class NotesListDestination extends Destination {
 
   @override
   String get location => '/notes';
-
-  @override
-  String get displayTitle => 'Notes';
 
   @override
   bool operator ==(Object other) => other is NotesListDestination;
@@ -36,9 +31,6 @@ class NoteDestination extends Destination {
   String get location => '/notes/${Uri.encodeComponent(id)}';
 
   @override
-  String get displayTitle => 'Note';
-
-  @override
   bool operator ==(Object other) => other is NoteDestination && other.id == id;
 
   @override
@@ -55,9 +47,6 @@ class RelatedNotesDestination extends Destination {
 
   @override
   String get location => '/notes/${Uri.encodeComponent(noteId)}/related';
-
-  @override
-  String get displayTitle => 'Related notes';
 
   @override
   bool operator ==(Object other) =>
@@ -79,9 +68,6 @@ class NewNoteDestination extends Destination {
   String get location => '/notes/$segment';
 
   @override
-  String get displayTitle => 'New note';
-
-  @override
   bool operator ==(Object other) => other is NewNoteDestination;
 
   @override
@@ -96,9 +82,6 @@ class AskDestination extends Destination {
 
   @override
   String get location => '/ask';
-
-  @override
-  String get displayTitle => 'Ask';
 
   @override
   bool operator ==(Object other) => other is AskDestination;
@@ -117,9 +100,6 @@ class OtherRetrievedNotesDestination extends Destination {
   String get location => '/ask/other';
 
   @override
-  String get displayTitle => 'Other Retrieved Notes';
-
-  @override
   bool operator ==(Object other) => other is OtherRetrievedNotesDestination;
 
   @override
@@ -134,9 +114,6 @@ class SettingsDestination extends Destination {
 
   @override
   String get location => '/settings';
-
-  @override
-  String get displayTitle => 'Settings';
 
   @override
   bool operator ==(Object other) => other is SettingsDestination;
@@ -166,9 +143,6 @@ class AnswerGenerationDestination extends SettingsPageDestination {
 
   @override
   String get location => '/settings/answer';
-
-  @override
-  String get displayTitle => 'Answer generation';
 }
 
 class SearchIndexingDestination extends SettingsPageDestination {
@@ -176,9 +150,6 @@ class SearchIndexingDestination extends SettingsPageDestination {
 
   @override
   String get location => '/settings/indexing';
-
-  @override
-  String get displayTitle => 'Search & indexing';
 }
 
 class NotebookDataDestination extends SettingsPageDestination {
@@ -186,9 +157,6 @@ class NotebookDataDestination extends SettingsPageDestination {
 
   @override
   String get location => '/settings/data';
-
-  @override
-  String get displayTitle => 'Notebook & data';
 }
 
 class PrivacyStorageDestination extends SettingsPageDestination {
@@ -196,9 +164,6 @@ class PrivacyStorageDestination extends SettingsPageDestination {
 
   @override
   String get location => '/settings/privacy';
-
-  @override
-  String get displayTitle => 'Privacy & storage';
 }
 
 class HowItWorksDestination extends SettingsPageDestination {
@@ -206,9 +171,13 @@ class HowItWorksDestination extends SettingsPageDestination {
 
   @override
   String get location => '/settings/how-it-works';
+}
+
+class LanguageDestination extends SettingsPageDestination {
+  const LanguageDestination();
 
   @override
-  String get displayTitle => 'How Synapse works';
+  String get location => '/settings/language';
 }
 
 class AdvancedDemoDestination extends SettingsPageDestination {
@@ -216,9 +185,6 @@ class AdvancedDemoDestination extends SettingsPageDestination {
 
   @override
   String get location => '/settings/advanced';
-
-  @override
-  String get displayTitle => 'Advanced / Demo';
 }
 
 const Destination defaultDestination = NotesListDestination();
@@ -287,6 +253,8 @@ class RouteResolver {
       ['settings', 'indexing'] => const SearchIndexingDestination(),
       ['settings', 'data'] => const NotebookDataDestination(),
       ['settings', 'privacy'] => const PrivacyStorageDestination(),
+      ['settings', 'how-it-works'] => const HowItWorksDestination(),
+      ['settings', 'language'] => const LanguageDestination(),
       ['settings', 'advanced'] => const AdvancedDemoDestination(),
       _ => defaultDestination,
     };

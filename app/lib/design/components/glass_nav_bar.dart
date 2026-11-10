@@ -1,13 +1,14 @@
 library;
 
-import 'package:flutter/material.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
-
+import '../../l10n/l10n.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/glass.dart';
 import '../tokens/ink.dart';
 import '../tokens/motion.dart';
 import '../tokens/scales.dart';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 
 @immutable
 final class GlassNavItem {
@@ -28,8 +29,8 @@ class GlassNavBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelect,
     required this.onAddNote,
-    this.addTooltip = 'Add note',
-    this.addSemanticsLabel = 'New note',
+    this.addTooltip,
+    this.addSemanticsLabel,
     super.key,
   });
 
@@ -41,9 +42,9 @@ class GlassNavBar extends StatelessWidget {
 
   final VoidCallback onAddNote;
 
-  final String addTooltip;
+  final String? addTooltip;
 
-  final String addSemanticsLabel;
+  final String? addSemanticsLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -100,10 +101,10 @@ class GlassNavBar extends StatelessWidget {
                     child: Semantics(
                       container: true,
                       button: true,
-                      label: addSemanticsLabel,
+                      label: addSemanticsLabel ?? context.l10n.designNewNote,
                       onTap: onAddNote,
                       child: Tooltip(
-                        message: addTooltip,
+                        message: addTooltip ?? context.l10n.designAddNote,
                         child: InkWell(
                           onTap: onAddNote,
                           customBorder: const CircleBorder(),
@@ -243,7 +244,7 @@ class _NavItemState extends State<_NavItem>
                       return SizeTransition(
                         axis: Axis.horizontal,
                         sizeFactor: _progress,
-                        alignment: Alignment.centerLeft,
+                        alignment: AlignmentDirectional.centerStart,
                         child: FadeTransition(
                           opacity: _progress,
                           child: SlideTransition(

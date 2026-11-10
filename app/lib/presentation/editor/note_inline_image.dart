@@ -5,11 +5,12 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/l10n.dart';
 import '../../design/design.dart';
 import '../../domain/attachments.dart';
 import '../notebook/note_attachments.dart';
 
-const String inlineImageMissingMessage = 'Image not available';
+const String inlineImageMissingMessageKey = 'editorImageUnavailable';
 
 const Key inlineImageFailureNotice = Key('inline-image-failure');
 
@@ -71,7 +72,7 @@ class _InlineAttachmentImageState extends ConsumerState<InlineAttachmentImage> {
     );
     return resolved.when(
       data: (attachment) => attachment == null
-          ? const InlineNotice(message: inlineImageMissingMessage)
+          ? InlineNotice(message: context.l10n.editorImageUnavailable)
           : _Image(
               attachment: attachment,
 
@@ -83,7 +84,7 @@ class _InlineAttachmentImageState extends ConsumerState<InlineAttachmentImage> {
 
       error: (error, _) => InlineNotice(
         tone: NoticeTone.error,
-        message: 'The image could not be read: $error',
+        message: context.l10n.editorImageUnreadable,
       ),
     );
   }
@@ -126,11 +127,9 @@ class _Image extends StatelessWidget {
           width: double.infinity,
           fit: BoxFit.contain,
 
-          errorBuilder: (context, error, stack) => const InlineNotice(
+          errorBuilder: (context, error, stack) => InlineNotice(
             tone: NoticeTone.error,
-            message:
-                '$inlineImageMissingMessage: this image could not be '
-                'shown.',
+            message: context.l10n.editorImageNotShown,
           ),
         ),
       ),
@@ -140,7 +139,7 @@ class _Image extends StatelessWidget {
       explicitChildNodes: true,
       image: true,
 
-      label: 'Attached image',
+      label: context.l10n.editorAttachedImage,
       onTap: onView,
       child: Stack(
         clipBehavior: Clip.none,
@@ -171,9 +170,9 @@ class _RemoveControl extends StatelessWidget {
     final colors = context.synapseColors;
     return Semantics(
       button: true,
-      label: 'Remove image',
+      label: context.l10n.editorRemoveImage,
       child: Tooltip(
-        message: 'Remove image',
+        message: context.l10n.editorRemoveImage,
 
         excludeFromSemantics: true,
         child: SizedBox.square(
@@ -217,7 +216,7 @@ class _FullImageView extends StatelessWidget {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(LucideIcons.arrow_left),
-          tooltip: 'Close image',
+          tooltip: context.l10n.editorCloseImage,
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -225,16 +224,14 @@ class _FullImageView extends StatelessWidget {
         child: InteractiveViewer(
           child: Semantics(
             image: true,
-            label: 'Attached image',
+            label: context.l10n.editorAttachedImage,
             child: Image.memory(
               attachment.bytes,
               excludeFromSemantics: true,
               fit: BoxFit.contain,
-              errorBuilder: (context, error, stack) => const InlineNotice(
+              errorBuilder: (context, error, stack) => InlineNotice(
                 tone: NoticeTone.error,
-                message:
-                    '$inlineImageMissingMessage: this image could not be '
-                    'shown.',
+                message: context.l10n.editorImageNotShown,
               ),
             ),
           ),
@@ -250,7 +247,7 @@ class _Placeholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Loading image',
+      label: context.l10n.editorLoadingImage,
       child: Container(
         height: SynapseSizing.controlLg,
         alignment: AlignmentDirectional.centerStart,

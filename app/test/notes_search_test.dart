@@ -20,6 +20,7 @@ import 'package:synapse_core/synapse_core.dart';
 
 import 'support/meaning_embedder.dart';
 import 'support/test_harness.dart';
+import 'support/strings.dart';
 
 Finder searchField() => find.byWidgetPredicate(
   (widget) =>
@@ -154,18 +155,30 @@ RetrievedPassage passageWith({int? keywordRank, int? vectorRank}) =>
 void main() {
   group('the match reason', () {
     test('each half of retrieval becomes a sentence, and both becomes one', () {
-      expect(matchLabelFor(passageWith(keywordRank: 1)), 'Matched by keywords');
-      expect(matchLabelFor(passageWith(vectorRank: 2)), 'Matched by meaning');
       expect(
-        matchLabelFor(passageWith(keywordRank: 1, vectorRank: 3)),
+        matchLabelFor(englishStrings, passageWith(keywordRank: 1)),
+        'Matched by keywords',
+      );
+      expect(
+        matchLabelFor(englishStrings, passageWith(vectorRank: 2)),
+        'Matched by meaning',
+      );
+      expect(
+        matchLabelFor(
+          englishStrings,
+          passageWith(keywordRank: 1, vectorRank: 3),
+        ),
         'Matched by both',
       );
 
-      expect(matchLabelFor(passageWith()), 'Matched');
+      expect(matchLabelFor(englishStrings, passageWith()), 'Matched');
     });
 
     test('the label carries no fused score', () {
-      final label = matchLabelFor(passageWith(keywordRank: 1, vectorRank: 2));
+      final label = matchLabelFor(
+        englishStrings,
+        passageWith(keywordRank: 1, vectorRank: 2),
+      );
       expect(
         label,
         isNot(matches(RegExp(r'\d\.\d'))),

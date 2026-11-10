@@ -3,6 +3,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
+import '../../l10n/l10n.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/note_type.dart';
 import '../tokens/paper_palette.dart';
@@ -61,7 +62,9 @@ class AnswerSourceCard extends StatelessWidget {
     final marker = source.marker;
     final metadata = source.metadata;
     final subtitle = source.subtitle;
-    final status = supportsAnswer ? 'Cited note' : 'Retrieved note';
+    final status = supportsAnswer
+        ? context.l10n.designCitedNote
+        : context.l10n.designRetrievedNote;
     final statusLine = metadata == null ? status : '$status · $metadata';
     final quietStyle = theme.textTheme.labelSmall?.copyWith(
       color: tone.mutedInk,
@@ -144,7 +147,7 @@ class AnswerSourceCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('Open note', style: openStyle),
+                      Text(context.l10n.designOpenNote, style: openStyle),
                       const SizedBox(width: SynapseSpacing.xs),
                       Icon(
                         LucideIcons.arrow_up_right,
@@ -276,7 +279,7 @@ class CitationMarker extends StatelessWidget {
     final colors = context.synapseColors;
 
     return Semantics(
-      label: 'Citation $marker',
+      label: context.l10n.designCitationLabel(marker),
       child: ExcludeSemantics(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -329,11 +332,8 @@ class AnswerUnsourcedNotice extends StatelessWidget {
 
     final markerList = markers.map((marker) => '[$marker]').join(', ');
     final message = isUngrounded
-        ? 'Part of this answer cites '
-              '${markers.length == 1 ? 'a passage' : 'passages'} $markerList '
-              'that ${markers.length == 1 ? 'was' : 'were'} never in the notes '
-              'searched. Treat those claims as unsupported.'
-        : 'This answer cites no passage, so it cannot be traced back to a note.';
+        ? context.l10n.designUngroundedBody(markers.length, markerList)
+        : context.l10n.designUncitedBody;
 
     return MergeSemantics(
       child: Card(
@@ -389,8 +389,7 @@ class AnswerRefusalNotice extends StatelessWidget {
             const SizedBox(width: SynapseSpacing.md),
             Expanded(
               child: Text(
-                'Your notes do not answer this. Nothing was generated, '
-                'because the answer would not have come from them.',
+                context.l10n.designUngrounded,
                 style: theme.textTheme.bodyMedium,
               ),
             ),
@@ -438,13 +437,15 @@ class AnswerPanel extends StatelessWidget {
         if (source.marker != null) source,
     ];
     final noteCount = _citedNoteCount(cited);
-    final answer = text.isEmpty && isStreaming ? 'Thinking…' : text;
+    final answer = text.isEmpty && isStreaming
+        ? context.l10n.designThinking
+        : text;
 
     if (verdict == AnswerVerdict.refusal && !isStreaming) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Answer', style: theme.textTheme.titleMedium),
+          Text(context.l10n.designAnswer, style: theme.textTheme.titleMedium),
           const SizedBox(height: SynapseSpacing.sm),
           const AnswerRefusalNotice(),
         ],
@@ -458,7 +459,7 @@ class AnswerPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Answer', style: theme.textTheme.titleMedium),
+        Text(context.l10n.designAnswer, style: theme.textTheme.titleMedium),
         const SizedBox(height: SynapseSpacing.sm),
         AnswerText(text: answer, sources: isSourced ? cited : const []),
         if (isStreaming) ...[
@@ -476,7 +477,7 @@ class AnswerPanel extends StatelessWidget {
               const SizedBox(width: SynapseSpacing.xs),
               Expanded(
                 child: Text(
-                  'Based on information in your notes.',
+                  context.l10n.designGroundedCaption,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -498,11 +499,14 @@ class AnswerPanel extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Sources', style: theme.textTheme.titleSmall),
+                  Text(
+                    context.l10n.designSources,
+                    style: theme.textTheme.titleSmall,
+                  ),
                   if (isSourced && cited.isNotEmpty) ...[
                     const SizedBox(width: SynapseSpacing.sm),
                     Text(
-                      _citedLabel(noteCount, cited.length),
+                      _citedLabel(context.l10n, noteCount, cited.length),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -516,7 +520,7 @@ class AnswerPanel extends StatelessWidget {
           const SizedBox(height: SynapseSpacing.sm),
           if (!isSourced || cited.isEmpty)
             Text(
-              'No notes were cited by this answer.',
+              context.l10n.designUncited,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -546,10 +550,10 @@ class AnswerPanel extends StatelessWidget {
     return identified.length + unidentified;
   }
 
-  String _citedLabel(int notes, int passages) {
-    final count = '$notes cited note${notes == 1 ? '' : 's'}';
+  String _citedLabel(AppLocalizations l10n, int notes, int passages) {
+    final count = l10n.designCitedNotes(notes);
     if (passages == notes) return count;
-    return '$count · $passages passage${passages == 1 ? '' : 's'}';
+    return '$count · ${l10n.designCitedPassages(passages)}';
   }
 
   Widget _otherSourcesAction(BuildContext context) {
@@ -567,7 +571,7 @@ class AnswerPanel extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(_otherSourcesLabel(otherSourceCount)),
+          Text(_otherSourcesLabel(context, otherSourceCount)),
           const SizedBox(width: SynapseSpacing.xs),
           const Icon(LucideIcons.chevron_right, size: SynapseSizing.glyphSm),
         ],
@@ -575,8 +579,6 @@ class AnswerPanel extends StatelessWidget {
     );
   }
 
-  String _otherSourcesLabel(int count) {
-    if (count <= 0) return 'View other retrieved notes';
-    return 'View $count other retrieved note${count == 1 ? '' : 's'}';
-  }
+  String _otherSourcesLabel(BuildContext context, int count) =>
+      context.l10n.designViewOtherNotes(count);
 }

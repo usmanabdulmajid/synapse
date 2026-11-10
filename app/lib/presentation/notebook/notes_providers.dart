@@ -1,13 +1,14 @@
 library;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
-
+import '../../core/failure_exception.dart';
 import '../../domain/entities.dart';
 import '../../domain/library.dart';
 import '../../injection.dart';
 import 'indexing_providers.dart';
 import 'library_providers.dart';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 final libraryRevisionProvider = NotifierProvider<LibraryRevision, int>(
   LibraryRevision.new,
@@ -25,14 +26,14 @@ class NotesNotifier extends AsyncNotifier<List<Note>> {
   Future<List<Note>> build() async {
     ref.watch(libraryRevisionProvider);
     final result = await ref.watch(noteRepositoryProvider).listNotes();
-    return result.getOrElse((failure) => throw failure.userMessage);
+    return result.getOrElse((failure) => throw FailureException(failure));
   }
 
   Future<void> reload() async {
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
       final result = await ref.read(noteRepositoryProvider).listNotes();
-      return result.getOrElse((failure) => throw failure.userMessage);
+      return result.getOrElse((failure) => throw FailureException(failure));
     });
   }
 
@@ -121,7 +122,7 @@ class SearchNotifier extends AsyncNotifier<SearchResults> {
     }
 
     final ids = await ref.watch(noteRepositoryProvider).noteIdsForScope(scope);
-    final inScope = ids.getOrElse((failure) => throw failure.userMessage);
+    final inScope = ids.getOrElse((failure) => throw FailureException(failure));
 
     final passages = await ref.watch(passageSearchProvider)(
       query,
@@ -164,5 +165,5 @@ final pendingIndexCountProvider = FutureProvider<int>((ref) async {
   final result = await repository.pendingChunks(limit: 1000);
   return result
       .map((chunks) => chunks.length)
-      .getOrElse((failure) => throw failure.userMessage);
+      .getOrElse((failure) => throw FailureException(failure));
 });

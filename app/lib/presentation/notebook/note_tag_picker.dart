@@ -1,12 +1,15 @@
 library;
 
+import '../../core/failure.dart';
+import '../../design/design.dart';
+import '../../domain/library.dart';
+import '../../l10n/failure_text.dart';
+import '../../l10n/l10n.dart';
+import 'library_providers.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../../design/design.dart';
-import '../../domain/library.dart';
-import 'library_providers.dart';
 
 Future<void> showNoteTagPicker(BuildContext context, String noteId) {
   return showModalBottomSheet<void>(
@@ -36,7 +39,7 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
 
   bool _busy = false;
 
-  String? _failure;
+  Failure? _failure;
 
   @override
   void dispose() {
@@ -56,7 +59,7 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _failure = result.failureOrNull?.userMessage;
+      _failure = result.failureOrNull;
     });
   }
 
@@ -80,7 +83,7 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
       child: IconButton(
         onPressed: _busy ? null : () => _remove(name, onNote),
         padding: EdgeInsets.zero,
-        tooltip: 'Remove #$name',
+        tooltip: context.l10n.notebookRemoveTag(name),
         icon: Container(
           width: SynapseSizing.controlSm,
           height: SynapseSizing.controlSm,
@@ -118,7 +121,10 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: Text('Tags', style: theme.textTheme.titleMedium),
+                    child: Text(
+                      context.l10n.notebookTags,
+                      style: theme.textTheme.titleMedium,
+                    ),
                   ),
 
                   SizedBox(
@@ -126,7 +132,7 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
                     height: SynapseSizing.tapTargetMin,
                     child: IconButton(
                       onPressed: _close,
-                      tooltip: 'Close the tag picker',
+                      tooltip: context.l10n.notebookCloseTagPicker,
                       icon: const Icon(LucideIcons.x),
                     ),
                   ),
@@ -135,9 +141,9 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
               TextField(
                 controller: _query,
                 autofocus: false,
-                decoration: const InputDecoration(
-                  labelText: 'Search or create a tag',
-                  hintText: 'Search or create a tag…',
+                decoration: InputDecoration(
+                  labelText: context.l10n.notebookTagPickerLabel,
+                  hintText: context.l10n.notebookTagPickerHint,
                   isDense: true,
                 ),
                 onChanged: (_) => setState(() {}),
@@ -173,7 +179,7 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
         return [
           InlineNotice(
             tone: NoticeTone.error,
-            message: 'Your tags could not be read: $error',
+            message: context.l10n.errorTagsUnreadable,
           ),
         ];
       }
@@ -196,14 +202,14 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
 
     return [
       if (_failure != null) ...[
-        InlineNotice(tone: NoticeTone.error, message: _failure!),
+        InlineNotice(
+          tone: NoticeTone.error,
+          message: failureMessage(context.l10n, _failure!),
+        ),
         const SizedBox(height: SynapseSpacing.md),
       ],
       if (onNoteTags.isEmpty && !creates)
-        Text(
-          'No tags on this note yet. Type a name above to add one.',
-          style: theme.textTheme.bodyMedium,
-        ),
+        Text(context.l10n.notebookNoTagsYet, style: theme.textTheme.bodyMedium),
       if (matches.isNotEmpty)
         Flexible(
           child: ListView(
@@ -213,7 +219,7 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  title: Text('#${tag.name}'),
+                  title: Text(context.l10n.notesTagScopeLabel(tag.name)),
                   trailing: _detachControl(tag.name, onNoteTags),
                 ),
             ],
@@ -222,7 +228,7 @@ class _NoteTagPickerSheetState extends ConsumerState<NoteTagPickerSheet> {
       if (creates)
         ListTile(
           leading: const Icon(LucideIcons.plus),
-          title: Text('Create #${_query.text.trim()}'),
+          title: Text(context.l10n.notebookCreateTag(_query.text.trim())),
           onTap: _busy ? null : _submit,
         ),
     ];

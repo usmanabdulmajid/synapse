@@ -2,6 +2,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../domain/entities.dart';
 
 Future<bool> confirmNoteDeletion(BuildContext context, Note note) =>
@@ -16,26 +17,28 @@ Future<bool> confirmNotesDeletion(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(count == 1 ? 'Delete this note?' : 'Delete $count notes?'),
+      title: Text(
+        count == 1
+            ? context.l10n.notebookDeleteNote
+            : context.l10n.notebookDeleteNotes(count),
+      ),
       content: Text(
         count == 1
-            ? '"${notes.single.displayTitle}" and its index entries will be '
-                  'removed. This cannot be undone.'
-            : '$count notes and their index entries will be removed. This '
-                  'cannot be undone.',
+            ? context.l10n.notebookDeleteNoteBody(notes.single.displayTitle)
+            : context.l10n.notebookDeleteNotesBody(count),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.notebookCancel),
         ),
 
         Semantics(
           button: true,
-          label: 'Delete',
+          label: context.l10n.notebookDelete,
           child: FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: Text(context.l10n.notebookDelete),
           ),
         ),
       ],

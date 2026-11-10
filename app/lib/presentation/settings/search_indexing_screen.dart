@@ -1,13 +1,15 @@
 library;
 
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:auto_route/auto_route.dart';
 
 import '../../app/destinations.dart';
 import '../../design/design.dart';
 import '../../injection.dart';
+import '../../l10n/failure_text.dart';
+import '../../l10n/l10n.dart';
 import '../notebook/notes_providers.dart';
 import 'settings_page.dart';
 import 'settings_rows.dart';
@@ -27,6 +29,7 @@ class _SearchIndexingScreenState extends ConsumerState<SearchIndexingScreen> {
   bool _isError = false;
 
   Future<void> _indexNow() async {
+    final l10n = context.l10n;
     setState(() {
       _busy = true;
       _message = null;
@@ -41,17 +44,22 @@ class _SearchIndexingScreenState extends ConsumerState<SearchIndexingScreen> {
       if (summary == null) {
         setState(() {
           _isError = true;
-          _message = result.failureOrNull?.userMessage ?? 'Indexing failed.';
+          _message = result.failureOrNull == null
+              ? l10n.errorIndexingFailed
+              : failureMessage(l10n, result.failureOrNull!);
         });
         return;
       }
       setState(() {
         _isError = false;
         _message = summary.embedded == 0
-            ? 'Nothing was waiting to be indexed.'
-            : 'Indexed ${summary.embedded} passage'
-                  '${summary.embedded == 1 ? '' : 's'}'
-                  '${summary.isComplete ? '.' : ', ${summary.remaining} remaining.'}';
+            ? context.l10n.settingsNothingWaitingIndexed
+            : _indexedSummary(
+                context.l10n,
+                embedded: summary.embedded,
+                remaining: summary.remaining,
+                complete: summary.isComplete,
+              );
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -63,27 +71,25 @@ class _SearchIndexingScreenState extends ConsumerState<SearchIndexingScreen> {
     final theme = Theme.of(context);
 
     return SettingsPage(
-      title: const SearchIndexingDestination().displayTitle,
+      title: destinationTitle(context.l10n, const SearchIndexingDestination()),
       children: [
         Text(
-          'New notes are searchable by keyword immediately. Indexing adds '
-          'meaning-based search, so a passage can be found by what it says '
-          'even when the words differ.',
+          context.l10n.settingsNewNotesAreSearchableByKeyword,
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: SynapseSpacing.xxl),
-        const SettingsSection(
-          title: 'Index status',
+        SettingsSection(
+          title: context.l10n.settingsIndexStatus,
           children: [_IndexStatusRow()],
         ),
         const SizedBox(height: SynapseSpacing.xl),
         SettingsSection(
-          title: 'Indexing',
+          title: context.l10n.settingsIndexing,
           children: [
             SettingsRow(
               icon: LucideIcons.zap,
-              title: 'Index now',
-              subtitle: 'Embed anything still waiting.',
+              title: context.l10n.settingsIndexNow,
+              subtitle: context.l10n.settingsEmbedAnythingStillWaiting,
               showChevron: false,
               onTap: _busy ? null : _indexNow,
               trailing: _busy ? const SettingsSpinner() : null,
@@ -102,6 +108,17 @@ class _SearchIndexingScreenState extends ConsumerState<SearchIndexingScreen> {
   }
 }
 
+String _indexedSummary(
+  AppLocalizations l10n, {
+  required int embedded,
+  required int remaining,
+  required bool complete,
+}) {
+  final indexed = l10n.settingsIndexedPassages(embedded);
+  if (complete) return indexed;
+  return '$indexed ${l10n.settingsIndexedRemaining(remaining)}';
+}
+
 class _IndexStatusRow extends ConsumerWidget {
   const _IndexStatusRow();
 
@@ -112,8 +129,8 @@ class _IndexStatusRow extends ConsumerWidget {
     if (pending.hasError) {
       return SettingsRow(
         icon: LucideIcons.circle_alert,
-        title: 'Index status unavailable',
-        subtitle: 'Could not check the indexing backlog: ${pending.error}',
+        title: context.l10n.settingsIndexStatusUnavailable,
+        subtitle: errorMessage(context.l10n, pending.error),
         tone: SettingsRowTone.destructive,
         showChevron: false,
       );
@@ -121,24 +138,24 @@ class _IndexStatusRow extends ConsumerWidget {
 
     final count = pending.value;
     if (count == null) {
-      return const SettingsRow(
+      return SettingsRow(
         icon: LucideIcons.clock,
-        title: 'Checking index…',
+        title: context.l10n.settingsCheckingIndex,
         showChevron: false,
       );
     }
     if (count == 0) {
-      return const SettingsRow(
+      return SettingsRow(
         icon: LucideIcons.circle_check,
-        title: 'Every passage is indexed',
-        subtitle: 'Search matches words and meaning.',
+        title: context.l10n.settingsEveryPassageIndexed,
+        subtitle: context.l10n.settingsSearchMatchesWordsMeaning,
         showChevron: false,
       );
     }
     return SettingsRow(
       icon: LucideIcons.clock,
-      title: '$count passage${count == 1 ? '' : 's'} still to index',
-      subtitle: 'They are already searchable by keyword.',
+      title: context.l10n.settingsPendingIndexTitle(count),
+      subtitle: context.l10n.settingsTheyAreAlreadySearchableByKeyword,
       showChevron: false,
     );
   }

@@ -4,14 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../design/design.dart';
+import '../../l10n/l10n.dart';
 
 const Key noteColorPickerDialog = Key('note-color-picker');
 
 Key noteColorSwatchKey(SynapsePaperTone tone) =>
     Key('note-color-swatch-${tone.id}');
 
-String noteColorLabel(SynapsePaperTone tone) =>
-    '${tone.id[0].toUpperCase()}${tone.id.substring(1)} paper';
+String noteColorLabel(AppLocalizations l10n, SynapsePaperTone tone) =>
+    l10n.editorPaperTone('${tone.id[0].toUpperCase()}${tone.id.substring(1)}');
 
 Future<SynapsePaperTone?> showNoteColorPicker(
   BuildContext context, {
@@ -74,7 +75,7 @@ class _PaperSwatch extends StatelessWidget {
 
       button: true,
       selected: selected,
-      label: noteColorLabel(tone),
+      label: noteColorLabel(context.l10n, tone),
       onTap: () => _choose(context),
       child: SizedBox(
         width: SynapseSizing.toolbarKey,

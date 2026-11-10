@@ -155,6 +155,20 @@ void main() {
     await record(tester, 'settings_overview_dark_preference.png');
   });
 
+  testWidgets('the language picker is one surface of ten rows', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await openPage(tester, database, '/settings/language');
+
+    expect(find.text('System default'), findsOneWidget);
+    expect(find.text('Français'), findsOneWidget);
+    expect(find.text('العربية'), findsOneWidget);
+    expect(find.textContaining('9 languages'), findsOneWidget);
+
+    await record(tester, 'language_page_light.png');
+  });
+
   for (final brightness in [Brightness.light, Brightness.dark]) {
     testWidgets('how it works reads as a page, in $brightness', (tester) async {
       final database = createTestDatabase();

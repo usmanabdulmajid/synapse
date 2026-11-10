@@ -1,49 +1,96 @@
 library;
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/app/destinations.dart';
 import 'package:synapse_app/app/url_strategy.dart';
+import 'package:synapse_app/l10n/l10n.dart';
 
 void main() {
+  final en = lookupAppLocalizations(const Locale('en'));
+
   group('the tab title names the app and the destination', () {
-    test('every destination has a display name, including the default', () {
-      expect(const NotesListDestination().displayTitle, 'Notes');
-      expect(const NewNoteDestination().displayTitle, 'New note');
-      expect(const NoteDestination(id: 'house').displayTitle, 'Note');
+    test('every destination has a name in the reader\'s language', () {
+      expect(destinationTitle(en, const NotesListDestination()), 'Notes');
+      expect(destinationTitle(en, const NewNoteDestination()), 'New note');
+      expect(destinationTitle(en, const NoteDestination(id: 'house')), 'Note');
       expect(
-        const RelatedNotesDestination(noteId: 'house').displayTitle,
+        destinationTitle(en, const RelatedNotesDestination(noteId: 'house')),
         'Related notes',
       );
-      expect(const AskDestination().displayTitle, 'Ask');
+      expect(destinationTitle(en, const AskDestination()), 'Ask');
       expect(
-        const OtherRetrievedNotesDestination().displayTitle,
+        destinationTitle(en, const OtherRetrievedNotesDestination()),
         'Other Retrieved Notes',
       );
-      expect(const SettingsDestination().displayTitle, 'Settings');
+      expect(destinationTitle(en, const SettingsDestination()), 'Settings');
+      expect(destinationTitle(en, const HowItWorksDestination()), isNotEmpty);
+      expect(destinationTitle(en, const LanguageDestination()), 'Language');
+    });
+
+    test('every destination name is translated', () {
+      for (final locale in AppLocalizations.supportedLocales) {
+        final l10n = lookupAppLocalizations(locale);
+        for (final destination in const [
+          NotesListDestination(),
+          NoteDestination(id: 'house'),
+          RelatedNotesDestination(noteId: 'house'),
+          NewNoteDestination(),
+          AskDestination(),
+          OtherRetrievedNotesDestination(),
+          SettingsDestination(),
+          AnswerGenerationDestination(),
+          SearchIndexingDestination(),
+          NotebookDataDestination(),
+          PrivacyStorageDestination(),
+          HowItWorksDestination(),
+          AdvancedDemoDestination(),
+          LanguageDestination(),
+        ]) {
+          expect(
+            destinationTitle(l10n, destination),
+            isNotEmpty,
+            reason: '${locale.languageCode} ${destination.runtimeType}',
+          );
+        }
+      }
     });
 
     test('the browser tab title names the app as well as the screen', () {
-      expect(pageTitleFor(const NotesListDestination()), 'Notes · Synapse');
-      expect(pageTitleFor(const AskDestination()), 'Ask · Synapse');
       expect(
-        pageTitleFor(const OtherRetrievedNotesDestination()),
+        pageTitleFor(destinationTitle(en, const NotesListDestination())),
+        'Notes · Synapse',
+      );
+      expect(
+        pageTitleFor(destinationTitle(en, const AskDestination())),
+        'Ask · Synapse',
+      );
+      expect(
+        pageTitleFor(
+          destinationTitle(en, const OtherRetrievedNotesDestination()),
+        ),
         'Other Retrieved Notes · Synapse',
       );
-      expect(pageTitleFor(const SettingsDestination()), 'Settings · Synapse');
       expect(
-        pageTitleFor(const NoteDestination(id: 'house')),
+        pageTitleFor(destinationTitle(en, const SettingsDestination())),
+        'Settings · Synapse',
+      );
+      expect(
+        pageTitleFor(destinationTitle(en, const NoteDestination(id: 'house'))),
         'Note · Synapse',
       );
 
       expect(
-        pageTitleFor(const RelatedNotesDestination(noteId: 'house')),
+        pageTitleFor(
+          destinationTitle(en, const RelatedNotesDestination(noteId: 'house')),
+        ),
         'Related notes · Synapse',
       );
     });
 
     test('the notes list is the title a cold load of the root shows', () {
       expect(
-        pageTitleFor(const RouteResolver().resolve('/')),
+        pageTitleFor(destinationTitle(en, const RouteResolver().resolve('/'))),
         'Notes · Synapse',
       );
     });

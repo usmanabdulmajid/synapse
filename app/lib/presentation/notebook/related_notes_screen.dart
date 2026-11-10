@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:auto_route/auto_route.dart';
 
+import '../../l10n/l10n.dart';
 import '../../app/back.dart';
 import '../../app/destinations.dart';
 import 'related_notes_region.dart';
@@ -20,11 +21,16 @@ class RelatedNotesScreen extends StatelessWidget {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(LucideIcons.arrow_left),
-          tooltip: 'Back',
+          tooltip: context.l10n.notebookBack,
           onPressed: () => handleBack(context.router.root),
         ),
 
-        title: Text(RelatedNotesDestination(noteId: noteId).displayTitle),
+        title: Text(
+          destinationTitle(
+            context.l10n,
+            RelatedNotesDestination(noteId: noteId),
+          ),
+        ),
       ),
       body: RelatedNotesRegion(noteId: noteId),
     );

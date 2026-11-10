@@ -22,6 +22,7 @@ import 'support/fake_image_picker.dart';
 import 'support/image_bytes.dart';
 import 'support/note_body.dart';
 import 'support/test_harness.dart';
+import 'support/strings.dart';
 
 final ImageAttachment _storedImage = ImageAttachment(
   id: 'new',
@@ -56,8 +57,11 @@ Widget _marker() => InlineAttachmentImage(
 ({int image, int loading, int missing, int notice}) _shown() => (
   image: find.byType(Image).evaluate().length,
   loading: find.byType(CircularProgressIndicator).evaluate().length,
-  missing: find.text(inlineImageMissingMessage).evaluate().length,
-  notice: find.textContaining(inlineImageMissingMessage).evaluate().length,
+  missing: find.text(englishStrings.editorImageUnavailable).evaluate().length,
+  notice: find
+      .textContaining(englishStrings.editorImageUnavailable)
+      .evaluate()
+      .length,
 );
 
 const String _paragraphs =
@@ -289,7 +293,7 @@ void main() {
             'gone — the failure is the fact, not the absence',
       );
       expect(
-        find.textContaining('storage failed'),
+        find.text(englishStrings.editorImageUnreadable),
         findsOneWidget,
         reason: 'the failure itself has to be stated',
       );

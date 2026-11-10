@@ -1,0 +1,759 @@
+{
+  "@@locale": "en",
+  "appName": "Synapse",
+  "navNotes": "Notes",
+  "navAsk": "Ask",
+  "navSettings": "Settings",
+  "titleNotes": "Notes",
+  "titleNote": "Note",
+  "titleRelatedNotes": "Related notes",
+  "titleNewNote": "New note",
+  "titleAsk": "Ask",
+  "titleOtherRetrievedNotes": "Other Retrieved Notes",
+  "titleSettings": "Settings",
+  "titleAnswerGeneration": "Answer generation",
+  "titleSearchIndexing": "Search & indexing",
+  "titleNotebookData": "Notebook & data",
+  "titlePrivacyStorage": "Privacy & storage",
+  "titleAdvancedDemo": "Advanced / Demo",
+  "actionRetry": "Try again",
+  "actionDelete": "Delete",
+  "notesSelected": "{count} selected",
+  "@notesSelected": {
+    "description": "The app bar title while notes are selected.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "askAddApiKey": "Add API key",
+  "askAskNotebook": "Ask your notebook",
+  "askAskNotesQuestion": "Ask your notes a question",
+  "askBack": "Back",
+  "askNoOtherRetrievedNotes": "No other retrieved notes",
+  "askTryAgain": "Try again",
+  "designAnswer": "Answer",
+  "designOpenNote": "Open note",
+  "designSources": "Sources",
+  "editorAttachedImage": "Attached image",
+  "editorCloseImage": "Close image",
+  "editorCloseNote": "Close note",
+  "editorDeleteNote": "Delete note",
+  "editorGot": "Got it",
+  "editorLoadingImage": "Loading image",
+  "editorMoreNoteActions": "More note actions",
+  "editorNoteBody": "Note body",
+  "editorNoteNotFound": "Note not found",
+  "editorNoteTitle": "Note title",
+  "editorOpenedAtCitedPassage": "Opened at the cited passage.",
+  "editorRemoveImage": "Remove image",
+  "editorSeeRelatedNotes": "See related notes",
+  "editorSomethingWentWrong": "Something went wrong",
+  "editorTitle": "Title",
+  "editorWriteNote": "Write a note…",
+  "notebookBack": "Back",
+  "notebookCancel": "Cancel",
+  "notebookCloseTagPicker": "Close the tag picker",
+  "notebookDelete": "Delete",
+  "notebookTags": "Tags",
+  "notesAllNotes": "All notes",
+  "notesGot": "Got it",
+  "notesNoMatches": "No matches",
+  "notesNoNotesYet": "No notes yet",
+  "notesSomethingWentWrong": "Something went wrong",
+  "settingsAdvancedDemo": "Advanced / Demo",
+  "settingsAndroidIosKeyKeptPlatforms": "On Android and iOS, the key is kept in the platform's secure storage — the Keystore on Android and the Keychain on iOS.",
+  "settingsAnswerGeneration": "Answer generation",
+  "settingsAnswerGenerationOnePartCanUse": "Answer generation is the one part that can use the network. Without a key, answers are extracted on this device. With a key saved, your question and the passages used to answer it are sent to the model provider you chose.",
+  "settingsApiKey": "API key",
+  "settingsBack": "Back",
+  "settingsBackUpRestoreClearNotes": "Back up, restore, or clear your notes.",
+  "settingsBackupRestore": "Backup & restore",
+  "settingsBrowserGaveNoPersistentStorageSo": "This browser gave no persistent storage, so notes will be lost when the tab closes.",
+  "settingsCancel": "Cancel",
+  "settingsCheckingIndex": "Checking index…",
+  "settingsChooseFileImport": "Choose a file to import",
+  "settingsChooseHowRepliesAreWritten": "Choose how replies are written.",
+  "settingsChooseHowSynapseLooks": "Choose how Synapse looks",
+  "settingsClearAllNotes": "Clear all notes",
+  "settingsConfigureNotebook": "Configure your notebook.",
+  "settingsDark": "Dark",
+  "settingsDeleteAll": "Delete all",
+  "settingsDeleteEveryNote": "Delete every note?",
+  "settingsDeleteEveryNoteDeviceCannotBe": "Delete every note on this device. Cannot be undone.",
+  "settingsDeletesEveryNoteDeviceReplacesThem": "This deletes every note on this device and replaces them with the sample notebook. It cannot be undone.",
+  "settingsDeletesNotesHereLoadsSamplesInstead": "Deletes the notes here and loads the samples instead.",
+  "settingsEmbedAnythingStillWaiting": "Embed anything still waiting.",
+  "settingsEveryPassageIndexed": "Every passage is indexed",
+  "settingsExportNotebook": "Export notebook",
+  "settingsImportLastExportInstead": "Import the last export instead",
+  "settingsIndexNow": "Index now",
+  "settingsIndexStatus": "Index status",
+  "settingsIndexStatusUnavailable": "Index status unavailable",
+  "settingsIndexing": "Indexing",
+  "settingsKeepEveryNoteSearchableByMeaning": "Keep every note searchable by meaning.",
+  "settingsKeyKeptDevicesSecureStorage": "The key is kept in this device's secure storage. On the web there is no secure storage available to a page, so a key typed into the demo is readable by anything running on that page.",
+  "settingsKeySentOnlyProviderChooseSaving": "The key is sent only to the provider you choose, and saving an empty key removes it from this device.",
+  "settingsLight": "Light",
+  "settingsLoadSampleNotes": "Load sample notes",
+  "settingsManageNotes": "Manage notes",
+  "settingsNewNotesAreSearchableByKeyword": "New notes are searchable by keyword immediately. Indexing adds meaning-based search, so a passage can be found by what it says even when the words differ.",
+  "settingsNotebookCanLeaveAsOneFile": "Your notebook can leave as one file and come back the same way. Everything here stays on this device.",
+  "settingsNotebookData": "Notebook & data",
+  "settingsNotesAlreadyExistDiffer": "Notes that already exist and differ",
+  "settingsOnePlainTextFileEveryNote": "One plain-text file of every note. Images are named, not included.",
+  "settingsOpensDevicesOwnFileChooser": "Opens this device's own file chooser.",
+  "settingsPrivacyStorage": "Privacy & storage",
+  "settingsReadFileSynapseSavedMostRecently": "Read the file Synapse saved most recently.",
+  "settingsReadingNotes": "Reading your notes…",
+  "settingsReadyMadeNotebookTryingApp": "A ready-made notebook for trying the app.",
+  "settingsRemovesAllNotesFromDeviceIncluding": "This removes all notes from this device, including any sample notes. It cannot be undone.",
+  "settingsReplaceNotebook": "Replace your notebook?",
+  "settingsReplaceNotes": "Replace notes",
+  "settingsReplaceSampleNotes": "Replace with sample notes",
+  "settingsSampleNotes": "Sample notes",
+  "settingsSampleNotesTestingTools": "Sample notes and testing tools.",
+  "settingsSaveKey": "Save key",
+  "settingsSearchIndexing": "Search & indexing",
+  "settingsSearchMatchesWordsMeaning": "Search matches words and meaning.",
+  "settingsStoredDeviceOnlyNeverSentAnywhere": "Stored on this device only. Never sent anywhere but the provider you choose.",
+  "settingsSynapseAnswersFromNotesNoKey": "Synapse answers from your notes with no key at all: the reply is extracted on this device. A key lets a model write the reply instead — still built only from your notes, and still cited.",
+  "settingsSynapseLocalFirstNotebookKeptDevice": "Synapse is local-first. Your notebook is kept on this device, there is no Synapse account, and nothing is uploaded to us.",
+  "settingsSystem": "System",
+  "settingsTheyAreAlreadySearchableByKeyword": "They are already searchable by keyword.",
+  "settingsToolsTestingDemonstrationsTheseActionsChange": "Tools for testing and demonstrations. These actions change the notebook on this device.",
+  "settingsVersionImportedOneDiffer": "Your version and the imported one differ.",
+  "settingsWebThereNoSecureStorageAvailable": "On the web there is no secure storage available to a page, so a key typed into the demo is readable by anything running on that page. That is why the demo needs no key at all, and why a restricted key, or none, is the safer choice there.",
+  "settingsWhereApiKeyLives": "Where your API key lives",
+  "settingsWhereNotesKeyAreKept": "Where your notes and key are kept.",
+  "settingsWhereNotesLive": "Where your notes live",
+  "shellCancel": "Cancel",
+  "shellDeleteSelectedNotes": "Delete selected notes",
+  "askEmptyBody": "Answers are based solely on your notes, with links to the passages that support them. If your notes don’t contain enough information to answer a question, you’ll be told rather than given a guess.",
+  "notesSearchLabel": "Search your notes",
+  "notebookTagPickerLabel": "Search or create a tag",
+  "notebookTagPickerHint": "Search or create a tag…",
+  "designUngrounded": "Your notes do not answer this. Nothing was generated, because the answer would not have come from them.",
+  "designUncited": "No notes were cited by this answer.",
+  "designGroundedCaption": "Based on information in your notes.",
+  "editorNoteNotFoundBody": "This note is not in your notebook. It may have been deleted, or the link may be out of date.",
+  "editorMarkdownHint": "Markdown is rendered here. To show a marker as text, put a backslash before it (\\*), or wrap it in backticks (`*`).",
+  "notebookSaveFailedBody": "A note could not be saved, so your last edit is only on the note itself. Open it and try again.",
+  "notebookNoTagsYet": "No tags on this note yet. Type a name above to add one.",
+  "notesSearchEmptyBody": "Type a word or a phrase. Results are ranked by relevance and open the note they came from.",
+  "notesEmptyBody": "Write your first note. It stays on this device and is indexed here, so you can search it by word or by meaning — and ask questions about it, with links to the passages an answer used.",
+  "settingsDemoAddsSamples": "Adds the samples to an empty notebook.",
+  "notebookNoRelatedYet": "Nothing else in your notebook is close to this note yet.",
+  "notebookLookingForRelated": "Looking for related notes…",
+  "errorGeneric": "Something went wrong.",
+  "errorStorage": "Could not read your notes. Restart the app.",
+  "errorNoteNotFound": "That note is not in your notebook.",
+  "errorNetwork": "You appear to be offline.",
+  "errorInvalidKey": "That API key was rejected. Check it and retry.",
+  "errorRateLimited": "Rate limited by the provider. Try again shortly.",
+  "errorProvider": "The model provider returned an unusable reply.",
+  "errorEmbeddingMismatch": "Re-indexing your notes for a new embedder.",
+  "errorDemoConflict": "The sample notes could not be added.",
+  "errorImagePickCancelled": "No image was chosen.",
+  "errorUnreadableAttachment": "That image could not be read.",
+  "errorAttachmentTooLarge": "That image is too large to attach.",
+  "errorPhotoPermission": "Synapse could not open your photos. Allow access in Settings and try again.",
+  "errorTextRecognition": "Text could not be read from that image.",
+  "errorNotebookTransfer": "That notebook file could not be read.",
+  "errorExportFailed": "The export failed.",
+  "errorImportFailed": "The import failed.",
+  "errorExportUnreadable": "That file could not be read.",
+  "errorClearNotes": "Could not clear the notes.",
+  "errorLoadSamples": "Could not load the samples.",
+  "errorIndexingFailed": "Indexing failed.",
+  "errorTagsUnreadable": "Your tags could not be read.",
+  "notesSampleLoaded": "Loaded {count} sample notes so there is something to search. They are ordinary notes — edit or delete them freely, or clear them from Settings.",
+  "@notesSampleLoaded": {
+    "description": "Shown after the sample notebook is seeded. {count} is the number of notes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesPendingIndex": "{count, plural, =1{1 passage still to be indexed. It is searchable by keyword now.} other{{count} passages still to be indexed. They are searchable by keyword now.}}",
+  "@notesPendingIndex": {
+    "description": "The indexing backlog notice on the notes list.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesNoMatchesBody": "Nothing in your notes matches “{query}”. Try different words, or a phrase you remember writing.",
+  "@notesNoMatchesBody": {
+    "description": "The empty search result. {query} is what the reader typed.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTagScopeLabel": "#{name}",
+  "@notesTagScopeLabel": {
+    "description": "A tag scope chip. The # is the tag marker and is not translated.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editorTagCount": "{count, plural, =1{1 tag} other{{count} tags}}",
+  "@editorTagCount": {
+    "description": "The metadata row's tag count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPendingIndexTitle": "{count, plural, =1{1 passage still to index} other{{count} passages still to index}}",
+  "@settingsPendingIndexTitle": {
+    "description": "The indexing row on the search and indexing page.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookCreateTag": "Create #{name}",
+  "@notebookCreateTag": {
+    "description": "The last row of the tag picker when the typed name is not a tag yet.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookRemoveTag": "Remove #{name}",
+  "@notebookRemoveTag": {
+    "description": "The remove action on an attached tag.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDeletedNotes": "{count, plural, =1{Deleted 1 note.} other{Deleted {count} notes.}}",
+  "@settingsDeletedNotes": {
+    "description": "Confirmation after clearing the notebook.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "editorImageUnavailable": "Image not available",
+  "@editorImageUnavailable": {},
+  "editorImageUnreadable": "The image could not be read.",
+  "@editorImageUnreadable": {},
+  "editorImageNotShown": "Image not available: this image could not be shown.",
+  "@editorImageNotShown": {},
+  "settingsReplyModel": "With a key saved, replies are written by {model} via {baseUrl}.",
+  "@settingsReplyModel": {
+    "description": "Named with the model and the endpoint, so the reader sees what will be contacted.",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      },
+      "baseUrl": {
+        "type": "String"
+      }
+    }
+  },
+  "designCitationLabel": "Citation {marker}",
+  "@designCitationLabel": {
+    "placeholders": {
+      "marker": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsThisFile": "This file",
+  "@settingsThisFile": {
+    "description": "Stands in for a file name when the platform did not give one."
+  },
+  "settingsPlanLine": "{fileName}: {summary}",
+  "@settingsPlanLine": {
+    "description": "The first line of an import preview: which file, and what it would change.",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      },
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsReplaceConflict": "Replace “{title}” with the imported version",
+  "@settingsReplaceConflict": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsImagesNamed": "{count, plural, =1{This file names 1 image and does not include it.} other{This file names {count} images and does not include them.}}",
+  "@settingsImagesNamed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsUnchangedNotes": "{count, plural, =1{1 note is already the same and is left alone.} other{{count} notes are already the same and are left alone.}}",
+  "@settingsUnchangedNotes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsImportCount": "Import {count, plural, =1{1 note} other{{count} notes}}",
+  "@settingsImportCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsWouldExport": "This would export {count, plural, =1{1 note} other{{count} notes}}.",
+  "@settingsWouldExport": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPlanAdded": "{count, plural, =1{1 new note would be added.} other{{count} new notes would be added.}}",
+  "@settingsPlanAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPlanUnchanged": "{count, plural, =1{1 note is already the same.} other{{count} notes are already the same.}}",
+  "@settingsPlanUnchanged": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPlanConflicts": "{count, plural, =1{1 note exists and differs — choose below.} other{{count} notes exist and differ — choose below.}}",
+  "@settingsPlanConflicts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPlanNoNotes": "This file holds no notes.",
+  "@settingsPlanNoNotes": {},
+  "settingsMissingFields": "This file does not carry: {fields}.",
+  "@settingsMissingFields": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsExportedAs": "{count, plural, =1{Exported 1 note as {fileName}.} other{Exported {count} notes as {fileName}.}}",
+  "@settingsExportedAs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsExportedImagesOmitted": "{count, plural, =1{1 image is named in it but not included.} other{{count} images are named in it but not included.}}",
+  "@settingsExportedImagesOmitted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsImportedNotes": "{count, plural, =1{Imported 1 note.} other{Imported {count} notes.}}",
+  "@settingsImportedNotes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsReplacedNotes": "{count, plural, =1{Replaced 1 note.} other{Replaced {count} notes.}}",
+  "@settingsReplacedNotes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsNothingWritten": "Nothing was written.",
+  "@settingsNothingWritten": {},
+  "settingsConflictsKept": "{count, plural, =1{1 conflicting note was left as it is.} other{{count} conflicting notes were left as they are.}}",
+  "@settingsConflictsKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsImagesOmitted": "{count, plural, =1{1 image in this file was not included.} other{{count} images in this file were not included.}}",
+  "@settingsImagesOmitted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "editorUntitledNote": "Untitled note",
+  "@editorUntitledNote": {
+    "description": "Used when a note has no title and no first line to stand in for one."
+  },
+  "titleLanguage": "Language",
+  "@titleLanguage": {
+    "description": "The Settings page that picks the app language."
+  },
+  "settingsLanguage": "Language",
+  "@settingsLanguage": {
+    "description": "The Settings row that opens the language picker."
+  },
+  "settingsLanguageSubtitle": "The language Synapse speaks.",
+  "@settingsLanguageSubtitle": {
+    "description": "The language row's one-line description."
+  },
+  "languageSystemSubtitle": "Following your device: {language}",
+  "@languageSystemSubtitle": {
+    "description": "The first row of the picker, which defers to the phone. {language} is the endonym of the language the device currently resolves to.",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "languageExplanation": "Synapse is available in {count} languages. The interface, and the formatting of numbers and dates, follow the language you choose.",
+  "@languageExplanation": {
+    "description": "The paragraph under the language list. {count} is the number of languages the build supports.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "askAskQuestionSeePassagesBehindIts": "Ask a question to see the passages behind its answer.",
+  "askNoteUnavailable": "Note unavailable",
+  "askThereNoOtherRetrievedPassagesAnswer": "There are no other retrieved passages for this answer.",
+  "designAddNote": "Add note",
+  "designCited": "Not cited",
+  "designCitedNote": "Cited note",
+  "designDeselectNote": "Deselect note",
+  "designNewNote": "New note",
+  "designRetrievedNote": "Retrieved note",
+  "designSelectNote": "Select note",
+  "editorBulletedList": "Bulleted list",
+  "editorEditNote": "Edit note",
+  "editorEditingToolbar": "Editing toolbar",
+  "editorNoteCouldSavedTextStillHere": "Your note could not be saved. Your text is still here — try again.",
+  "editorNumberedList": "Numbered list",
+  "editorPaperColour": "Paper colour",
+  "editorReadNote": "Read note",
+  "editorSavedNotebook": "Saved to your notebook.",
+  "notebookDeleteNote": "Delete this note?",
+  "notebookNearlySameNote": "Nearly the same as this note",
+  "notesCloseSearch": "Close search",
+  "notesDeselectNote": "Deselect note",
+  "notesSelectNote": "Select note",
+  "settingsAskingDeviceFile": "Asking this device for a file…",
+  "settingsDeviceWritingReadingSearchingNotes": "On this device. Writing, reading and searching your notes work without a network, and nothing is uploaded.",
+  "@settingsDeviceWritingReadingSearchingNotes": {
+    "description": "What the app does with notes on a device, where storage is local."
+  },
+  "settingsHideKey": "Hide key",
+  "settingsKeyRemovedAnswersWillExtractedFrom": "Key removed. Answers will be extracted from your notes.",
+  "settingsKeySavedDevice": "A key is saved on this device.",
+  "settingsNoKeySavedAnswersExtractedFrom": "No key saved. Answers are extracted from your notes.",
+  "settingsNothingWaitingIndexed": "Nothing was waiting to be indexed.",
+  "settingsReadingLastExportSynapseSaved": "Reading the last export Synapse saved…",
+  "settingsShowKey": "Show key",
+  "designUngroundedBody": "{count, plural, =1{Part of this answer cites a passage {markers} that was never in the notes searched. Treat those claims as unsupported.} other{Part of this answer cites passages {markers} that were never in the notes searched. Treat those claims as unsupported.}}",
+  "@designUngroundedBody": {
+    "description": "Semantics for an answer that cites passages the notes do not contain. {markers} is the list of citation markers, already bracketed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "markers": {
+        "type": "String"
+      }
+    }
+  },
+  "designViewOtherNotes": "{count, plural, =1{View 1 other retrieved note} other{View {count} other retrieved notes}}",
+  "@designViewOtherNotes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "askAnswerIncompleteBody": "The answer did not finish, so there are no retrieved passages to show.",
+  "@askAnswerIncompleteBody": {},
+  "askAllPassagesInSourcesBody": "All the retrieved passages used for this answer are already shown in Sources.",
+  "@askAllPassagesInSourcesBody": {},
+  "settingsBrowserStorageBody": "On this device, using the browser’s “{mode}” storage.",
+  "@settingsBrowserStorageBody": {
+    "description": "The storage note on the privacy page, naming the browser storage mode the web build is using.",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsNothingUploadedBody": "Nothing is uploaded.",
+  "@settingsNothingUploadedBody": {},
+  "editorBold": "Bold",
+  "@editorBold": {},
+  "editorHeading": "Heading",
+  "@editorHeading": {},
+  "editorChecklist": "Checklist",
+  "@editorChecklist": {},
+  "designUncitedBody": "This answer cites no passage, so it cannot be traced back to a note.",
+  "@designUncitedBody": {},
+  "settingsAppearance": "Appearance",
+  "@settingsAppearance": {
+    "description": "The heading above the theme switcher on the Settings overview."
+  },
+  "titleHowItWorks": "How Synapse works",
+  "@titleHowItWorks": {
+    "description": "The Settings page that explains the app. Also the browser tab title for it."
+  },
+  "settingsHowItWorks": "How Synapse works",
+  "@settingsHowItWorks": {
+    "description": "The Settings overview row that opens the explanation."
+  },
+  "settingsHowItWorksSubtitle": "Writing, finding and asking, in one page.",
+  "@settingsHowItWorksSubtitle": {
+    "description": "The one-line description under that row."
+  },
+  "languageSystemDefault": "System default",
+  "@languageSystemDefault": {
+    "description": "The first row of the language picker: use whatever the phone is set to. The endonyms beside it are never translated."
+  },
+  "askAnswering": "Answering",
+  "@askAnswering": {
+    "description": "The send control's tooltip while an answer is streaming."
+  },
+  "askSubmit": "Ask",
+  "@askSubmit": {
+    "description": "The send control's tooltip when nothing is streaming."
+  },
+  "askGeneratedWithKey": "Generated with your API key",
+  "@askGeneratedWithKey": {
+    "description": "The Ask screen's line naming how the answer was written, when an API key is set."
+  },
+  "askExtractedFromNotes": "Extracted from your notes",
+  "@askExtractedFromNotes": {
+    "description": "The Ask screen's line naming how the answer was written, with no key."
+  },
+  "notesLibraryTitle": "Your library",
+  "@notesLibraryTitle": {
+    "description": "The caption above the notes list's count."
+  },
+  "notesLibraryCount": "{count, plural, =1{1 note} other{{count} notes}}",
+  "@notesLibraryCount": {
+    "description": "The number of notes in the library.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesSearchAction": "Search",
+  "@notesSearchAction": {
+    "description": "The search control's name and tooltip when search is closed."
+  },
+  "matchByKeywords": "Matched by keywords",
+  "@matchByKeywords": {
+    "description": "A search result found by keyword (FTS5)."
+  },
+  "matchByMeaning": "Matched by meaning",
+  "@matchByMeaning": {
+    "description": "A search result found by vector similarity."
+  },
+  "matchByBoth": "Matched by both",
+  "@matchByBoth": {
+    "description": "A search result found by both halves of the hybrid search."
+  },
+  "matchFallback": "Matched",
+  "@matchFallback": {
+    "description": "A result whose match reason this build does not have a sentence for."
+  },
+  "howItWorksIntro": "A notebook that stays on this device, and can answer questions about what you wrote.",
+  "@howItWorksIntro": {
+    "description": "The first paragraph of the How Synapse works page."
+  },
+  "howItWorksWritingTitle": "Writing",
+  "@howItWorksWritingTitle": {
+    "description": "A section heading on the How Synapse works page."
+  },
+  "howItWorksWritingBody": "A note is a page. Write freely; it saves as you go, on this device.",
+  "@howItWorksWritingBody": {
+    "description": "What writing a note does."
+  },
+  "howItWorksFindingTitle": "Finding",
+  "@howItWorksFindingTitle": {
+    "description": "A section heading on the How Synapse works page."
+  },
+  "howItWorksFindingBody": "Search matches the words you type and the sense of what you wrote, at the same time. Each result says which one found it.",
+  "@howItWorksFindingBody": {
+    "description": "How search works."
+  },
+  "howItWorksAskingTitle": "Asking",
+  "@howItWorksAskingTitle": {
+    "description": "A section heading on the How Synapse works page."
+  },
+  "howItWorksAskingBody": "Ask answers from your own notes and shows the passages it used. If your notes do not cover the question, it says so instead of guessing.",
+  "@howItWorksAskingBody": {
+    "description": "How asking works."
+  },
+  "howItWorksTwoWaysTitle": "Two ways to answer",
+  "@howItWorksTwoWaysTitle": {
+    "description": "A section heading on the How Synapse works page."
+  },
+  "howItWorksTwoWaysBody": "Without an API key, an answer is extracted from your notes — text chosen from what you wrote. With a key, a model writes the answer, with the same sources shown. The key is optional.",
+  "@howItWorksTwoWaysBody": {
+    "description": "The difference between an extracted answer and a generated one."
+  },
+  "howItWorksDataTitle": "Your data",
+  "@howItWorksDataTitle": {
+    "description": "A section heading on the How Synapse works page."
+  },
+  "howItWorksDataBody": "There is no account and nothing is uploaded. The only thing that leaves the device is a question you ask, sent to the provider you chose, and only when a key is set.",
+  "@howItWorksDataBody": {
+    "description": "What leaves the device, and when."
+  },
+  "howItWorksSeePrivacy": "Where your notes and key are kept",
+  "@howItWorksSeePrivacy": {
+    "description": "The link from How it works to the privacy page."
+  },
+  "howItWorksAddKey": "Add an API key",
+  "@howItWorksAddKey": {
+    "description": "The action offered when no API key is set."
+  },
+  "editorItalic": "Italic",
+  "editorCode": "Code",
+  "editorImage": "Image",
+  "editorTags": "Tags",
+  "notebookDeleteNotes": "{count, plural, =1{Delete this note?} other{Delete {count} notes?}}",
+  "@notebookDeleteNotes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookDeleteNoteBody": "“{title}” and its index entries will be removed. This cannot be undone.",
+  "@notebookDeleteNoteBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notebookDeleteNotesBody": "{count, plural, =1{1 note and its index entries will be removed. This cannot be undone.} other{{count} notes and their index entries will be removed. This cannot be undone.}}",
+  "@notebookDeleteNotesBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "designShare": "Share",
+  "designThinking": "Thinking…",
+  "designCitedNotes": "{count, plural, =1{1 cited note} other{{count} cited notes}}",
+  "@designCitedNotes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "designCitedPassages": "{count, plural, =1{1 passage} other{{count} passages}}",
+  "@designCitedPassages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "designImageNotAvailable": "Image not available: {name}",
+  "@designImageNotAvailable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editorPaperTone": "{name} paper",
+  "@editorPaperTone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDemoLoaded": "{notes, plural, =1{Loaded 1 sample note} other{Loaded {notes} sample notes}} and {passages, plural, =1{indexed 1 passage} other{indexed {passages} passages}}. Open the Ask tab.",
+  "@settingsDemoLoaded": {
+    "placeholders": {
+      "notes": {
+        "type": "int"
+      },
+      "passages": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsIndexedPassages": "{count, plural, =1{Indexed 1 passage.} other{Indexed {count} passages.}}",
+  "@settingsIndexedPassages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsIndexedRemaining": "{count, plural, =1{1 passage remaining.} other{{count} passages remaining.}}",
+  "@settingsIndexedRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsKeySavedModel": "Key saved. Answers will be written by {model}.",
+  "@settingsKeySavedModel": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "askSavedDate": "Saved {date}",
+  "@askSavedDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  }
+}

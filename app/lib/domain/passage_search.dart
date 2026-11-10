@@ -2,6 +2,7 @@ library;
 
 import 'package:synapse_core/synapse_core.dart';
 
+import '../core/failure_exception.dart';
 import 'entities.dart';
 import 'repositories.dart';
 
@@ -36,7 +37,7 @@ class PassageSearch {
 
     final keywordResult = await repository.searchKeyword(trimmed, limit: take);
     if (keywordResult.isErr) {
-      throw keywordResult.failureOrNull!.userMessage;
+      throw FailureException(keywordResult.failureOrNull!);
     }
 
     var keywordHits = keywordResult.valueOrNull ?? const <RetrievedPassage>[];

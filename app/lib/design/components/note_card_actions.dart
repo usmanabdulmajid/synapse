@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:lottie/lottie.dart';
 
+import '../../l10n/l10n.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/lottie.dart';
 import '../tokens/motion.dart';
@@ -12,7 +13,6 @@ import '../tokens/scales.dart';
 
 enum NoteCardAction {
   delete(
-    'Delete',
     LucideIcons.trash,
     ColorRole.error,
     ColorRole.onError,
@@ -20,22 +20,18 @@ enum NoteCardAction {
   ),
 
   share(
-    'Share',
     LucideIcons.share,
     ColorRole.primary,
     ColorRole.onPrimary,
     SynapseLottie.share,
   );
 
-  const NoteCardAction(
-    this.label,
-    this.icon,
-    this.fill,
-    this.onFill,
-    this.artwork,
-  );
+  const NoteCardAction(this.icon, this.fill, this.onFill, this.artwork);
 
-  final String label;
+  String labelIn(AppLocalizations l10n) => switch (this) {
+    NoteCardAction.delete => l10n.actionDelete,
+    NoteCardAction.share => l10n.designShare,
+  };
 
   final IconData icon;
 
@@ -208,7 +204,7 @@ class NoteCardActionTarget extends StatelessWidget {
               curve: Curves.easeOut,
               child: ExcludeSemantics(
                 child: Text(
-                  action.label,
+                  action.labelIn(context.l10n),
                   maxLines: 1,
                   overflow: TextOverflow.clip,
                   style: theme.textTheme.labelSmall,

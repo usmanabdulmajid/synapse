@@ -15,12 +15,14 @@ import 'package:synapse_app/presentation/settings/settings_rows.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import 'support/file_store_fake.dart';
+import 'support/strings.dart';
 import 'support/test_harness.dart';
 
 const double minimumTarget = 44;
 
-const String conflictBoxLabel =
-    'Replace "Tasting notes" with the imported version';
+final String conflictBoxLabel = englishStrings.settingsReplaceConflict(
+  'Tasting notes',
+);
 
 String fileWithAConflict() => writeNotebookExport(
   NotebookExport(

@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:auto_route/auto_route.dart';
 
 import '../../app/app_router.gr.dart';
-
+import '../../l10n/l10n.dart';
 import '../../app/back.dart';
 import '../../app/destinations.dart';
 import '../../design/design.dart';
@@ -29,11 +29,16 @@ class OtherRetrievedNotesScreen extends ConsumerWidget {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(LucideIcons.arrow_left),
-          tooltip: 'Back',
+          tooltip: context.l10n.askBack,
 
           onPressed: () => handleBack(context.router.root),
         ),
-        title: Text(const OtherRetrievedNotesDestination().displayTitle),
+        title: Text(
+          destinationTitle(
+            context.l10n,
+            const OtherRetrievedNotesDestination(),
+          ),
+        ),
       ),
       body: state.isStreaming
           ? const Center(child: CircularProgressIndicator())
@@ -58,6 +63,8 @@ class OtherRetrievedNotesScreen extends ConsumerWidget {
                 final source = other[index];
                 return AnswerSourceCard(
                   source: source.toAnswerSource(
+                    context.l10n,
+
                     onTap: source.note == null
                         ? null
                         : () => context.router.root.push(
@@ -94,18 +101,16 @@ class _EmptyOtherNotes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final message = !asked
-        ? 'Ask a question to see the passages behind its answer.'
+        ? context.l10n.askAskQuestionSeePassagesBehindIts
         : failed && !hasSources
-        ? 'The answer did not finish, so there are no retrieved passages to '
-              'show.'
+        ? context.l10n.askAnswerIncompleteBody
         : hasSources && hasCited
-        ? 'All the retrieved passages used for this answer are already shown '
-              'in Sources.'
-        : 'There are no other retrieved passages for this answer.';
+        ? context.l10n.askAllPassagesInSourcesBody
+        : context.l10n.askThereNoOtherRetrievedPassagesAnswer;
 
     return EmptyState(
       icon: LucideIcons.file_search,
-      title: 'No other retrieved notes',
+      title: context.l10n.askNoOtherRetrievedNotes,
       message: message,
     );
   }

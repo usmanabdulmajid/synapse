@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_router.gr.dart';
 import '../../app/destinations.dart';
 import '../../design/design.dart';
+import '../../l10n/l10n.dart';
 import '../../injection.dart';
 import 'settings_page.dart';
 import 'settings_rows.dart';
@@ -25,67 +26,55 @@ class HowItWorksScreen extends ConsumerWidget {
     final needsKey = llm.value?.providerId == 'extractive-demo';
 
     return SettingsPage(
-      title: const HowItWorksDestination().displayTitle,
+      title: destinationTitle(context.l10n, const HowItWorksDestination()),
       children: [
-        Text(
-          'A notebook that stays on this device, and can answer questions about '
-          'what you wrote.',
-          style: theme.textTheme.bodyMedium,
-        ),
+        Text(context.l10n.howItWorksIntro, style: theme.textTheme.bodyMedium),
         const SizedBox(height: SynapseSpacing.xxl),
         SettingsInfoSection(
-          title: 'Writing',
+          title: context.l10n.howItWorksWritingTitle,
           children: [
             Text(
-              'A note is a page. Write freely; it saves as you go, on this '
-              'device.',
+              context.l10n.howItWorksWritingBody,
               style: theme.textTheme.bodyMedium,
             ),
           ],
         ),
         const SizedBox(height: SynapseSpacing.xxl),
         SettingsInfoSection(
-          title: 'Finding',
+          title: context.l10n.howItWorksFindingTitle,
           children: [
             Text(
-              'Search matches the words you type and the sense of what you '
-              'wrote, at the same time. Each result says which one found it.',
+              context.l10n.howItWorksFindingBody,
               style: theme.textTheme.bodyMedium,
             ),
           ],
         ),
         const SizedBox(height: SynapseSpacing.xxl),
         SettingsInfoSection(
-          title: 'Asking',
+          title: context.l10n.howItWorksAskingTitle,
           children: [
             Text(
-              'Ask answers from your own notes and shows the passages it used. '
-              'If your notes do not cover the question, it says so instead of '
-              'guessing.',
+              context.l10n.howItWorksAskingBody,
               style: theme.textTheme.bodyMedium,
             ),
           ],
         ),
         const SizedBox(height: SynapseSpacing.xxl),
         SettingsInfoSection(
-          title: 'Two ways to answer',
+          title: context.l10n.howItWorksTwoWaysTitle,
           children: [
             Text(
-              'Without an API key, an answer is extracted from your notes — text '
-              'chosen from what you wrote. With a key, a model writes the answer, '
-              'with the same sources shown. The key is optional.',
+              context.l10n.howItWorksTwoWaysBody,
               style: theme.textTheme.bodyMedium,
             ),
           ],
         ),
         const SizedBox(height: SynapseSpacing.xxl),
         SettingsInfoSection(
-          title: 'Your data',
+          title: context.l10n.howItWorksDataTitle,
           children: [
             Text(
-              'There is no account and nothing is uploaded. The only thing that '
-              'leaves the device is a question you ask, sent to the provider you '
-              'chose, and only when a key is set.',
+              context.l10n.howItWorksDataBody,
               style: theme.textTheme.bodyMedium,
             ),
             TextButton(
@@ -97,7 +86,7 @@ class HowItWorksScreen extends ConsumerWidget {
                 ),
                 foregroundColor: colors.primary,
               ),
-              child: const Text('Where your notes and key are kept'),
+              child: Text(context.l10n.howItWorksSeePrivacy),
             ),
           ],
         ),
@@ -120,7 +109,7 @@ class HowItWorksScreen extends ConsumerWidget {
                 LucideIcons.key_round,
                 size: SynapseSizing.glyphSm,
               ),
-              label: const Text('Add an API key'),
+              label: Text(context.l10n.howItWorksAddKey),
             ),
           ),
         ],

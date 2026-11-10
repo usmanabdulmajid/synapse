@@ -1,12 +1,13 @@
 library;
 
-import 'package:flutter/material.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
-import 'package:synapse_core/synapse_core.dart';
-
+import '../../l10n/l10n.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/scales.dart';
 import 'inline_notice.dart';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:synapse_core/synapse_core.dart';
 
 typedef MarkdownImageBuilder = Widget? Function(
   BuildContext context,
@@ -171,8 +172,8 @@ class _PositionedImageView extends StatelessWidget {
     if (resolved != null) return resolved;
     return InlineNotice(
       message: image.alt.isEmpty
-          ? 'Image not available'
-          : 'Image not available: ${image.alt}',
+          ? context.l10n.editorImageUnavailable
+          : context.l10n.designImageNotAvailable(image.alt),
     );
   }
 }

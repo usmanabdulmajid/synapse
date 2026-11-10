@@ -5,6 +5,8 @@ import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/presentation/ask/ask_providers.dart';
 import 'package:synapse_app/presentation/ask/ask_sources.dart';
 
+import 'support/strings.dart';
+
 Note note(String id, String title, DateTime saved, {String? paper}) => Note(
   id: id,
   title: title,
@@ -49,20 +51,23 @@ void main() {
   group('the source caption', () {
     test('says which half of retrieval found it, in search\'s own words', () {
       expect(
-        AskSource(passage: ranked(keywordRank: 1)).matchLabel,
+        AskSource(passage: ranked(keywordRank: 1)).matchLabelIn(englishStrings),
         'Matched by keywords',
       );
       expect(
-        AskSource(passage: ranked(vectorRank: 2)).matchLabel,
+        AskSource(passage: ranked(vectorRank: 2)).matchLabelIn(englishStrings),
         'Matched by meaning',
       );
       expect(
-        AskSource(passage: ranked(keywordRank: 1, vectorRank: 3)).matchLabel,
+        AskSource(passage: ranked(keywordRank: 1, vectorRank: 3))
+            .matchLabelIn(englishStrings),
         'Matched by both',
       );
 
       expect(
-        AskSource(passage: ranked(keywordRank: 1)).toAnswerSource().subtitle,
+        AskSource(passage: ranked(keywordRank: 1))
+            .toAnswerSource(englishStrings)
+            .subtitle,
         'Matched by keywords',
       );
     });
@@ -87,13 +92,13 @@ void main() {
 
     expect(cited, hasLength(1));
     expect(cited.single.marker, 1);
-    expect(cited.single.noteTitle, 'House access details');
-    expect(cited.single.metadata, 'Saved October 12');
-    expect(cited.single.toAnswerSource().paper, 'pink');
+    expect(cited.single.noteTitle(englishStrings), 'House access details');
+    expect(cited.single.metadataIn(englishStrings), 'Saved October 12');
+    expect(cited.single.toAnswerSource(englishStrings).paper, 'pink');
     expect(cited.single.excerpt, first.text);
-    expect(cited.single.toAnswerSource().sourceId, 'house');
+    expect(cited.single.toAnswerSource(englishStrings).sourceId, 'house');
     expect(uncited, hasLength(1));
-    expect(uncited.single.noteTitle, 'Bike notes');
+    expect(uncited.single.noteTitle(englishStrings), 'Bike notes');
     expect(uncited.single.marker, isNull);
   });
 
@@ -123,7 +128,7 @@ void main() {
 
     final cited = citedSources(state, notes);
     expect(cited, hasLength(2));
-    expect(cited.map((source) => source.noteTitle).toSet(), {
+    expect(cited.map((source) => source.noteTitle(englishStrings)).toSet(), {
       'House access details',
     });
     expect(cited[0].passage.chunkId, isNot(cited[1].passage.chunkId));
@@ -137,8 +142,8 @@ void main() {
     );
 
     final source = citedSources(state, notes).single;
-    expect(source.noteTitle, 'Note unavailable');
-    expect(source.metadata, isNull);
+    expect(source.noteTitle(englishStrings), 'Note unavailable');
+    expect(source.metadataIn(englishStrings), isNull);
     expect(source.excerpt, orphan.text);
   });
 
@@ -167,7 +172,7 @@ void main() {
   });
 
   test('the saved label uses the note date without inventing a year', () {
-    expect(savedLabel(DateTime(2026, 10, 12)), 'October 12');
-    expect(savedLabel(DateTime(2024, 1, 2)), 'January 2');
+    expect(savedLabel(englishStrings, DateTime(2026, 10, 12)), 'October 12');
+    expect(savedLabel(englishStrings, DateTime(2024, 1, 2)), 'January 2');
   });
 }

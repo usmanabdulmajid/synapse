@@ -12,6 +12,7 @@ import 'package:synapse_app/presentation/settings/settings_rows.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import 'support/file_store_fake.dart';
+import 'support/strings.dart';
 import 'support/test_harness.dart';
 
 Future<void> pumpSettings(
@@ -254,10 +255,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(
-      find.textContaining('not a Synapse notebook export'),
-      findsOneWidget,
-    );
+    expect(find.text(englishStrings.errorExportUnreadable), findsOneWidget);
     expect(find.byType(CheckboxListTile), findsNothing);
   });
 
@@ -319,7 +317,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(
-      find.textContaining('has not left Synapse'),
+      find.text(englishStrings.errorExportFailed),
       findsOneWidget,
       reason: 'a handover that failed is not the same fact as a cancelled one',
     );

@@ -13,6 +13,7 @@ import 'package:synapse_app/injection.dart';
 import 'package:synapse_app/main.dart';
 
 import 'support/test_harness.dart';
+import 'support/strings.dart';
 
 class AlwaysFailingPendingChunks implements NoteRepository {
   const AlwaysFailingPendingChunks();
@@ -109,7 +110,7 @@ void main() {
       );
 
       expect(
-        find.textContaining('Could not check the indexing backlog'),
+        find.text(englishStrings.errorStorage),
         findsOneWidget,
         reason: 'the error state is not reachable, so it does not exist',
       );

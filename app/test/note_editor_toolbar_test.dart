@@ -14,6 +14,7 @@ import 'note_editor_keyboard_inset_test.dart' show setKeyboard, usePhoneScreen;
 import 'support/accessibility.dart';
 import 'support/note_body.dart';
 import 'support/test_harness.dart';
+import 'support/strings.dart';
 
 const double _keyboardHeight = 300;
 
@@ -22,7 +23,7 @@ const double _phoneHeight = 780;
 
 const double _visibleBottom = _phoneHeight - _keyboardHeight;
 
-const List<String> _keyNames = [
+final List<String> _keyNames = [
   'Bold',
   'Italic',
   'Code',
@@ -32,7 +33,7 @@ const List<String> _keyNames = [
   'Checklist',
   'Image',
   'Tags',
-  paperLabel,
+  englishStrings.editorPaperColour,
 ];
 
 Future<void> openNote(
@@ -263,12 +264,14 @@ void main() {
         expect(size.height, SynapseSizing.toolbarKey);
       }
 
-      final before = tester.getRect(toolbarKey(paperLabel));
+      final before = tester.getRect(
+        toolbarKey(englishStrings.editorPaperColour),
+      );
       expect(
         before.center.dx,
         greaterThan(bar.right),
         reason:
-            '$paperLabel is already reachable at ${before.center.dx}, so this '
+            '${englishStrings.editorPaperColour} is already reachable at ${before.center.dx}, so this '
             'test is not measuring a scroll',
       );
 
@@ -292,12 +295,14 @@ void main() {
         reason: 'dragging the bar did not scroll it',
       );
 
-      final after = tester.getRect(toolbarKey(paperLabel));
+      final after = tester.getRect(
+        toolbarKey(englishStrings.editorPaperColour),
+      );
       expect(
         after.center.dx,
         lessThanOrEqualTo(bar.right),
         reason:
-            '$paperLabel is still off the bar after scrolling: its centre is at '
+            '${englishStrings.editorPaperColour} is still off the bar after scrolling: its centre is at '
             '${after.center.dx} and the bar ends at ${bar.right}',
       );
       expect(after.center.dx, greaterThanOrEqualTo(bar.left));
@@ -421,7 +426,11 @@ void main() {
       expect(tester.getSize(paper).width, SynapseSizing.toolbarKey);
       expect(tester.getSize(paper).height, SynapseSizing.toolbarKey);
 
-      expectAnnounced(tester, toolbarKey(paperLabel), paperLabel);
+      expectAnnounced(
+        tester,
+        toolbarKey(englishStrings.editorPaperColour),
+        englishStrings.editorPaperColour,
+      );
 
       final disc = find.descendant(
         of: paper,

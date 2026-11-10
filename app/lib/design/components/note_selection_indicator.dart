@@ -1,12 +1,13 @@
 library;
 
-import 'package:flutter/material.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
-
+import '../../l10n/l10n.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/motion.dart';
 import '../tokens/scales.dart';
 import '../tokens/state_layers.dart';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 
 const double noteSelectionIndicatorSize = SynapseSizing.selectionIndicator;
 
@@ -31,7 +32,9 @@ class NoteSelectionIndicator extends StatelessWidget {
     final colors = context.synapseColors;
     return Semantics(
       button: true,
-      label: selected ? 'Deselect note' : 'Select note',
+      label: selected
+          ? context.l10n.designDeselectNote
+          : context.l10n.designSelectNote,
       onTap: onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,

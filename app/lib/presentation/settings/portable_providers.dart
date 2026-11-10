@@ -1,8 +1,9 @@
 library;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import '../../core/failure_exception.dart';
 import '../../injection.dart';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ExportInventory {
   const ExportInventory({required this.notes});
@@ -17,6 +18,6 @@ final exportInventoryProvider = FutureProvider<ExportInventory>((ref) async {
   final repository = ref.watch(noteRepositoryProvider);
   final notes = await repository.listNotes();
   return ExportInventory(
-    notes: notes.getOrElse((failure) => throw failure.userMessage).length,
+    notes: notes.getOrElse((failure) => throw FailureException(failure)).length,
   );
 });

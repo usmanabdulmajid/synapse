@@ -2,6 +2,7 @@ library;
 
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
@@ -60,6 +61,7 @@ Future<void> pumpApp(
   NoteSharer? noteSharer,
   SecretStore? secretStore,
 }) async {
+  initializeDateFormatting();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [

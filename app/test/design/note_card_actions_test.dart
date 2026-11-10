@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/design/design.dart';
 
 import '../support/focus_stops.dart';
+import '../support/strings.dart';
 
 const double cardWidth = 360;
 
@@ -129,7 +130,7 @@ Set<NoteCardAction> activeActions(WidgetTester tester) => {
 double labelOpacity(WidgetTester tester, NoteCardAction action) => tester
     .widget<AnimatedOpacity>(
       find.ancestor(
-        of: find.text(action.label),
+        of: find.text(action.labelIn(englishStrings)),
         matching: find.byType(AnimatedOpacity),
       ),
     )
@@ -320,11 +321,12 @@ void main() {
         expect(
           find.byKey(noteCardActionKey(action)),
           findsNothing,
-          reason: '${action.label} exists before anything was dragged',
+          reason:
+              '${action.labelIn(englishStrings)} exists before anything was dragged',
         );
       }
       for (final action in NoteCardAction.values) {
-        expect(find.text(action.label), findsNothing);
+        expect(find.text(action.labelIn(englishStrings)), findsNothing);
       }
     });
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:auto_route/auto_route.dart';
 
+import '../../l10n/l10n.dart';
 import '../../app/back.dart';
 import '../../design/design.dart';
 
@@ -26,7 +27,7 @@ class SettingsPage extends StatelessWidget {
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(LucideIcons.arrow_left),
-          tooltip: 'Back',
+          tooltip: context.l10n.settingsBack,
           onPressed: () => _back(context),
         ),
         title: Text(title),

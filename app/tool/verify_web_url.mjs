@@ -316,12 +316,11 @@ try {
   //    is on. Each route gets its own fresh page: a background tab does not
   //    reliably honour the click that turns semantics on.
   for (const [route, marker] of [
-    // The screen's own copy, as
-    // `lib/presentation/notes/notes_screen.dart` says it. Ticket 0011 rewrote
-    // this line when the list started searching both ways, and the expectation
-    // went stale with it: a marker no build contains fails for the copy rather
-    // than for the screen.
-    ['/notes', 'Your notes, searched by word and by meaning at once.'],
+    // The screen's own affordance, as `lib/presentation/notes/notes_screen.dart`
+    // says it. The redesign removed the one-line subtitle this used to look for
+    // — the header and the search row carry the page's own copy now — so the
+    // marker follows the screen rather than the sentence a previous build had.
+    ['/notes', 'Search your notes'],
     ['/ask', 'Ask your notebook'],
     // The directory's own copy, not the key form it used to hold: the form is
     // one page in now, and a marker that no longer exists on this screen would

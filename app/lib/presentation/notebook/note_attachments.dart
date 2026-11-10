@@ -1,8 +1,7 @@
 library;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../../core/failure.dart';
+import '../../core/failure_exception.dart';
 import '../../domain/attachment_picker.dart';
 import '../../domain/attachments.dart';
 import '../../injection.dart';
@@ -10,13 +9,15 @@ import 'attachment_recognition.dart';
 import 'indexing_providers.dart';
 import 'notes_providers.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 final attachmentsOnNoteProvider =
     FutureProvider.family<NoteAttachments, String>((ref, noteId) async {
       ref.watch(libraryRevisionProvider);
       final result = await ref
           .watch(noteRepositoryProvider)
           .attachmentsOn(noteId);
-      return result.getOrElse((failure) => throw failure.userMessage);
+      return result.getOrElse((failure) => throw FailureException(failure));
     });
 
 class AttachOutcome {

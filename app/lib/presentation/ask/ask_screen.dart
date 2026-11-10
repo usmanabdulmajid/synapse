@@ -6,8 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:auto_route/auto_route.dart';
 
 import '../../app/app_router.gr.dart';
-
 import '../../design/design.dart';
+import '../../l10n/failure_text.dart';
+import '../../l10n/l10n.dart';
 import '../../injection.dart';
 import '../notebook/notes_providers.dart';
 import 'ask_providers.dart';
@@ -69,7 +70,7 @@ class _AskScreenState extends ConsumerState<AskScreen> {
                   children: [
                     if (state.failure case final failure?)
                       _FailureCard(
-                        message: failure.userMessage,
+                        message: failureMessage(context.l10n, failure),
                         onRetry: state.isStreaming
                             ? null
                             : () => _ask(_controller.text),
@@ -85,6 +86,7 @@ class _AskScreenState extends ConsumerState<AskScreen> {
                         sources: [
                           for (final source in cited)
                             source.toAnswerSource(
+                              context.l10n,
                               onTap: source.note == null
                                   ? null
                                   : () => _open(source),
@@ -148,7 +150,7 @@ class _QuestionComposer extends StatelessWidget {
         border: Border.all(color: colors.outlineHairline),
       ),
       child: Semantics(
-        label: 'Ask your notes a question',
+        label: context.l10n.askAskNotesQuestion,
         textField: true,
         child: ValueListenableBuilder<TextEditingValue>(
           valueListenable: controller,
@@ -168,7 +170,7 @@ class _QuestionComposer extends StatelessWidget {
               onTapOutside: (_) => FocusScope.of(context).unfocus(),
               style: theme.textTheme.bodyLarge,
               decoration: InputDecoration(
-                hintText: 'Ask your notes a question',
+                hintText: context.l10n.askAskNotesQuestion,
                 hintStyle: theme.textTheme.bodyMedium?.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
@@ -183,7 +185,9 @@ class _QuestionComposer extends StatelessWidget {
                   padding: const EdgeInsets.only(right: SynapseSpacing.xs),
                   child: IconButton.filled(
                     onPressed: canSend ? () => onAsk(controller.text) : null,
-                    tooltip: isStreaming ? 'Answering' : 'Ask',
+                    tooltip: isStreaming
+                        ? context.l10n.askAnswering
+                        : context.l10n.askSubmit,
                     style: IconButton.styleFrom(
                       minimumSize: const Size(
                         SynapseSizing.controlMd,
@@ -252,8 +256,8 @@ class _ModeLine extends ConsumerWidget {
           Expanded(
             child: Text(
               generated
-                  ? 'Generated with your API key'
-                  : 'Extracted from your notes',
+                  ? context.l10n.askGeneratedWithKey
+                  : context.l10n.askExtractedFromNotes,
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -272,7 +276,7 @@ class _ModeLine extends ConsumerWidget {
                 textStyle: theme.textTheme.labelSmall,
                 foregroundColor: colors.primary,
               ),
-              child: const Text('Add API key'),
+              child: Text(context.l10n.askAddApiKey),
             ),
         ],
       ),
@@ -284,13 +288,10 @@ class _AskEmptyState extends StatelessWidget {
   const _AskEmptyState();
 
   @override
-  Widget build(BuildContext context) => const EmptyState(
+  Widget build(BuildContext context) => EmptyState(
     icon: LucideIcons.messages_square,
-    title: 'Ask your notebook',
-    message:
-        'Answers are based solely on your notes, with links to the passages '
-        'that support them. If your notes don’t contain enough information to '
-        'answer a question, you’ll be told rather than given a guess.',
+    title: context.l10n.askAskNotebook,
+    message: context.l10n.askEmptyBody,
   );
 }
 
@@ -343,7 +344,7 @@ class _FailureCard extends StatelessWidget {
                       ),
                       alignment: AlignmentDirectional.centerStart,
                     ),
-                    child: const Text('Try again'),
+                    child: Text(context.l10n.askTryAgain),
                   ),
                 ],
               ],

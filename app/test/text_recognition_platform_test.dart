@@ -193,7 +193,7 @@ void main() {
         'mlkit-on-device-latin',
         reason: 'a failure says which recogniser failed',
       );
-      expect(failure.userMessage, isNotEmpty);
+      expect((failure as TextRecognitionFailure).detail, isNotEmpty);
     });
 
     test('the recogniser names the script it reads', () {

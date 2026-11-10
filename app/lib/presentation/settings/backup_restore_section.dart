@@ -1,16 +1,19 @@
 library;
 
+import '../../core/result.dart';
+import '../../design/design.dart';
+import '../../domain/notebook_transfer.dart';
+import '../../injection.dart';
+import '../../l10n/failure_text.dart';
+import '../../l10n/l10n.dart';
+import '../notebook/indexing_providers.dart';
+import '../notebook/notes_providers.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:synapse_core/synapse_core.dart';
 
-import '../../core/result.dart';
-import '../../design/design.dart';
-import '../../domain/notebook_transfer.dart';
-import '../../injection.dart';
-import '../notebook/indexing_providers.dart';
-import '../notebook/notes_providers.dart';
 import 'portable_providers.dart';
 import 'settings_rows.dart';
 
@@ -36,6 +39,7 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
   bool get _busy => _operation != null;
 
   Future<void> _export() async {
+    final l10n = context.l10n;
     setState(() {
       _operation = _Operation.export;
       _message = null;
@@ -49,14 +53,14 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
       setState(() {
         _operation = null;
         _isError = true;
-        _message = result.failureOrNull?.userMessage ?? 'The export failed.';
+        _message = l10n.errorExportFailed;
       });
       return;
     }
     setState(() {
       _operation = null;
       _isError = false;
-      _message = _exportMessage(outcome);
+      _message = _exportMessage(context.l10n, outcome);
     });
   }
 
@@ -70,6 +74,7 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
     Future<Result<ImportChoice>> Function(NotebookTransfer) read, {
     required bool useLastExport,
   }) async {
+    final l10n = context.l10n;
     setState(() {
       _operation = useLastExport
           ? _Operation.lastExport
@@ -88,8 +93,7 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
       setState(() {
         _operation = null;
         _isError = true;
-        _message =
-            result.failureOrNull?.userMessage ?? 'That file could not be read.';
+        _message = l10n.errorExportUnreadable;
       });
       return;
     }
@@ -106,6 +110,7 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
   }
 
   Future<void> _apply() async {
+    final l10n = context.l10n;
     final plan = _plan;
     if (plan == null) return;
 
@@ -124,7 +129,7 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
       setState(() {
         _operation = null;
         _isError = true;
-        _message = result.failureOrNull?.userMessage ?? 'The import failed.';
+        _message = l10n.errorImportFailed;
       });
       return;
     }
@@ -144,7 +149,7 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
       _plan = null;
       _fileName = null;
       _decisions.clear();
-      _message = _importMessage(outcome);
+      _message = _importMessage(context.l10n, outcome);
     });
   }
 
@@ -159,8 +164,8 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
   }
 
   String? get _readSentence => switch (_operation) {
-    _Operation.lastExport => 'Reading the last export Synapse saved…',
-    _Operation.chooseFile => 'Asking this device for a file…',
+    _Operation.lastExport => context.l10n.settingsReadingLastExportSynapseSaved,
+    _Operation.chooseFile => context.l10n.settingsAskingDeviceFile,
     _ => null,
   };
 
@@ -175,14 +180,12 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SettingsSection(
-          title: 'Backup & restore',
+          title: context.l10n.settingsBackupRestore,
           children: [
             SettingsRow(
               icon: LucideIcons.download,
-              title: 'Export notebook',
-              subtitle:
-                  'One plain-text file of every note. Images are named, not '
-                  'included.',
+              title: context.l10n.settingsExportNotebook,
+              subtitle: context.l10n.settingsOnePlainTextFileEveryNote,
               showChevron: false,
               onTap: _busy ? null : _export,
               trailing: _operation == _Operation.export
@@ -191,8 +194,8 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
             ),
             SettingsRow(
               icon: LucideIcons.file_up,
-              title: 'Choose a file to import',
-              subtitle: 'Opens this device\'s own file chooser.',
+              title: context.l10n.settingsChooseFileImport,
+              subtitle: context.l10n.settingsOpensDevicesOwnFileChooser,
               showChevron: false,
               onTap: _busy ? null : _chooseFile,
               trailing: _operation == _Operation.chooseFile
@@ -201,8 +204,8 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
             ),
             SettingsRow(
               icon: LucideIcons.file_clock,
-              title: 'Import the last export instead',
-              subtitle: 'Read the file Synapse saved most recently.',
+              title: context.l10n.settingsImportLastExportInstead,
+              subtitle: context.l10n.settingsReadFileSynapseSavedMostRecently,
               showChevron: false,
               onTap: _busy ? null : _chooseLastExport,
               trailing: _operation == _Operation.lastExport
@@ -246,12 +249,15 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
       children: [
         const SizedBox(height: SynapseSpacing.md),
         InlineNotice(
-          message: '${_fileName ?? 'This file'}: ${_planSummary(plan)}',
+          message: context.l10n.settingsPlanLine(
+            _fileName ?? context.l10n.settingsThisFile,
+            _planSummary(context.l10n, plan),
+          ),
         ),
         if (conflicts.isNotEmpty) ...[
           const SizedBox(height: SynapseSpacing.md),
           Text(
-            'Notes that already exist and differ',
+            context.l10n.settingsNotesAlreadyExistDiffer,
             style: theme.textTheme.titleSmall,
           ),
           for (final planned in conflicts)
@@ -265,33 +271,29 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
                           : ConflictChoice.keepLocal;
                     }),
               title: Text(
-                'Replace "${_displayTitle(planned.note)}" with the imported '
-                'version',
+                context.l10n.settingsReplaceConflict(
+                  _displayTitle(context.l10n, planned.note),
+                ),
               ),
-              subtitle: const Text('Your version and the imported one differ.'),
+              subtitle: Text(context.l10n.settingsVersionImportedOneDiffer),
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.zero,
             ),
         ],
         if (plan.missing.isNotEmpty) ...[
           const SizedBox(height: SynapseSpacing.sm),
-          InlineNotice(message: _missingSummary(plan.missing)),
+          InlineNotice(message: _missingSummary(context.l10n, plan.missing)),
         ],
         if (plan.imagesNotIncluded > 0) ...[
           const SizedBox(height: SynapseSpacing.sm),
           InlineNotice(
-            message:
-                'This file names ${_count(plan.imagesNotIncluded, 'image')} and '
-                'does not include ${plan.imagesNotIncluded == 1 ? 'it' : 'them'}.',
+            message: context.l10n.settingsImagesNamed(plan.imagesNotIncluded),
           ),
         ],
         if (plan.unchanged > 0) ...[
           const SizedBox(height: SynapseSpacing.sm),
           InlineNotice(
-            message:
-                '${_count(plan.unchanged, 'note')} '
-                '${plan.unchanged == 1 ? 'is' : 'are'} already the same and '
-                '${plan.unchanged == 1 ? 'is' : 'are'} left alone.',
+            message: context.l10n.settingsUnchangedNotes(plan.unchanged),
           ),
         ],
         const SizedBox(height: SynapseSpacing.md),
@@ -302,11 +304,11 @@ class _BackupRestoreSectionState extends ConsumerState<BackupRestoreSection> {
             FilledButton.icon(
               onPressed: _busy || written == 0 ? null : _apply,
               icon: const Icon(LucideIcons.check),
-              label: Text('Import ${_count(written, 'note')}'),
+              label: Text(context.l10n.settingsImportCount(written)),
             ),
             TextButton(
               onPressed: _busy ? null : _cancel,
-              child: const Text('Cancel'),
+              child: Text(context.l10n.settingsCancel),
             ),
           ],
         ),
@@ -327,14 +329,14 @@ class _ExportInventory extends ConsumerWidget {
     if (inventory.hasError) {
       return InlineNotice(
         tone: NoticeTone.error,
-        message: 'Could not read your notes: ${inventory.error}',
+        message: errorMessage(context.l10n, inventory.error),
       );
     }
 
     final value = inventory.value;
     if (value == null) {
       return Text(
-        'Reading your notes…',
+        context.l10n.settingsReadingNotes,
         style: theme.textTheme.bodySmall?.copyWith(
           color: colors.onSurfaceVariant,
         ),
@@ -342,7 +344,7 @@ class _ExportInventory extends ConsumerWidget {
     }
 
     return Text(
-      'This would export ${_count(value.notes, 'note')}.',
+      context.l10n.settingsWouldExport(value.notes),
       style: theme.textTheme.bodySmall?.copyWith(
         color: colors.onSurfaceVariant,
       ),
@@ -350,59 +352,58 @@ class _ExportInventory extends ConsumerWidget {
   }
 }
 
-String _planSummary(NotebookImportPlan plan) {
+String _planSummary(AppLocalizations l10n, NotebookImportPlan plan) {
   final parts = <String>[
-    if (plan.added > 0) '${_count(plan.added, 'new note')} would be added.',
-    if (plan.unchanged > 0)
-      '${_count(plan.unchanged, 'note')} '
-          '${plan.unchanged == 1 ? 'is' : 'are'} already the same.',
-    if (plan.conflicts > 0)
-      '${_count(plan.conflicts, 'note')} '
-          '${plan.conflicts == 1 ? 'exists' : 'exist'} and '
-          '${plan.conflicts == 1 ? 'differs' : 'differ'} — choose below.',
+    if (plan.added > 0) l10n.settingsPlanAdded(plan.added),
+    if (plan.unchanged > 0) l10n.settingsPlanUnchanged(plan.unchanged),
+    if (plan.conflicts > 0) l10n.settingsPlanConflicts(plan.conflicts),
   ];
-  if (parts.isEmpty) return 'This file holds no notes.';
+  if (parts.isEmpty) return l10n.settingsPlanNoNotes;
   return parts.join(' ');
 }
 
-String _missingSummary(List<MissingExportField> missing) {
+String _missingSummary(
+  AppLocalizations l10n,
+  List<MissingExportField> missing,
+) {
   final fields = <String>{for (final field in missing) field.field}.toList()
     ..sort();
-  return 'This file does not carry: ${fields.join(', ')}.';
+
+  return l10n.settingsMissingFields(fields.join(', '));
 }
 
-String? _exportMessage(ExportOutcome outcome) => switch (outcome) {
-  ExportCancelled() => null,
-  ExportWritten(:final fileName, :final notes, :final imagesNotIncluded) =>
-    'Exported ${_count(notes, 'note')} as $fileName.'
-        '${imagesNotIncluded == 0 ? '' : ' ${_count(imagesNotIncluded, 'image')} '
-                  '${imagesNotIncluded == 1 ? 'is' : 'are'} named in it but not included.'}',
-};
+String? _exportMessage(AppLocalizations l10n, ExportOutcome outcome) =>
+    switch (outcome) {
+      ExportCancelled() => null,
+      ExportWritten(:final fileName, :final notes, :final imagesNotIncluded) =>
+        [
+          l10n.settingsExportedAs(notes, fileName),
+          if (imagesNotIncluded > 0)
+            l10n.settingsExportedImagesOmitted(imagesNotIncluded),
+        ].join(' '),
+    };
 
-String _importMessage(ImportOutcome outcome) {
+String _importMessage(AppLocalizations l10n, ImportOutcome outcome) {
   final parts = <String>[
-    if (outcome.added > 0) 'Imported ${_count(outcome.added, 'note')}.',
-    if (outcome.replaced > 0) 'Replaced ${_count(outcome.replaced, 'note')}.',
-    if (outcome.added == 0 && outcome.replaced == 0) 'Nothing was written.',
+    if (outcome.added > 0) l10n.settingsImportedNotes(outcome.added),
+    if (outcome.replaced > 0) l10n.settingsReplacedNotes(outcome.replaced),
+    if (outcome.added == 0 && outcome.replaced == 0)
+      l10n.settingsNothingWritten,
     if (outcome.conflictsKept > 0)
-      '${_count(outcome.conflictsKept, 'conflicting note')} '
-          '${outcome.conflictsKept == 1 ? 'was' : 'were'} left as it is.',
+      l10n.settingsConflictsKept(outcome.conflictsKept),
     if (outcome.imagesNotIncluded > 0)
-      '${_count(outcome.imagesNotIncluded, 'image')} in this file '
-          '${outcome.imagesNotIncluded == 1 ? 'was' : 'were'} not included.',
-    if (outcome.missing.isNotEmpty) _missingSummary(outcome.missing),
+      l10n.settingsImagesOmitted(outcome.imagesNotIncluded),
+    if (outcome.missing.isNotEmpty) _missingSummary(l10n, outcome.missing),
   ];
   return parts.join(' ');
 }
 
-String _displayTitle(PortableNote note) {
+String _displayTitle(AppLocalizations l10n, PortableNote note) {
   if (note.title.trim().isNotEmpty) return note.title.trim();
   final firstLine = note.body
       .split('\n')
       .map((line) => line.trim())
       .firstWhere((line) => line.isNotEmpty, orElse: () => '');
-  if (firstLine.isEmpty) return 'Untitled note';
+  if (firstLine.isEmpty) return l10n.editorUntitledNote;
   return firstLine.length <= 60 ? firstLine : '${firstLine.substring(0, 60)}…';
 }
-
-String _count(int n, String noun) => '$n $noun${n == 1 ? '' : 's'}';

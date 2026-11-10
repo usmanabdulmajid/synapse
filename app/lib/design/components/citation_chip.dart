@@ -1,9 +1,10 @@
 library;
 
-import 'package:flutter/material.dart';
-
+import '../../l10n/l10n.dart';
 import '../tokens/color_tokens.dart';
 import '../tokens/scales.dart';
+
+import 'package:flutter/material.dart';
 
 class CitationChip extends StatelessWidget {
   const CitationChip({
@@ -30,7 +31,9 @@ class CitationChip extends StatelessWidget {
     final chipForeground = foreground ?? colors.onPrimaryContainer;
 
     return Semantics(
-      label: marker == null ? 'Not cited' : 'Citation $marker',
+      label: marker == null
+          ? context.l10n.designCited
+          : context.l10n.designCitationLabel(marker),
       child: ExcludeSemantics(
         child: CircleAvatar(
           radius: radius,

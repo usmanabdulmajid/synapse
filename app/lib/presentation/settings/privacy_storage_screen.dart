@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:auto_route/auto_route.dart';
 
+import '../../l10n/l10n.dart';
 import '../../app/destinations.dart';
 import '../../design/design.dart';
 import '../../injection.dart';
@@ -21,37 +22,30 @@ class PrivacyStorageScreen extends ConsumerWidget {
     final mode = ref.watch(storageModeProvider);
 
     return SettingsPage(
-      title: const PrivacyStorageDestination().displayTitle,
+      title: destinationTitle(context.l10n, const PrivacyStorageDestination()),
       children: [
         Text(
-          'Synapse is local-first. Your notebook is kept on this device, there '
-          'is no Synapse account, and nothing is uploaded to us.',
+          context.l10n.settingsSynapseLocalFirstNotebookKeptDevice,
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: SynapseSpacing.xxl),
         SettingsInfoSection(
-          title: 'Where your notes live',
+          title: context.l10n.settingsWhereNotesLive,
           children: [
             Text(
               mode == null
-                  ? 'On this device. Writing, reading and searching your notes '
-                        'work without a network, and nothing is uploaded.'
-                  : 'On this device, using the browser\'s "$mode" storage. '
-                        'Nothing is uploaded.',
+                  ? context.l10n.settingsDeviceWritingReadingSearchingNotes
+                  : '${context.l10n.settingsBrowserStorageBody(mode)} '
+                        '${context.l10n.settingsNothingUploadedBody}',
               style: theme.textTheme.bodyMedium,
             ),
             if (mode == inMemoryStorageMode)
-              const InlineNotice(
+              InlineNotice(
                 tone: NoticeTone.error,
-                message:
-                    'This browser gave no persistent storage, so notes will be '
-                    'lost when the tab closes.',
+                message: context.l10n.settingsBrowserGaveNoPersistentStorageSo,
               ),
             Text(
-              'Answer generation is the one part that can use the network. '
-              'Without a key, answers are extracted on this device. With a key '
-              'saved, your question and the passages used to answer it are sent '
-              'to the model provider you chose.',
+              context.l10n.settingsAnswerGenerationOnePartCanUse,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -60,23 +54,18 @@ class PrivacyStorageScreen extends ConsumerWidget {
         ),
         const SizedBox(height: SynapseSpacing.xxl),
         SettingsInfoSection(
-          title: 'Where your API key lives',
+          title: context.l10n.settingsWhereApiKeyLives,
           children: [
             Text(
-              'On Android and iOS, the key is kept in the platform\'s secure '
-              'storage — the Keystore on Android and the Keychain on iOS.',
+              context.l10n.settingsAndroidIosKeyKeptPlatforms,
               style: theme.textTheme.bodyMedium,
             ),
             Text(
-              'On the web there is no secure storage available to a page, so a '
-              'key typed into the demo is readable by anything running on that '
-              'page. That is why the demo needs no key at all, and why a '
-              'restricted key, or none, is the safer choice there.',
+              context.l10n.settingsWebThereNoSecureStorageAvailable,
               style: theme.textTheme.bodyMedium,
             ),
             Text(
-              'The key is sent only to the provider you choose, and saving an '
-              'empty key removes it from this device.',
+              context.l10n.settingsKeySentOnlyProviderChooseSaving,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onSurfaceVariant,
               ),

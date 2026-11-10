@@ -16,6 +16,7 @@ import 'note_editor_toolbar_test.dart' show focusAndRaiseKeyboard, toolbarKey;
 import 'support/fake_image_picker.dart';
 import 'support/note_body.dart';
 import 'support/test_harness.dart';
+import 'support/strings.dart';
 
 class _DenyingPicker implements picker.ImagePicker {
   _DenyingPicker(this.code);
@@ -152,7 +153,7 @@ void main() {
       expect(failure, isNot(isA<UnreadableAttachmentFailure>()));
       expect(failure, isNot(isA<TextRecognitionFailure>()));
       expect(
-        failure!.userMessage,
+        (failure! as PhotoPermissionFailure).detail,
         denial,
         reason:
             'the sentence composed where the code was read is the one shown',
@@ -203,12 +204,15 @@ void main() {
         findsOneWidget,
         reason: 'the failure is stated on the note',
       );
-      final sentence = find.descendant(of: notice, matching: find.text(denial));
+      final sentence = find.descendant(
+        of: notice,
+        matching: find.text(englishStrings.errorPhotoPermission),
+      );
       expect(sentence, findsOneWidget);
 
       expect(
         tester.getSemantics(sentence).getSemanticsData().label,
-        denial,
+        englishStrings.errorPhotoPermission,
         reason: 'the notice is announced as the sentence it shows',
       );
 

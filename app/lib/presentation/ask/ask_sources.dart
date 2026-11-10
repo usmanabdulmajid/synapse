@@ -1,12 +1,15 @@
 library;
 
-import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
 
 import '../../app/destinations.dart';
 import '../../design/design.dart';
 import '../../domain/entities.dart';
+import '../../l10n/l10n.dart';
 import 'ask_providers.dart';
 import '../match_label.dart';
+
+import 'package:flutter/foundation.dart';
 
 @immutable
 class AskSource {
@@ -22,32 +25,34 @@ class AskSource {
 
   bool get isCited => citation != null;
 
-  String get noteTitle => note?.displayTitle ?? 'Note unavailable';
+  String noteTitle(AppLocalizations l10n) =>
+      note?.displayTitle ?? l10n.askNoteUnavailable;
 
   String get excerpt => passage.text;
 
-  String? get metadata {
+  String? metadataIn(AppLocalizations l10n) {
     final note = this.note;
     if (note == null) return null;
-    return 'Saved ${savedLabel(note.updatedAt)}';
+    return l10n.askSavedDate(savedLabel(l10n, note.updatedAt));
   }
 
-  String get matchLabel => matchLabelFor(passage);
+  String matchLabelIn(AppLocalizations l10n) => matchLabelFor(l10n, passage);
 
   String get location =>
       '${NoteDestination(id: passage.noteId).location}'
       '?start=${passage.start}&end=${passage.end}';
 
-  AnswerSource toAnswerSource({VoidCallback? onTap}) => AnswerSource(
-    marker: marker,
-    title: noteTitle,
-    sourceId: passage.noteId,
-    paper: note?.paper,
-    excerpt: excerpt,
-    metadata: metadata,
-    subtitle: matchLabel,
-    onTap: onTap,
-  );
+  AnswerSource toAnswerSource(AppLocalizations l10n, {VoidCallback? onTap}) =>
+      AnswerSource(
+        marker: marker,
+        title: noteTitle(l10n),
+        sourceId: passage.noteId,
+        paper: note?.paper,
+        excerpt: excerpt,
+        metadata: metadataIn(l10n),
+        subtitle: matchLabelIn(l10n),
+        onTap: onTap,
+      );
 }
 
 List<AskSource> citedSources(AskState state, List<Note>? notes) {
@@ -104,19 +109,5 @@ int otherRetrievedNoteCount(List<AskSource> cited, List<AskSource> other) {
   }.length;
 }
 
-String savedLabel(DateTime date) => '${_months[date.month - 1]} ${date.day}';
-
-const List<String> _months = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
+String savedLabel(AppLocalizations l10n, DateTime date) =>
+    DateFormat.MMMMd(l10n.localeName).format(date);

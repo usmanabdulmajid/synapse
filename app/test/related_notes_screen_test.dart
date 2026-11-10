@@ -23,6 +23,7 @@ import 'package:synapse_app/presentation/notebook/related_notes_providers.dart';
 import 'notes_card_actions_test.dart' show RecordingNoteSharer, dragCardOnto;
 import 'support/note_body.dart';
 import 'support/test_harness.dart';
+import 'support/strings.dart';
 
 const readId = 'read';
 const readTitle = 'Kettle care';
@@ -424,9 +425,9 @@ void main() {
       expect(cards, hasLength(2));
       expect(cards.every((card) => card.preview != null), isTrue);
 
-      expect(cards.first.caption, nearDuplicateLabel);
+      expect(cards.first.caption, nearDuplicateLabel(englishStrings));
       expect(cards.last.caption, isNull);
-      expect(find.text(nearDuplicateLabel), findsOneWidget);
+      expect(find.text(nearDuplicateLabel(englishStrings)), findsOneWidget);
     });
   });
 
@@ -505,7 +506,7 @@ void main() {
           )
           .getSemanticsData();
       expect(duplicateData.label, startsWith(duplicateTitle));
-      expect(duplicateData.label, contains(nearDuplicateLabel));
+      expect(duplicateData.label, contains(nearDuplicateLabel(englishStrings)));
 
       expect(find.bySemanticsLabel('Related notes'), findsWidgets);
       handle.dispose();

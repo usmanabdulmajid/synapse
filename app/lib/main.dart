@@ -3,20 +3,27 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'app/app_router.dart';
 import 'app/destinations.dart';
 import 'app/url_strategy.dart';
 import 'design/design.dart';
+import 'l10n/l10n.dart';
 import 'presentation/settings/appearance_providers.dart';
+import 'presentation/settings/locale_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await initializeDateFormatting();
 
   useShareableUrls();
 
   final container = ProviderContainer();
   await container.read(themeModeProvider.future);
+
+  await container.read(appLocaleProvider.future);
 
   runApp(
     UncontrolledProviderScope(
@@ -46,7 +53,13 @@ class _SynapseAppState extends ConsumerState<SynapseApp>
 
     if (configuration == null || !configuration.hasSegments) return;
     final location = configuration.uri.toString();
-    final title = pageTitleFor(const RouteResolver().resolve(location));
+
+    final l10n = lookupAppLocalizations(
+      resolvedAppLocale(ref.read(appLocaleProvider).value),
+    );
+    final title = pageTitleFor(
+      destinationTitle(l10n, const RouteResolver().resolve(location)),
+    );
     if (title == _lastTitle) return;
     _lastTitle = title;
 
@@ -106,6 +119,8 @@ class _SynapseAppState extends ConsumerState<SynapseApp>
     final opening = widget.initialLocation;
     final themeMode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
 
+    final locale = ref.watch(appLocaleProvider).value;
+
     final reduceMotion = WidgetsBinding
         .instance
         .platformDispatcher
@@ -114,8 +129,17 @@ class _SynapseAppState extends ConsumerState<SynapseApp>
     return MaterialApp.router(
       title: opening == null
           ? appName
-          : pageTitleFor(const RouteResolver().resolve(opening)),
+          : pageTitleFor(
+              destinationTitle(
+                lookupAppLocalizations(resolvedAppLocale(locale)),
+                const RouteResolver().resolve(opening),
+              ),
+            ),
       debugShowCheckedModeBanner: false,
+
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       themeMode: themeMode,
       theme: SynapseTheme.light,
       darkTheme: SynapseTheme.dark,
