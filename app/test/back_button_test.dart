@@ -11,6 +11,7 @@ import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/presentation/settings/settings_rows.dart';
 
+import 'related_notes_screen_test.dart' show seedIndexed;
 import 'support/test_harness.dart';
 
 String locationOf(WidgetTester tester) {
@@ -243,6 +244,66 @@ void main() {
       expect(find.text('House'), findsOneWidget);
       expect(locationOf(tester), '/notes');
     });
+
+    testWidgets(
+      'a note opened from search closes back onto it, and the next back closes '
+      'search rather than leaving',
+      (tester) async {
+        final database = createTestDatabase();
+        addTearDown(database.close);
+
+        await seedIndexed(createTestContainer(database), [
+          Note(
+            id: 'house',
+            title: 'House',
+            body: 'The spare key is under the third flowerpot.',
+            updatedAt: DateTime(2026, 10, 3),
+            createdAt: DateTime(2026, 10, 3),
+          ),
+        ]);
+
+        var leftTheApp = false;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'SystemNavigator.pop') leftTheApp = true;
+            return null;
+          },
+        );
+
+        await pumpApp(tester, database);
+        await tester.tap(find.byTooltip('Search'));
+        await tester.pump();
+        await tester.enterText(find.byType(TextField), 'house');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        await tester.tap(find.text('House'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(find.byType(NoteEditorScreen), findsOneWidget);
+
+        await pressBack(tester);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(find.byType(NoteEditorScreen), findsNothing);
+        expect(find.byType(TextField), findsOneWidget);
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller?.text,
+          'house',
+        );
+
+        final handled = await pressBack(tester);
+        await settleAfterBack(tester);
+
+        expect(handled, isTrue);
+        expect(leftTheApp, isFalse);
+        expect(find.byType(TextField), findsNothing);
+        expect(find.byTooltip('Close search'), findsNothing);
+        expect(find.byTooltip('Search'), findsOneWidget);
+        expect(locationOf(tester), '/notes');
+      },
+    );
 
     testWidgets('back is declined rather than answered with a move', (
       tester,

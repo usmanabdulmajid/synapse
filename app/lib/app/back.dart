@@ -7,21 +7,33 @@ import 'package:auto_route/auto_route.dart';
 import 'destinations.dart';
 
 bool handleBack(StackRouter router) {
+  if (_backInFlight[router] ?? false) return true;
   final decision = const RouteResolver().back(
     router.currentPath,
     canPop: router.canPop(),
   );
   switch (decision) {
     case PopBack():
-      unawaited(router.maybePop());
+      _backInFlight[router] = true;
+      unawaited(
+        router.maybePop().whenComplete(() => _backInFlight[router] = false),
+      );
       return true;
     case GoBack(:final destination):
-      unawaited(_goBackTo(router, destination.location));
+      _backInFlight[router] = true;
+      unawaited(
+        _goBackTo(
+          router,
+          destination.location,
+        ).whenComplete(() => _backInFlight[router] = false),
+      );
       return true;
     case LeaveApp():
       return false;
   }
 }
+
+final Expando<bool> _backInFlight = Expando<bool>('backInFlight');
 
 Future<void> _goBackTo(StackRouter router, String location) async {
   final shellMounted = router.stackData.any((page) => page.path == '/');
