@@ -118,9 +118,9 @@ final secretStoreProvider = Provider<SecretStore>(
 
 const String apiKeyStorageKey = 'llm_api_key';
 
-const String llmBaseUrl = 'https://api.openai.com/v1';
+const String llmBaseUrl = 'https://api.groq.com/openai/v1';
 
-const String llmModel = 'gpt-4o-mini';
+const String llmModel = 'openai/gpt-oss-120b';
 
 final apiKeyProvider = FutureProvider<String?>((ref) {
   return ref.watch(secretStoreProvider).read(apiKeyStorageKey);
