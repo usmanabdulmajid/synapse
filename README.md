@@ -37,12 +37,16 @@ rather than buried here.
 > retrieval → grounding → citation path without generation; the app labels it a
 > demo rather than passing it off as a model.
 >
-> Two limits are named rather than papered over. A key field in Settings selects a
-> hosted answerer, but the **hosted model path is unverified in this phase**: it
-> needs a real API key, and nothing in this repository is evidence that it works.
-> The **on-device image-text recognition path is verified by hand** — no test can
-> reach the platform recogniser, so its verification is a person running the
-> recorded procedure on a real device, in
+> Two paths the test suite cannot reach are named rather than papered over, and
+> both are verified by hand. A key field in Settings selects a hosted answerer.
+> The recorded run — 2026-11-11, an Android emulator, Groq's
+> `openai/gpt-oss-120b`, the sample notebook — asked *"What is the door code"* and
+> got the *Move-in day* passage back with **1 cited note** and a rendered
+> citation. That is evidence the provider path works end to end, for the provider
+> the two constants in `app/lib/injection.dart` name and no other; it is a
+> person's run, not a command's output. The **on-device image-text recognition
+> path** is verified the same way: no test can reach the platform recogniser, so
+> its verification is a person running the recorded procedure on a real device, in
 > [`app/README.md`](app/README.md#text-in-an-image).
 >
 > One limitation of the key-free stand-in is documented rather than asserted:
