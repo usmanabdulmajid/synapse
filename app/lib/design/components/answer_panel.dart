@@ -2,6 +2,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:synapse_core/synapse_core.dart';
 
 import '../../l10n/l10n.dart';
 import '../tokens/color_tokens.dart';
@@ -177,8 +178,6 @@ class AnswerText extends StatelessWidget {
 
   final List<AnswerSource> sources;
 
-  static final RegExp _markerPattern = RegExp(r'\[([0-9][0-9,\s]*)\]');
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -230,13 +229,8 @@ class AnswerText extends StatelessWidget {
   ) {
     final spans = <InlineSpan>[];
     var cursor = 0;
-    for (final match in _markerPattern.allMatches(paragraph)) {
-      final raw = match.group(1) ?? '';
-      final markers = <int>[];
-      for (final part in raw.split(',')) {
-        final marker = int.tryParse(part.trim());
-        if (marker != null) markers.add(marker);
-      }
+    for (final match in citationMarkerPattern.allMatches(paragraph)) {
+      final markers = markersInBracket(match.group(1) ?? '');
       final cited = <AnswerSource>[];
       for (final marker in markers) {
         final source = byMarker[marker];

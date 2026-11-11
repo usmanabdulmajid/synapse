@@ -39,17 +39,39 @@ CitationValidation validateCitations({
   );
 }
 
-List<int> extractNumericMarkers(String answer) {
+final RegExp citationMarkerPattern = RegExp(
+  r'[\[【［]([0-9０-９][0-9０-９,\s，、]*)[\]】］]',
+);
+
+List<int> markersInBracket(String body) {
+  final normalized = body
+      .replaceAllMapped(
+        _fullwidthDigit,
+        (match) => String.fromCharCode(
+          match[0]!.codeUnitAt(0) - _fullwidthToAsciiOffset,
+        ),
+      )
+      .replaceAll('，', ',')
+      .replaceAll('、', ',');
+
   final markers = <int>[];
-  for (final match in _markerPattern.allMatches(answer)) {
-    final body = match.group(1);
-    if (body == null) continue;
-    for (final part in body.split(',')) {
-      final value = int.tryParse(part.trim());
-      if (value != null && value > 0) markers.add(value);
-    }
+  for (final part in normalized.split(',')) {
+    final value = int.tryParse(part.trim());
+    if (value != null && value > 0) markers.add(value);
   }
   return markers;
 }
 
-final RegExp _markerPattern = RegExp(r'\[([0-9][0-9,\s]*)\]');
+final RegExp _fullwidthDigit = RegExp(r'[０-９]');
+
+const int _fullwidthToAsciiOffset = 0xFEE0;
+
+List<int> extractNumericMarkers(String answer) {
+  final markers = <int>[];
+  for (final match in citationMarkerPattern.allMatches(answer)) {
+    final body = match.group(1);
+    if (body == null) continue;
+    markers.addAll(markersInBracket(body));
+  }
+  return markers;
+}

@@ -70,6 +70,23 @@ void main() {
       expect(extractNumericMarkers('See [2, 3] and [4].'), [2, 3, 4]);
     });
 
+    test('finds a marker in the CJK lenticular brackets a model emits', () {
+      expect(extractNumericMarkers('The front door code is 4417【1】.'), [1]);
+    });
+
+    test('finds markers in fullwidth brackets and fullwidth digits', () {
+      expect(extractNumericMarkers('See 【2, 3】 and ［４］.'), [2, 3, 4]);
+      expect(extractNumericMarkers('Only ［１］.'), [1]);
+    });
+
+    test('folds a fullwidth comma between markers', () {
+      expect(extractNumericMarkers('Both 【２，３】.'), [2, 3]);
+    });
+
+    test('ignores a CJK bracket that carries no number', () {
+      expect(extractNumericMarkers('This 【note】 is not a citation.'), isEmpty);
+    });
+
     test('ignores non-numeric brackets', () {
       expect(extractNumericMarkers('A [note] and a [link](url).'), isEmpty);
     });

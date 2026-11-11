@@ -62,6 +62,24 @@ void main() {
     expect(find.byType(AnswerUnsourcedNotice), findsNothing);
   });
 
+  testWidgets('a CJK-bracket marker draws a chip instead of the bracket', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      hosted(
+        AnswerPanel(
+          text: 'The front door code is 4417【1】.',
+          verdict: AnswerVerdict.cited,
+          sources: [source()],
+        ),
+      ),
+    );
+
+    expect(numberedChips(), findsOneWidget);
+    expect(find.textContaining('【1】'), findsNothing);
+    expect(find.byType(AnswerUnsourcedNotice), findsNothing);
+  });
+
   testWidgets('a cited source uses its note paper and names its status', (
     tester,
   ) async {
