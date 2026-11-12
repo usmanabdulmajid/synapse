@@ -1,6 +1,7 @@
 library;
 
 export 'components/answer_panel.dart';
+export 'components/back_button.dart';
 export 'components/citation_chip.dart';
 export 'components/empty_state.dart';
 export 'components/glass_nav_bar.dart';

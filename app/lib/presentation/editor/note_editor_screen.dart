@@ -488,8 +488,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             child: SizedBox(
               width: SynapseSizing.tapTargetMin,
               height: SynapseSizing.tapTargetMin,
-              child: IconButton(
-                icon: const Icon(LucideIcons.arrow_left),
+              child: SynapseBackButton(
                 tooltip: context.l10n.editorCloseNote,
                 onPressed: _saveAndClose,
               ),

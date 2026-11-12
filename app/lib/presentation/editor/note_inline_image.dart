@@ -214,8 +214,7 @@ class _FullImageView extends StatelessWidget {
     return Scaffold(
       backgroundColor: colors.canvas,
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(LucideIcons.arrow_left),
+        leading: SynapseBackButton(
           tooltip: context.l10n.editorCloseImage,
           onPressed: () => Navigator.of(context).pop(),
         ),

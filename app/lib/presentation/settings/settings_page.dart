@@ -1,7 +1,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:auto_route/auto_route.dart';
 
 import '../../l10n/l10n.dart';
@@ -25,8 +24,7 @@ class SettingsPage extends StatelessWidget {
         titleSpacing: SynapseSpacing.lg,
         backgroundColor: context.synapseColors.canvas,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(LucideIcons.arrow_left),
+        leading: SynapseBackButton(
           tooltip: context.l10n.settingsBack,
           onPressed: () => _back(context),
         ),

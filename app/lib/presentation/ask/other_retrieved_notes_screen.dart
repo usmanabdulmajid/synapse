@@ -27,8 +27,7 @@ class OtherRetrievedNotesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(LucideIcons.arrow_left),
+        leading: SynapseBackButton(
           tooltip: context.l10n.askBack,
 
           onPressed: () => handleBack(context.router.root),
