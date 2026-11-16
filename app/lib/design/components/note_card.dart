@@ -3,6 +3,7 @@ library;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import '../../l10n/l10n.dart';
@@ -22,11 +23,63 @@ const int noteCardSnippetLines = 3;
 
 @immutable
 final class CardSnippet {
-  const CardSnippet(this.text, {this.marks = const <TextRange>[]});
+  const CardSnippet(
+    this.text, {
+    this.marks = const <TextRange>[],
+    this.checklists = const <CardSnippetCheck>[],
+  });
+
+  factory CardSnippet.fromPassage(
+    String passage, {
+    String? source,
+    List<TextRange> marks = const <TextRange>[],
+  }) => CardSnippet(
+    passage,
+    marks: marks,
+    checklists: source == null
+        ? const <CardSnippetCheck>[]
+        : _checklistsIn(passage, source),
+  );
 
   final String text;
 
   final List<TextRange> marks;
+
+  final List<CardSnippetCheck> checklists;
+
+  static List<CardSnippetCheck> _checklistsIn(String passage, String source) {
+    final passageLines = passage.split('\n');
+    final sourceLines = source.split('\n');
+    if (passageLines.length != sourceLines.length) {
+      return const <CardSnippetCheck>[];
+    }
+
+    final checklists = <CardSnippetCheck>[];
+    var offset = 0;
+    for (var index = 0; index < passageLines.length; index++) {
+      final line = passageLines[index];
+      final marker = checklistMarkerIn(sourceLines[index]);
+      if (marker != null) {
+        final words = withoutAttachmentMarkers(
+          checklistMarkerText(sourceLines[index]),
+        );
+
+        if (words.isNotEmpty && line.endsWith(words)) {
+          final prefix = line.length - words.length;
+          if (prefix > 0) {
+            checklists.add(
+              CardSnippetCheck(
+                marker: TextRange(start: offset, end: offset + prefix),
+                checked: marker == checklistCheckedMarker,
+              ),
+            );
+          }
+        }
+      }
+      offset += line.length + 1;
+    }
+    return checklists;
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -34,14 +87,40 @@ final class CardSnippet {
       other.text == text &&
       other.marks.length == marks.length &&
       Iterable<int>.generate(marks.length)
-          .every((i) => other.marks[i] == marks[i]);
+          .every((i) => other.marks[i] == marks[i]) &&
+      other.checklists.length == checklists.length &&
+      Iterable<int>.generate(checklists.length)
+          .every((i) => other.checklists[i] == checklists[i]);
 
   @override
-  int get hashCode => Object.hash(text, Object.hashAll(marks));
+  int get hashCode =>
+      Object.hash(text, Object.hashAll(marks), Object.hashAll(checklists));
 
   @override
   String toString() =>
-      'CardSnippet(${text.length} chars, ${marks.length} marks)';
+      'CardSnippet(${text.length} chars, ${marks.length} marks, '
+      '${checklists.length} boxes)';
+}
+
+@immutable
+final class CardSnippetCheck {
+  const CardSnippetCheck({required this.marker, required this.checked});
+
+  final TextRange marker;
+
+  final bool checked;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CardSnippetCheck &&
+      other.marker == marker &&
+      other.checked == checked;
+
+  @override
+  int get hashCode => Object.hash(marker, checked);
+
+  @override
+  String toString() => 'CardSnippetCheck($marker, checked: $checked)';
 }
 
 const Key noteCardGestureKey = Key('note-card-gesture');
@@ -572,6 +651,29 @@ class _NotePreviewContent extends StatelessWidget {
                     child: MarkedText(
                       snippet.text,
                       marks: snippet.marks,
+
+                      replacements: [
+                        for (final check in snippet.checklists)
+                          MarkedTextReplacement(
+                            range: check.marker,
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                end: SynapseSpacing.xs,
+                              ),
+                              child: Icon(
+                                check.checked
+                                    ? LucideIcons.square_check
+                                    : LucideIcons.square,
+                                size: SynapseSizing.glyphSm,
+                                color: check.checked
+                                    ? ink
+                                    : ink.withValues(
+                                        alpha: SynapsePaperTone.quietInk,
+                                      ),
+                              ),
+                            ),
+                          ),
+                      ],
                       style: bodyStyle,
 
                       markedStyle: bodyStyle.copyWith(

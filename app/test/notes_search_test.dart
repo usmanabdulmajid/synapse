@@ -3,6 +3,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/core/failure.dart';
 import 'package:synapse_app/core/result.dart';
@@ -304,6 +305,63 @@ void main() {
         painted.join(),
         contains('flowerpot'),
         reason: 'the query term is not painted in the snippet',
+      );
+    });
+
+    testWidgets('a checklist hit draws its box where the index stored a dash', (
+      tester,
+    ) async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final container = createTestContainer(database);
+      await seedNote(
+        database,
+        id: 'list',
+        title: 'Shopping',
+        body: '- [ ] milk\n- [x] eggs\n',
+        repository: repositoryOf(container),
+      );
+
+      await pumpApp(tester, database);
+      await openSearch(tester);
+      await type(tester, 'milk');
+
+      final card = tester.widget<NoteCard>(resultCards());
+      expect(card.snippet, isNotNull);
+
+      expect(card.snippet!.text, contains('- milk'));
+
+      final rendered = tester
+          .widgetList<RichText>(
+            find.descendant(
+              of: find.byType(MarkedText),
+              matching: find.byType(RichText),
+            ),
+          )
+          .firstWhere((rich) => rich.text.toPlainText().contains('milk'));
+      expect(
+        rendered.text.toPlainText(),
+        isNot(contains('- milk')),
+        reason: 'the dash is the index\'s spelling of a box, not the box',
+      );
+
+      final boxes = tester
+          .widgetList<Icon>(
+            find.descendant(
+              of: find.byType(MarkedText),
+              matching: find.byType(Icon),
+            ),
+          )
+          .toList();
+      expect(boxes, hasLength(2));
+      expect(boxes[0].icon, LucideIcons.square);
+      expect(boxes[1].icon, LucideIcons.square_check);
+
+      expect(
+        boxes[0].color,
+        SynapsePaperTone.neutral.ink.withValues(
+          alpha: SynapsePaperTone.quietInk,
+        ),
       );
     });
 

@@ -530,8 +530,10 @@ class _SearchResults extends ConsumerWidget {
 
           snippet: hit == null
               ? null
-              : CardSnippet(
+              : CardSnippet.fromPassage(
                   hit.text,
+
+                  source: _sourcePassageFor(note, hit),
                   marks: [
                     for (final mark in hit.marksForQuery(query))
                       TextRange(
@@ -595,6 +597,14 @@ RetrievedPassage? _bestHit(SearchResults? results, String noteId) {
     if (hit.noteId == noteId) return hit;
   }
   return null;
+}
+
+String? _sourcePassageFor(Note note, RetrievedPassage hit) {
+  if (hit.attachmentId != null) return null;
+  if (hit.start < 0 || hit.end < hit.start || hit.end > note.body.length) {
+    return null;
+  }
+  return note.body.substring(hit.start, hit.end);
 }
 
 class _PendingIndexBanner extends ConsumerWidget {
