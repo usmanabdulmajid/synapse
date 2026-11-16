@@ -988,6 +988,7 @@ class _EditorBodyState extends ConsumerState<_EditorBody>
                           focusNode: _bodyFocus,
                           scrollController: _editorScroll,
                           style: bodyStyle,
+                          ink: ink,
                         ),
 
                         _ => TextField(
@@ -1178,6 +1179,7 @@ class _RichBodyEditor extends StatelessWidget {
     required this.onRemoveMarker,
     required this.focusNode,
     required this.scrollController,
+    required this.ink,
     this.style,
   });
 
@@ -1191,10 +1193,18 @@ class _RichBodyEditor extends StatelessWidget {
 
   final ScrollController scrollController;
 
+  final Color ink;
+
   final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
+    final defaultLists = quill.DefaultStyles.getInstance(context).lists!;
+    final lists = defaultLists.copyWith(
+      style: defaultLists.style.copyWith(color: ink),
+      checkboxUIBuilder: _NoteCheckboxBuilder(ink: ink),
+    );
+
     return Semantics(
       key: noteBodyField,
 
@@ -1229,6 +1239,60 @@ class _RichBodyEditor extends StatelessWidget {
                 const quill.VerticalSpacing(0, 0),
                 null,
               ),
+
+              lists: lists,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NoteCheckboxBuilder extends quill.QuillCheckboxBuilder {
+  _NoteCheckboxBuilder({required this.ink});
+
+  final Color ink;
+
+  @override
+  Widget build({
+    required BuildContext context,
+    required bool isChecked,
+    required ValueChanged<bool> onChanged,
+  }) => _NoteCheckbox(checked: isChecked, ink: ink, onChanged: onChanged);
+}
+
+class _NoteCheckbox extends StatelessWidget {
+  const _NoteCheckbox({
+    required this.checked,
+    required this.ink,
+    required this.onChanged,
+  });
+
+  final bool checked;
+
+  final Color ink;
+
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsetsDirectional.only(end: SynapseSizing.glyphSm / 2),
+      child: SizedBox(
+        width: SynapseSizing.glyphSm,
+        height: SynapseSizing.glyphSm,
+        child: Semantics(
+          checked: checked,
+          child: InkResponse(
+            containedInkWell: true,
+            onTap: () => onChanged(!checked),
+            child: Icon(
+              checked ? LucideIcons.square_check : LucideIcons.square,
+              size: SynapseSizing.glyphSm,
+              color: checked
+                  ? ink
+                  : ink.withValues(alpha: SynapsePaperTone.quietInk),
             ),
           ),
         ),

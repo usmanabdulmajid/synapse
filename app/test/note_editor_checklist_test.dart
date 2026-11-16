@@ -1,8 +1,11 @@
 library;
 
+import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/core/note_body_projection.dart';
+import 'package:synapse_app/design/design.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import 'notes_flow_test.dart' show richBodyController, seedNote;
@@ -110,6 +113,56 @@ void main() {
         reason: 'the key\'s effect has to be Markdown the grammar reads back',
       );
     });
+  });
+
+  group('the box on the note paper', () {
+    testWidgets(
+      'an open box is the paper and its ink, never the dark theme surface',
+      (tester) async {
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        final database = createTestDatabase();
+        addTearDown(database.close);
+        await seedNote(
+          database,
+          id: 'list',
+          title: 'List',
+          body: '- [ ] milk\n- [x] eggs\n',
+        );
+        await pumpApp(tester, database, initialLocation: '/notes/list');
+
+        final boxes = find.byType(quill.QuillCheckboxPoint);
+        expect(boxes, findsNWidgets(2));
+
+        expect(
+          find.descendant(
+            of: boxes.at(0),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Material &&
+                  widget.color == SynapseTheme.darkScheme.surface,
+            ),
+          ),
+          findsNothing,
+          reason:
+              'an open box is the note paper with an outline, not a filled '
+              'dark square',
+        );
+
+        final ink = SynapsePaperTone.neutral.ink;
+        final open = tester.widget<Icon>(
+          find.descendant(of: boxes.at(0), matching: find.byType(Icon)),
+        );
+        expect(open.icon, LucideIcons.square);
+        expect(open.color, ink.withValues(alpha: SynapsePaperTone.quietInk));
+
+        final ticked = tester.widget<Icon>(
+          find.descendant(of: boxes.at(1), matching: find.byType(Icon)),
+        );
+        expect(ticked.icon, LucideIcons.square_check);
+        expect(ticked.color, ink);
+      },
+    );
   });
 
   group('the stored row', () {

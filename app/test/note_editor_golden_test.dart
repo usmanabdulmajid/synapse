@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
@@ -117,6 +118,34 @@ void main() {
 
     await openNote(tester, database, 'rest');
     await record(tester, 'note_editor_rest_dark.png');
+  });
+
+  testWidgets('the checklist in dark: the boxes are the note paper and ink', (
+    tester,
+  ) async {
+    useGoldenPhone(tester, brightness: Brightness.dark);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    await seedNote(
+      database,
+      id: 'checklist',
+      title: 'Shopping',
+      body: '- [ ] milk\n- [x] eggs\n',
+    );
+
+    await openNote(tester, database, 'checklist');
+    final boxes = find.byType(quill.QuillCheckboxPoint);
+    expect(
+      boxes,
+      findsNWidgets(2),
+      reason: 'the image is of the two box states, so both have to be in it',
+    );
+
+    final open = tester.widget<Icon>(
+      find.descendant(of: boxes.at(0), matching: find.byType(Icon)),
+    );
+    expect(open.icon, LucideIcons.square);
+    await record(tester, 'note_editor_checklist_dark.png');
   });
 
   testWidgets('the metadata row collapsed: the summary is all it says', (
