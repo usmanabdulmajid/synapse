@@ -72,6 +72,13 @@ class AppLocalizationsSw extends AppLocalizations {
   String get askAddApiKey => 'Ongeza ufunguo wa API';
 
   @override
+  String get askAnswerGenerationInactive =>
+      'Utengenezaji wa majibu haujawezeshwa';
+
+  @override
+  String get askEnableAnswerGeneration => 'Washa';
+
+  @override
   String get askAskNotebook => 'Uliza daftari lako';
 
   @override
@@ -181,6 +188,21 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get settingsAnswerGeneration => 'Uzalishaji wa majibu';
+
+  @override
+  String get settingsUseAnswerGeneration => 'Tumia utengenezaji wa majibu';
+
+  @override
+  String get settingsAnswerGenerationOn =>
+      'Imewashwa. Modeli huandika majibu kwa ufunguo wako uliohifadhiwa.';
+
+  @override
+  String get settingsAnswerGenerationOnNoKey =>
+      'Imewashwa. Hifadhi ufunguo hapa chini ili modeli iandike majibu yako.';
+
+  @override
+  String get settingsAnswerGenerationOff =>
+      'Imezimwa. Majibu hutolewa kutoka madaftari yako, hata ukiwa na ufunguo uliohifadhiwa.';
 
   @override
   String get settingsAnswerGenerationOnePartCanUse =>

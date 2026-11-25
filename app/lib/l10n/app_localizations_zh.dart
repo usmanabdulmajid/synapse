@@ -72,6 +72,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get askAddApiKey => '添加 API 密钥';
 
   @override
+  String get askAnswerGenerationInactive => '答案生成未启用';
+
+  @override
+  String get askEnableAnswerGeneration => '启用';
+
+  @override
   String get askAskNotebook => '向你的笔记本提问';
 
   @override
@@ -179,6 +185,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAnswerGeneration => '回答生成';
+
+  @override
+  String get settingsUseAnswerGeneration => '使用答案生成';
+
+  @override
+  String get settingsAnswerGenerationOn => '已开启。模型会使用你保存的密钥撰写答案。';
+
+  @override
+  String get settingsAnswerGenerationOnNoKey => '已开启。在下方保存密钥，让模型撰写你的答案。';
+
+  @override
+  String get settingsAnswerGenerationOff => '已关闭。即使已保存密钥，答案也会从你的笔记中提取。';
 
   @override
   String get settingsAnswerGenerationOnePartCanUse =>

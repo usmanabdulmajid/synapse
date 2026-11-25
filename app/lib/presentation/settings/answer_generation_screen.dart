@@ -10,6 +10,7 @@ import '../../app/destinations.dart';
 import '../../design/design.dart';
 import '../../injection.dart';
 import 'settings_page.dart';
+import 'settings_rows.dart';
 
 @RoutePage()
 class AnswerGenerationScreen extends ConsumerStatefulWidget {
@@ -46,6 +47,8 @@ class _AnswerGenerationScreenState
 
   Future<void> _loadExisting() async {
     final key = await ref.read(secretStoreProvider).read(apiKeyStorageKey);
+
+    await ref.read(answerGenerationEnabledProvider.future);
     if (!mounted) return;
     setState(() {
       _controller.text = key ?? '';
@@ -64,12 +67,23 @@ class _AnswerGenerationScreenState
     }
     ref.invalidate(apiKeyProvider);
     if (!mounted) return;
+    final enabled = ref.read(answerGenerationEnabledProvider).value ?? true;
     setState(() {
       _hasStoredKey = key.isNotEmpty;
+
       _status = key.isEmpty
           ? context.l10n.settingsKeyRemovedAnswersWillExtractedFrom
-          : context.l10n.settingsKeySavedModel(llmModel);
+          : enabled
+          ? context.l10n.settingsKeySavedModel(llmModel)
+          : context.l10n.settingsKeySavedDevice;
     });
+  }
+
+  Future<void> _setEnabled(bool enabled) async {
+    if (_status != null) setState(() => _status = null);
+    await ref
+        .read(answerGenerationEnabledProvider.notifier)
+        .setEnabled(enabled);
   }
 
   void _edited(String _) {
@@ -81,6 +95,7 @@ class _AnswerGenerationScreenState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.synapseColors;
+    final enabled = ref.watch(answerGenerationEnabledProvider).value ?? true;
 
     return SettingsPage(
       title: destinationTitle(
@@ -97,6 +112,20 @@ class _AnswerGenerationScreenState
           Text(
             context.l10n.settingsSynapseAnswersFromNotesNoKey,
             style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: SynapseSpacing.xxl),
+
+          SettingsRow(
+            icon: LucideIcons.sparkles,
+            title: context.l10n.settingsUseAnswerGeneration,
+            subtitle: !enabled
+                ? context.l10n.settingsAnswerGenerationOff
+                : _hasStoredKey
+                ? context.l10n.settingsAnswerGenerationOn
+                : context.l10n.settingsAnswerGenerationOnNoKey,
+            onTap: () => _setEnabled(!enabled),
+            showChevron: false,
+            trailing: Switch(value: enabled, onChanged: _setEnabled),
           ),
           const SizedBox(height: SynapseSpacing.xxl),
           TextField(
@@ -159,13 +188,16 @@ class _AnswerGenerationScreenState
               color: colors.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: SynapseSpacing.md),
-          Text(
-            context.l10n.settingsReplyModel(llmModel, llmBaseUrl),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
+
+          if (enabled) ...[
+            const SizedBox(height: SynapseSpacing.md),
+            Text(
+              context.l10n.settingsReplyModel(llmModel, llmBaseUrl),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
-          ),
+          ],
         ],
       ],
     );

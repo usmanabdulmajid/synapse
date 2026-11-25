@@ -229,6 +229,7 @@ class _ModeLine extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final llm = ref.watch(activeLlmProvider);
+    final enabled = ref.watch(answerGenerationEnabledProvider).value ?? true;
     final theme = Theme.of(context);
     final colors = context.synapseColors;
 
@@ -237,6 +238,18 @@ class _ModeLine extends ConsumerWidget {
     if (provider == null) return const SizedBox.shrink();
 
     final generated = provider.providerId != 'extractive-demo';
+
+    final (icon, label) = !enabled
+        ? (LucideIcons.power_off, context.l10n.askAnswerGenerationInactive)
+        : generated
+        ? (LucideIcons.sparkles, context.l10n.askGeneratedWithKey)
+        : (LucideIcons.info, context.l10n.askExtractedFromNotes);
+
+    final actionLabel = !enabled
+        ? context.l10n.askEnableAnswerGeneration
+        : !generated
+        ? context.l10n.askAddApiKey
+        : null;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -248,23 +261,20 @@ class _ModeLine extends ConsumerWidget {
       child: Row(
         children: [
           Icon(
-            generated ? LucideIcons.sparkles : LucideIcons.info,
+            icon,
             size: SynapseSizing.glyphSm,
             color: colors.onSurfaceVariant,
           ),
           const SizedBox(width: SynapseSpacing.sm),
           Expanded(
             child: Text(
-              generated
-                  ? context.l10n.askGeneratedWithKey
-                  : context.l10n.askExtractedFromNotes,
+              label,
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
             ),
           ),
-
-          if (!generated)
+          if (actionLabel != null)
             TextButton(
               onPressed: () =>
                   context.router.root.push(const AnswerGenerationRoute()),
@@ -276,7 +286,7 @@ class _ModeLine extends ConsumerWidget {
                 textStyle: theme.textTheme.labelSmall,
                 foregroundColor: colors.primary,
               ),
-              child: Text(context.l10n.askAddApiKey),
+              child: Text(actionLabel),
             ),
         ],
       ),

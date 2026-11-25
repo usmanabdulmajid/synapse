@@ -232,6 +232,18 @@ abstract class AppLocalizations {
   /// **'Add API key'**
   String get askAddApiKey;
 
+  /// No description provided for @askAnswerGenerationInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer generation is not active'**
+  String get askAnswerGenerationInactive;
+
+  /// No description provided for @askEnableAnswerGeneration.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable'**
+  String get askEnableAnswerGeneration;
+
   /// No description provided for @askAskNotebook.
   ///
   /// In en, this message translates to:
@@ -447,6 +459,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Answer generation'**
   String get settingsAnswerGeneration;
+
+  /// No description provided for @settingsUseAnswerGeneration.
+  ///
+  /// In en, this message translates to:
+  /// **'Use answer generation'**
+  String get settingsUseAnswerGeneration;
+
+  /// No description provided for @settingsAnswerGenerationOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Answers are written by a model with your saved key.'**
+  String get settingsAnswerGenerationOn;
+
+  /// No description provided for @settingsAnswerGenerationOnNoKey.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Save a key below to have a model write your answers.'**
+  String get settingsAnswerGenerationOnNoKey;
+
+  /// No description provided for @settingsAnswerGenerationOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Answers are extracted from your notes, even when a key is saved.'**
+  String get settingsAnswerGenerationOff;
 
   /// No description provided for @settingsAnswerGenerationOnePartCanUse.
   ///

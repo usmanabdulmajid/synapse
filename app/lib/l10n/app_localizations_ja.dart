@@ -72,6 +72,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get askAddApiKey => 'API キーを追加';
 
   @override
+  String get askAnswerGenerationInactive => '回答生成は有効になっていません';
+
+  @override
+  String get askEnableAnswerGeneration => '有効にする';
+
+  @override
   String get askAskNotebook => 'ノートブックに質問';
 
   @override
@@ -179,6 +185,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAnswerGeneration => '回答の生成';
+
+  @override
+  String get settingsUseAnswerGeneration => '回答生成を使用する';
+
+  @override
+  String get settingsAnswerGenerationOn => 'オン。保存した API キーを使ってモデルが回答を作成します。';
+
+  @override
+  String get settingsAnswerGenerationOnNoKey => 'オン。下にキーを保存すると、モデルが回答を作成します。';
+
+  @override
+  String get settingsAnswerGenerationOff => 'オフ。キーが保存されていても、回答はノートから抽出されます。';
 
   @override
   String get settingsAnswerGenerationOnePartCanUse =>

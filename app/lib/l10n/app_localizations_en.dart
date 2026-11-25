@@ -72,6 +72,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get askAddApiKey => 'Add API key';
 
   @override
+  String get askAnswerGenerationInactive => 'Answer generation is not active';
+
+  @override
+  String get askEnableAnswerGeneration => 'Enable';
+
+  @override
   String get askAskNotebook => 'Ask your notebook';
 
   @override
@@ -179,6 +185,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAnswerGeneration => 'Answer generation';
+
+  @override
+  String get settingsUseAnswerGeneration => 'Use answer generation';
+
+  @override
+  String get settingsAnswerGenerationOn =>
+      'On. Answers are written by a model with your saved key.';
+
+  @override
+  String get settingsAnswerGenerationOnNoKey =>
+      'On. Save a key below to have a model write your answers.';
+
+  @override
+  String get settingsAnswerGenerationOff =>
+      'Off. Answers are extracted from your notes, even when a key is saved.';
 
   @override
   String get settingsAnswerGenerationOnePartCanUse =>

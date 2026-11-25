@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:synapse_app/core/failure.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/providers.dart';
+import 'package:synapse_app/data/secret_store.dart';
 import 'package:synapse_app/core/result.dart';
 import 'package:synapse_app/design/design.dart';
 import 'package:synapse_app/domain/entities.dart';
@@ -91,6 +92,8 @@ Future<void> pumpAskApp(
     ProviderScope(
       overrides: [
         appDatabaseProvider.overrideWithValue(database),
+
+        secretStoreProvider.overrideWithValue(InMemorySecretStore()),
         activeLlmProvider.overrideWith((ref) async => llm),
       ],
       child: const SynapseApp(initialLocation: '/ask'),

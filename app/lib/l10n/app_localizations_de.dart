@@ -72,6 +72,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get askAddApiKey => 'API-Schlüssel hinzufügen';
 
   @override
+  String get askAnswerGenerationInactive =>
+      'Die Antwortgenerierung ist nicht aktiv';
+
+  @override
+  String get askEnableAnswerGeneration => 'Aktivieren';
+
+  @override
   String get askAskNotebook => 'Fragen Sie Ihr Notizbuch';
 
   @override
@@ -179,6 +186,21 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsAnswerGeneration => 'Antwortgenerierung';
+
+  @override
+  String get settingsUseAnswerGeneration => 'Antwortgenerierung verwenden';
+
+  @override
+  String get settingsAnswerGenerationOn =>
+      'Ein. Ein Modell schreibt die Antworten mit Ihrem gespeicherten Schlüssel.';
+
+  @override
+  String get settingsAnswerGenerationOnNoKey =>
+      'Ein. Speichern Sie unten einen Schlüssel, damit ein Modell Ihre Antworten schreibt.';
+
+  @override
+  String get settingsAnswerGenerationOff =>
+      'Aus. Antworten werden aus Ihren Notizen extrahiert, auch wenn ein Schlüssel gespeichert ist.';
 
   @override
   String get settingsAnswerGenerationOnePartCanUse =>

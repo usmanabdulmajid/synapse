@@ -118,6 +118,56 @@ final secretStoreProvider = Provider<SecretStore>(
 
 const String apiKeyStorageKey = 'llm_api_key';
 
+const String answerGenerationEnabledStorageKey = 'answer_generation_enabled';
+
+final answerGenerationEnabledProvider =
+    AsyncNotifierProvider<AnswerGenerationEnabledController, bool>(
+      AnswerGenerationEnabledController.new,
+    );
+
+class AnswerGenerationEnabledController extends AsyncNotifier<bool> {
+  bool _chosen = false;
+
+  Future<void> _writes = Future<void>.value();
+
+  @override
+  Future<bool> build() async {
+    final stored = await _readStored();
+
+    if (_chosen) return state.value ?? stored;
+    return stored;
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    if (!state.isLoading && state.value == enabled) return;
+    _chosen = true;
+    state = AsyncData(enabled);
+
+    final store = ref.read(secretStoreProvider);
+    _writes = _writes.then((_) async {
+      try {
+        await store.write(
+          answerGenerationEnabledStorageKey,
+          enabled ? 'true' : 'false',
+        );
+      } on Object {}
+    });
+    await _writes;
+  }
+
+  Future<bool> _readStored() async {
+    try {
+      final raw = await ref
+          .watch(secretStoreProvider)
+          .read(answerGenerationEnabledStorageKey);
+
+      return raw != 'false';
+    } on Object {
+      return true;
+    }
+  }
+}
+
 const String llmBaseUrl = 'https://api.groq.com/openai/v1';
 
 const String llmModel = 'openai/gpt-oss-120b';
@@ -127,8 +177,9 @@ final apiKeyProvider = FutureProvider<String?>((ref) {
 });
 
 final activeLlmProvider = FutureProvider<LlmProvider>((ref) async {
+  final enabled = await ref.watch(answerGenerationEnabledProvider.future);
   final key = await ref.watch(apiKeyProvider.future);
-  if (key == null || key.trim().isEmpty) {
+  if (!enabled || key == null || key.trim().isEmpty) {
     return const ExtractiveLlmProvider();
   }
   return OpenAiCompatibleLlmProvider(

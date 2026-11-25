@@ -72,6 +72,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get askAddApiKey => 'إضافة مفتاح API';
 
   @override
+  String get askAnswerGenerationInactive => 'توليد الإجابات غير مفعّل';
+
+  @override
+  String get askEnableAnswerGeneration => 'تفعيل';
+
+  @override
   String get askAskNotebook => 'اسأل دفتر ملاحظاتك';
 
   @override
@@ -179,6 +185,21 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsAnswerGeneration => 'توليد الإجابات';
+
+  @override
+  String get settingsUseAnswerGeneration => 'استخدام توليد الإجابات';
+
+  @override
+  String get settingsAnswerGenerationOn =>
+      'مفعّل. يكتب نموذج الإجابات باستخدام مفتاحك المحفوظ.';
+
+  @override
+  String get settingsAnswerGenerationOnNoKey =>
+      'مفعّل. احفظ مفتاحًا أدناه ليكتب نموذج إجاباتك.';
+
+  @override
+  String get settingsAnswerGenerationOff =>
+      'متوقف. تُستخرج الإجابات من ملاحظاتك حتى عندما يكون هناك مفتاح محفوظ.';
 
   @override
   String get settingsAnswerGenerationOnePartCanUse =>
