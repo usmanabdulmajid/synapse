@@ -88,6 +88,26 @@ void main() {
     expect(find.text('Two ways to answer'), findsOneWidget);
   });
 
+  testWidgets('a key saved with generation off is not asked for again', (
+    tester,
+  ) async {
+    useTallScreen(tester);
+    final database = createTestDatabase();
+    addTearDown(database.close);
+    final store = InMemorySecretStore();
+    await store.write(apiKeyStorageKey, 'sk-test-key');
+    await store.write(answerGenerationEnabledStorageKey, 'false');
+
+    await pumpApp(
+      tester,
+      database,
+      initialLocation: '/settings/how-it-works',
+      secretStore: store,
+    );
+
+    expect(find.text('Add an API key'), findsNothing);
+  });
+
   testWidgets('the footer leads to the key page, which keeps the page below', (
     tester,
   ) async {

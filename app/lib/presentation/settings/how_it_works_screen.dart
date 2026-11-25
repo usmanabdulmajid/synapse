@@ -22,8 +22,10 @@ class HowItWorksScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final colors = context.synapseColors;
 
-    final llm = ref.watch(activeLlmProvider);
-    final needsKey = llm.value?.providerId == 'extractive-demo';
+    final enabled = ref.watch(answerGenerationEnabledProvider).value ?? true;
+    final key = ref.watch(apiKeyProvider);
+    final needsKey =
+        enabled && key.hasValue && (key.value?.trim().isEmpty ?? true);
 
     return SettingsPage(
       title: destinationTitle(context.l10n, const HowItWorksDestination()),
