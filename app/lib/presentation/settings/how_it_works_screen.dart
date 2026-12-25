@@ -71,6 +71,27 @@ class HowItWorksScreen extends ConsumerWidget {
             ),
           ],
         ),
+        if (needsKey) ...[
+          const SizedBox(height: SynapseSpacing.md),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () =>
+                  context.router.root.push(const AnswerGenerationRoute()),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SynapseSpacing.none,
+                ),
+                alignment: AlignmentDirectional.centerStart,
+              ),
+              icon: const Icon(
+                LucideIcons.key_round,
+                size: SynapseSizing.glyphSm,
+              ),
+              label: Text(context.l10n.howItWorksAddKey),
+            ),
+          ),
+        ],
         const SizedBox(height: SynapseSpacing.xxl),
         SettingsInfoSection(
           title: context.l10n.howItWorksDataTitle,
@@ -92,29 +113,6 @@ class HowItWorksScreen extends ConsumerWidget {
             ),
           ],
         ),
-
-        if (needsKey) ...[
-          const SizedBox(height: SynapseSpacing.md),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: () =>
-                  context.router.root.push(const AnswerGenerationRoute()),
-
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: SynapseSpacing.none,
-                ),
-                alignment: AlignmentDirectional.centerStart,
-              ),
-              icon: const Icon(
-                LucideIcons.key_round,
-                size: SynapseSizing.glyphSm,
-              ),
-              label: Text(context.l10n.howItWorksAddKey),
-            ),
-          ),
-        ],
       ],
     );
   }

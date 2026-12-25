@@ -44,8 +44,3 @@ jobs:
 
       - name: Test
         run: dart test --reporter=expanded
-
-      # Week 2 adds the retrieval-quality gate here: run the labelled
-      # query->note evaluation and fail the build if recall@k regresses below
-      # the committed threshold. Retrieval quality is the thing this project is
-      # actually claiming, so it gets a number in CI rather than a vibe.

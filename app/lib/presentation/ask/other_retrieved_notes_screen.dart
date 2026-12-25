@@ -71,6 +71,8 @@ class OtherRetrievedNotesScreen extends ConsumerWidget {
                               noteId: source.passage.noteId,
                               highlightStart: source.passage.start,
                               highlightEnd: source.passage.end,
+                              highlightAttachmentId:
+                                  source.passage.attachmentId,
                             ),
                           ),
                   ),

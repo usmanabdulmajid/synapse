@@ -64,7 +64,7 @@ void main() {
         noteId: 'boiler',
         picked: PickedImage(pngWithText(attachmentLog)),
       );
-      final attachmentId = attached.valueOrNull;
+      final attachmentId = attached.valueOrNull?.id;
       expect(attachmentId, isNotNull, reason: 'the image must be stored first');
 
       final embedder = LocalHashEmbeddingProvider();

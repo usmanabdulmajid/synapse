@@ -146,8 +146,8 @@ void main() {
           sampleRow(
             title: 'Search & indexing',
             subtitle:
-                'Keep every note searchable by meaning, including the ones with '
-                'a much longer subtitle than the row next to them.',
+                'Keep every note ready for word-vector search, including the '
+                'ones with a much longer subtitle than the row next to them.',
             icon: LucideIcons.search,
             trailing: const Icon(LucideIcons.chevron_right),
           ),

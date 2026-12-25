@@ -59,6 +59,7 @@ class VectorIndex {
     List<double> query, {
     int k = 10,
     double minScore = double.negativeInfinity,
+    Set<String>? ids,
   }) {
     if (k <= 0) {
       throw ArgumentError.value(k, 'k', 'must be positive');
@@ -75,6 +76,7 @@ class VectorIndex {
     final normalisedQuery = normalized(query);
     final scored = <ScoredId>[];
     for (final entry in _vectors.entries) {
+      if (ids != null && !ids.contains(entry.key)) continue;
       final score = dotProduct(normalisedQuery, entry.value);
       if (score < minScore) continue;
       scored.add(ScoredId(entry.key, score));

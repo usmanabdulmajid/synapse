@@ -144,6 +144,15 @@ void main() {
         {'garden'},
       );
     });
+
+    test('deleting the last note with a tag removes the tag', () async {
+      await seedThreeNotes();
+      await repository.setTagsOn('espresso', ['coffee']);
+
+      await repository.deleteNote('espresso');
+
+      expect((await repository.listTags()).valueOrNull, isEmpty);
+    });
   });
 
   group('scope resolution', () {
@@ -253,6 +262,40 @@ void main() {
         expect(await searchIds('descaler'), contains('espresso'));
       },
     );
+
+    test(
+      'a scope narrows before the result limit drops in-scope notes',
+      () async {
+        for (var index = 0; index < 25; index++) {
+          await repository.saveNote(
+            noteWith(
+              'out-$index',
+              'water water water water water water water water water water.',
+            ),
+          );
+        }
+        await repository.saveNote(noteWith('target', 'water'));
+        await repository.setTagsOn('target', ['kitchen']);
+        final ids = (await repository.noteIdsForScope(
+          SearchScope.tag('kitchen'),
+        )).valueOrNull!;
+        final search = PassageSearch(
+          repository: repository,
+          vectorSearch: VectorSearchService(
+            database: database,
+            providerId: LocalHashEmbeddingProvider().providerId,
+          ),
+          embedder: LocalHashEmbeddingProvider(),
+          limit: 1,
+        );
+
+        final passages = await search('water', noteIds: ids);
+
+        expect(passages.map((passage) => passage.noteId), [
+          'target',
+        ], reason: 'scope is a filter on retrieval, not a post-limit discard');
+      },
+    );
   });
 
   group('the failing port', () {
@@ -309,7 +352,8 @@ class _AlwaysFailingRepository implements NoteRepository {
   Future<Result<List<RetrievedPassage>>> searchKeyword(
     String query, {
     int limit = 20,
-  }) => _real.searchKeyword(query, limit: limit);
+    Set<String>? noteIds,
+  }) => _real.searchKeyword(query, limit: limit, noteIds: noteIds);
 
   @override
   Future<Result<List<Chunk>>> pendingChunks({int limit = 64}) =>
@@ -334,7 +378,7 @@ class _AlwaysFailingRepository implements NoteRepository {
       _real.attachmentsOn(noteId);
 
   @override
-  Future<Result<String>> attachImage({
+  Future<Result<StoredAttachment>> attachImage({
     required String noteId,
     required ImagePickResult picked,
   }) => _real.attachImage(noteId: noteId, picked: picked);

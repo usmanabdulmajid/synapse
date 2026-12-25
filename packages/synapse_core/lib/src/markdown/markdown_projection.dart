@@ -196,6 +196,12 @@ final class MarkdownProjection {
         continue;
       }
 
+      if (_isUnrepresentableBlock(text)) {
+        blocks.add(_oneLineBlock(ProjectedBlock.unrepresentable, lines, index));
+        index = _throughBlankLines(lines, index + 1);
+        continue;
+      }
+
       if (_heading.hasMatch(text)) {
         blocks.add(_oneLineBlock('heading', lines, index));
         index = _throughBlankLines(lines, index + 1);
@@ -228,12 +234,6 @@ final class MarkdownProjection {
 
       if (attachmentMarkerIn(text) != null) {
         blocks.add(_oneLineBlock('image', lines, index));
-        index = _throughBlankLines(lines, index + 1);
-        continue;
-      }
-
-      if (_isUnrepresentableBlock(text)) {
-        blocks.add(_oneLineBlock(ProjectedBlock.unrepresentable, lines, index));
         index = _throughBlankLines(lines, index + 1);
         continue;
       }

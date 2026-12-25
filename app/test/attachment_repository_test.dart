@@ -44,7 +44,7 @@ void main() {
       picked: PickedImage(bytes),
     );
     expect(result.isOk, isTrue, reason: 'the store must succeed: $result');
-    return result.valueOrNull!;
+    return result.valueOrNull!.id;
   }
 
   group('an attachment survives a restart', () {

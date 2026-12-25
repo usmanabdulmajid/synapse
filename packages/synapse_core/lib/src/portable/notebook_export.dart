@@ -187,7 +187,7 @@ String writeNotebookExport(NotebookExport export) {
 }
 
 NotebookExportRead readNotebookExport(String text) {
-  final lines = text.replaceAll('\r\n', '\n').split('\n');
+  final lines = text.split('\n');
   var index = 0;
   while (index < lines.length && lines[index].trim().isEmpty) {
     index++;
@@ -216,7 +216,7 @@ NotebookExportRead readNotebookExport(String text) {
       continue;
     }
     final fence = open.group(1)!;
-    final info = open.group(2) ?? '';
+    final info = (open.group(2) ?? '').trim();
     final content = <String>[];
     index++;
     while (index < lines.length && lines[index].trimRight() != fence) {
@@ -308,6 +308,7 @@ NotebookExportRead readNotebookExport(String text) {
   }
 
   final notes = <PortableNote>[];
+  final seenIds = <String>{};
   for (var position = 0; position < notesJson.length; position++) {
     final entry = notesJson[position];
     if (entry is! Map) {
@@ -322,6 +323,12 @@ NotebookExportRead readNotebookExport(String text) {
       return UnreadableNotebookExport(
         'Note ${position + 1} of this export has no id, so an import could not '
         'tell it apart from a note already in your notebook.',
+      );
+    }
+    if (!seenIds.add(id)) {
+      return UnreadableNotebookExport(
+        'Note ${position + 1} of this export reuses the id "$id". Two notes '
+        'with one id would make the import overwrite one of them.',
       );
     }
 

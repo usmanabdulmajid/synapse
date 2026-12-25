@@ -137,6 +137,7 @@ class NoteEditorRoute extends _i15.PageRouteInfo<NoteEditorRouteArgs> {
     required String noteId,
     int? highlightStart,
     int? highlightEnd,
+    String? highlightAttachmentId,
     _i16.Key? key,
     List<_i15.PageRouteInfo>? children,
   }) : super(
@@ -145,10 +146,15 @@ class NoteEditorRoute extends _i15.PageRouteInfo<NoteEditorRouteArgs> {
            noteId: noteId,
            highlightStart: highlightStart,
            highlightEnd: highlightEnd,
+           highlightAttachmentId: highlightAttachmentId,
            key: key,
          ),
          rawPathParams: {'id': noteId},
-         rawQueryParams: {'start': highlightStart, 'end': highlightEnd},
+         rawQueryParams: {
+           'start': highlightStart,
+           'end': highlightEnd,
+           'attachment': highlightAttachmentId,
+         },
          initialChildren: children,
        );
 
@@ -164,12 +170,14 @@ class NoteEditorRoute extends _i15.PageRouteInfo<NoteEditorRouteArgs> {
           noteId: pathParams.getString('id'),
           highlightStart: queryParams.optInt('start'),
           highlightEnd: queryParams.optInt('end'),
+          highlightAttachmentId: queryParams.optString('attachment'),
         ),
       );
       return _i7.NoteEditorScreen(
         noteId: args.noteId,
         highlightStart: args.highlightStart,
         highlightEnd: args.highlightEnd,
+        highlightAttachmentId: args.highlightAttachmentId,
         key: args.key,
       );
     },
@@ -181,6 +189,7 @@ class NoteEditorRouteArgs {
     required this.noteId,
     this.highlightStart,
     this.highlightEnd,
+    this.highlightAttachmentId,
     this.key,
   });
 
@@ -190,11 +199,13 @@ class NoteEditorRouteArgs {
 
   final int? highlightEnd;
 
+  final String? highlightAttachmentId;
+
   final _i16.Key? key;
 
   @override
   String toString() {
-    return 'NoteEditorRouteArgs{noteId: $noteId, highlightStart: $highlightStart, highlightEnd: $highlightEnd, key: $key}';
+    return 'NoteEditorRouteArgs{noteId: $noteId, highlightStart: $highlightStart, highlightEnd: $highlightEnd, highlightAttachmentId: $highlightAttachmentId, key: $key}';
   }
 
   @override
@@ -204,6 +215,7 @@ class NoteEditorRouteArgs {
     return noteId == other.noteId &&
         highlightStart == other.highlightStart &&
         highlightEnd == other.highlightEnd &&
+        highlightAttachmentId == other.highlightAttachmentId &&
         key == other.key;
   }
 
@@ -212,6 +224,7 @@ class NoteEditorRouteArgs {
       noteId.hashCode ^
       highlightStart.hashCode ^
       highlightEnd.hashCode ^
+      highlightAttachmentId.hashCode ^
       key.hashCode;
 }
 

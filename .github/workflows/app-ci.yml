@@ -9,10 +9,12 @@ on:
     branches: [main]
     paths:
       - 'app/**'
+      - 'packages/synapse_core/**'
       - '.github/workflows/app-ci.yml'
   pull_request:
     paths:
       - 'app/**'
+      - 'packages/synapse_core/**'
       - '.github/workflows/app-ci.yml'
 
 concurrency:
@@ -37,14 +39,11 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      # The generated drift code is committed so a fresh clone can run the tests
-      # immediately. Regenerating here means a schema change that was not
-      # committed with its generated output fails the build instead of silently
-      # passing against a stale file.
-      - name: Regenerate drift code and check it is committed
+      # Generated code is committed so a fresh clone can run immediately.
+      - name: Regenerate generated code and check it is committed
         run: |
           dart run build_runner build
-          git diff --exit-code -- lib/data/app_database.g.dart
+          git diff --exit-code
 
       - name: Verify formatting
         run: dart format --output=none --set-exit-if-changed .
@@ -65,10 +64,23 @@ jobs:
 
       # The web build needs sqlite3.wasm and drift_worker.js in web/. They are
       # committed, so this verifies the committed copies are intact rather than
-      # downloading them — a checksum mismatch fails here instead of surfacing
-      # as a runtime error in the browser.
+      # allowing the script to replace them.
       - name: Verify web assets
-        run: ./tool/fetch_web_assets.sh
+        run: ./tool/fetch_web_assets.sh --check
 
       - name: Build web release
-        run: flutter build web --release
+        run: flutter build web --release --no-web-resources-cdn
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify browser routes
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node tool/verify_web_url.mjs
+
+      - name: Verify static-host deep-link fallback
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node tool/verify_static_host_fallback.mjs

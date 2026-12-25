@@ -168,6 +168,34 @@ void main() {
       expect(result.isAcceptable, isTrue);
     });
 
+    test(
+      'does not treat the refusal sentinel inside an answer as a refusal',
+      () {
+        final context = contextOf(_candidates);
+
+        final result = validateAnswer(
+          answer: 'Something I made up [9]. NOT_IN_NOTES',
+          builtContext: context,
+        );
+
+        expect(result.saysNotInNotes, isFalse);
+        expect(result.rejectedMarkers, isNotEmpty);
+        expect(result.isAcceptable, isFalse);
+      },
+    );
+
+    test('does not accept a refusal that also makes a citation claim', () {
+      final context = contextOf(_candidates);
+
+      final result = validateAnswer(
+        answer: 'The key is under the flowerpot [1]. NOT_IN_NOTES',
+        builtContext: context,
+      );
+
+      expect(result.saysNotInNotes, isFalse);
+      expect(result.isAcceptable, isFalse);
+    });
+
     test('detects the refusal even with surrounding whitespace or case', () {
       final context = contextOf(_candidates);
 
@@ -190,6 +218,22 @@ void main() {
       expect(result.citations, [1, 2]);
       expect(result.isAcceptable, isTrue);
     });
+
+    test(
+      'accepts the whitespace-separated form its bracket grammar permits',
+      () {
+        final context = contextOf(_candidates);
+
+        final result = validateAnswer(
+          answer: 'The key is under the flowerpot and the code is 2019 [1 2].',
+          builtContext: context,
+        );
+
+        expect(result.citations, [1, 2]);
+        expect(result.rejectedMarkers, isEmpty);
+        expect(result.isAcceptable, isTrue);
+      },
+    );
 
     test('a marker pointing past the end of the context is rejected', () {
       final context = contextOf(_candidates);

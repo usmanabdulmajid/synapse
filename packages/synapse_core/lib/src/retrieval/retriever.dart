@@ -66,13 +66,18 @@ class HybridRetriever {
       throw ArgumentError.value(limit, 'limit', 'must be positive');
     }
 
-    final vectorHits = vectorIndex.search(queryEmbedding, k: candidates);
+    final vectorHits = vectorWeight == 0
+        ? const <ScoredId>[]
+        : vectorIndex.search(queryEmbedding, k: candidates);
     final vectorIds = <String>[for (final hit in vectorHits) hit.id];
     final vectorRanks = _ranks(vectorIds);
 
     final lexical = keywordSearch;
     final keywordIds = <String>[];
-    if (lexical != null && queryText != null && queryText.trim().isNotEmpty) {
+    if (keywordWeight != 0 &&
+        lexical != null &&
+        queryText != null &&
+        queryText.trim().isNotEmpty) {
       keywordIds.addAll(lexical.search(queryText, limit: candidates));
     }
     final keywordRanks = _ranks(keywordIds);
@@ -123,7 +128,11 @@ class HybridRetriever {
     ];
   }
 
-  static Map<String, int> _ranks(List<String> ids) => <String, int>{
-    for (var i = 0; i < ids.length; i++) ids[i]: i + 1,
-  };
+  static Map<String, int> _ranks(List<String> ids) {
+    final ranks = <String, int>{};
+    for (final id in ids) {
+      ranks.putIfAbsent(id, () => ranks.length + 1);
+    }
+    return ranks;
+  }
 }

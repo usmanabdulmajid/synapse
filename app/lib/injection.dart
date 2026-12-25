@@ -3,6 +3,7 @@ library;
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:synapse_core/synapse_core.dart';
 
 import 'data/app_database.dart';
@@ -107,16 +108,31 @@ final chunkingConfigProvider = Provider<ChunkingConfig>(
   (ref) => const ChunkingConfig(),
 );
 
-final llmConfiguredProvider = FutureProvider<bool>((ref) async {
-  final llm = await ref.watch(activeLlmProvider.future);
-  return llm.isConfigured();
-});
-
 final secretStoreProvider = Provider<SecretStore>(
-  (ref) => const PlatformSecretStore(),
+  (ref) => const PlatformSecretStore(
+    storage: FlutterSecureStorage(
+      iOptions: IOSOptions(
+        accessibility: KeychainAccessibility.first_unlock_this_device,
+      ),
+    ),
+  ),
 );
 
 const String apiKeyStorageKey = 'llm_api_key';
+
+final apiKeyStoreProvider = Provider<SecretStore>((ref) {
+  if (kIsWeb) {
+    return const PlatformSecretStore(
+      storage: FlutterSecureStorage(
+        iOptions: IOSOptions(
+          accessibility: KeychainAccessibility.first_unlock_this_device,
+        ),
+        webOptions: WebOptions(useSessionStorage: true),
+      ),
+    );
+  }
+  return ref.watch(secretStoreProvider);
+});
 
 const String answerGenerationEnabledStorageKey = 'answer_generation_enabled';
 
@@ -163,7 +179,7 @@ class AnswerGenerationEnabledController extends AsyncNotifier<bool> {
 
       return raw != 'false';
     } on Object {
-      return true;
+      return false;
     }
   }
 }
@@ -173,7 +189,7 @@ const String llmBaseUrl = 'https://api.groq.com/openai/v1';
 const String llmModel = 'openai/gpt-oss-120b';
 
 final apiKeyProvider = FutureProvider<String?>((ref) {
-  return ref.watch(secretStoreProvider).read(apiKeyStorageKey);
+  return ref.watch(apiKeyStoreProvider).read(apiKeyStorageKey);
 });
 
 final activeLlmProvider = FutureProvider<LlmProvider>((ref) async {

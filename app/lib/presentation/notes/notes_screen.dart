@@ -557,6 +557,7 @@ class _SearchResults extends ConsumerWidget {
                     noteId: note.id,
                     highlightStart: hit?.start,
                     highlightEnd: hit?.end,
+                    highlightAttachmentId: hit?.attachmentId,
                   ),
                 ),
           onLongPressRecognized: selection.isActive

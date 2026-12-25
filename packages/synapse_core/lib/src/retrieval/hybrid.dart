@@ -23,13 +23,15 @@ List<ScoredId> reciprocalRankFusion(
   final scores = <String, double>{};
   for (var listIndex = 0; listIndex < rankings.length; listIndex++) {
     final weight = weights == null ? 1.0 : weights[listIndex];
+    if (weight == 0) continue;
     final seen = <String>{};
     final ranking = rankings[listIndex];
+    var rank = 0;
 
-    for (var position = 0; position < ranking.length; position++) {
-      final id = ranking[position];
+    for (final id in ranking) {
       if (!seen.add(id)) continue;
-      scores[id] = (scores[id] ?? 0) + weight / (k + position + 1);
+      rank++;
+      scores[id] = (scores[id] ?? 0) + weight / (k + rank);
     }
   }
 

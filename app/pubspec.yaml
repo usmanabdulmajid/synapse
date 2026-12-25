@@ -1,8 +1,10 @@
 name: synapse_app
-description: "Ask your own notes questions — local-first search with answers cited to your sources"
+description: "A local-first notebook with hybrid word search, cited answers, and optional Groq generation."
 publish_to: 'none'
-
 version: 1.0.0+1
+homepage: https://github.com/usmanabdulmajid/synapse
+repository: https://github.com/usmanabdulmajid/synapse
+issue_tracker: https://github.com/usmanabdulmajid/synapse/issues
 
 environment:
   sdk: ^3.13.2
@@ -10,300 +12,49 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # The URL strategy, which is what makes the address bar a path rather than a
-  # fragment. It arrives transitively with go_router, but it is a direct import
-  # in `lib/app/url_strategy.dart`, so it is declared directly rather than relied
-  # upon through another package.
-  flutter_web_plugins:
-    sdk: flutter
-  cupertino_icons: ^1.0.8
-
-  # The icon set, replacing Flutter's built-in Material glyphs. Lucide is a
-  # stroke set, so its `IconData` values are `const` and dart2js tree-shakes its
-  # font down to the glyphs this app names — measured in `README.md`, never
-  # assumed, because a package with non-const icons would ship all 1,879.
-  flutter_lucide: ^1.56.0
-
-  # The two animations the card's action targets play while they are the
-  # targeted one: `assets/animations/trash_lottie.json` for Delete and
-  # `assets/animations/share_lottie.json` for Share.
-  #
-  # Ticket 0046's one new dependency, and what makes it the right one rather
-  # than a convenience: it is a **pure Dart** implementation of a Lottie player
-  # with no platform channel and no native code, so the same code path renders
-  # on every target this app builds for — including the web demo, whose whole
-  # promise is that it is the same app in a browser. It also accepts an
-  # `Animation<double>?` instead of insisting on owning playback, which is what
-  # the ticket's playback rules need: the card's own controller decides that the
-  # animation plays once from frame zero, stops, and resets, and the player is
-  # never asked which target is active.
-  #
-  # The alternative — decoding the supplied JSON into a `Canvas` by hand — would
-  # mean reimplementing the format's shape layers, masks, mattes and precomps for
-  # two files. Nothing above the component depends on this package: it is
-  # imported only by `lib/design/components/note_card_actions.dart`, and the
-  # tests that prove the assets decode drive that component rather than the
-  # package.
-  lottie: ^3.6.1
-
-  # Retrieval core: chunking, hybrid search, citations, eval. Pure Dart.
-  synapse_core:
-    path: ../packages/synapse_core
-
-  # Local-first storage. Chosen over isar (abandoned) and hive (KV only, no FTS5).
-  drift: ^2.35.1
-  drift_flutter: ^0.3.1
-  sqlite3: ^3.7.0
-
-  # State management.
-  flutter_riverpod: ^3.4.3
-
-  # Navigation. Every destination is a real location, so a URL identifies a
-  # screen. Confined to `app/app_router.dart`; resolution itself is plain Dart in
-  # `app/destinations.dart`, so the policy outlives the package.
-  #
-  # Replaced go_router for the redesign. The migration kept the route model and
-  # the back policy, and go_router was removed only after the parity tests passed;
-  # the generated routes are `app/app_router.gr.dart`.
-  auto_route: ^11.2.0
-
-  path_provider: ^2.1.6
-  crypto: ^3.0.7
-  uuid: ^4.6.0
-  http: ^1.5.0
-  flutter_secure_storage: ^11.2.0
-
-  # The platform's own image chooser, behind the `ImagePicker` port.
-  #
-  # The one dependency ticket 0015 adds, and the reason it earns its place: it is
-  # already implemented for every target this app builds for — on web it is an
-  # `<input type="file">` — so the alternative is three hand-written channels for
-  # the same thing. Nothing else in the app depends on it: the port is the
-  # boundary, the fake the tests use is not this package, and the bytes it returns
-  # are validated by code that never sees it.
-  image_picker: ^1.2.4
-
-  # The browser's own DOM, for the two things ticket 0013 cannot ask of another
-  # package: handing a file to the browser to download, and opening the browser's
-  # own file chooser. It already arrives transitively with `flutter_web_plugins`,
-  # and it is declared here because `lib/data/notebook_file_store_web.dart`
-  # imports it directly. That file is compiled for the web build only — it is
-  # reached through a conditional import — so nothing else depends on it.
-  web: ^1.1.1
-
-  # Text recognition **on the device**, behind the `TextExtractor` port.
-  #
-  # Ticket 0017's one new dependency, and it is the platform's own model on both
-  # targets the app builds for: recognition runs with no key, no network and no
-  # account, which is the promise the app is shaped around. Nothing above the
-  # port depends on it — the port, its failure variant and the substitute the
-  # host tests use all live in the app — and it is reached only through
-  # `lib/data/text_recognition_platform.dart`, whose conditional import compiles
-  # `text_recognition_web.dart` for the browser instead. So the web bundle
-  # carries nothing from this package, and that is checked rather than assumed:
-  # `main.dart.js.deps` names every library dart2js compiled, and the package is
-  # not in it.
-  #
-  # It declares `android` and `ios` platform implementations and no web one,
-  # which is exactly the shape the conditional import is for.
-  google_mlkit_text_recognition: ^1.0.1
-
-  # The platform's own share sheet, **on the device only**, behind the same
-  # conditional import as everything else that needs a host capability.
-  #
-  # Ticket 0027's one new dependency, and it is the mechanism the ticket asks
-  # for: on Android an export written into the app's private documents directory
-  # is a real file that no file manager shows and no other app can open, so the
-  # export has to be *handed* to the system, and sharing is how Android does
-  # that. Two things make this the right one rather than a file dialog:
-  #
-  #  * Its result carries a three-valued status — shared, dismissed, unavailable
-  #    — which is exactly the distinction `NotebookFileStore` already draws
-  #    between written, cancelled and failed. A package that reported only
-  #    success or an error would force "the user changed their mind" to be told
-  #    as a failure, which the ticket forbids.
-  #  * It is the plus_plugins community package, maintained by the Flutter
-  #    community and behind the share sheet of a very large number of apps, so
-  #    the alternative — a hand-written `Intent.ACTION_SEND` channel for Android
-  #    plus a second one for iOS — is more code with a worse chance of being
-  #    right.
-  #
-  # Nothing above the port depends on it: `NotebookFileStore` is unchanged, the
-  # file the tests drive is a fake, and it is reached only through
-  # `lib/data/notebook_export_handoff.dart`, which is compiled on the `dart:io`
-  # side of the conditional import. The browser's export path is untouched — it
-  # still downloads through its own anchor and never calls this — but the package
-  # is *not* absent from the web bundle: it declares a web implementation, so
-  # Flutter registers it for that target and compiles it. Measured, not assumed:
-  # the web plugin registrant Flutter generates names `SharePlusWebPlugin`. Both
-  # browser harnesses still pass. See `README.md` for the check, and for the stale
-  # registrant that makes it easy to conclude the opposite.
-  share_plus: ^13.3.1
-
-  # The platform's own **file chooser**, on the device only, behind the same
-  # conditional import as everything else that needs a host capability.
-  #
-  # Ticket 0028's one new dependency, and it is the mechanism the ticket asks for.
-  # The previous implementation made choosing read the newest file in the app's
-  # own `synapse-exports/` folder — the folder the export writes into — so the
-  # only file it could import was one this app had last written, and the read
-  # succeeded, so Import answered instantly and never opened a chooser. Asking the
-  # platform is the only way a reader reaches a file that lives anywhere else.
-  #
-  # Chosen over the alternatives rather than by default:
-  #
-  #  * It declares an Android implementation, which is the target this defect was
-  #    reported on, and that implementation is `Intent.ACTION_OPEN_DOCUMENT` — the
-  #    system document picker, so the reader browses their own storage, including
-  #    a cloud provider, rather than a view this app drew. It declares iOS too
-  #    (`UIDocumentPickerViewController`), and the web, so no target is left
-  #    without one.
-  #  * Its Linux, macOS and Windows packages are *already* in `pubspec.lock`
-  #    transitively, so this is the smallest addition that answers the question.
-  #    `file_picker` covers the same targets but federates Android into a separate
-  #    package with its own copy-and-permission surface.
-  #  * `image_picker` cannot be reused: it is a media chooser whose filter is
-  #    images and video, and it cannot name a `.md` file. `share_plus` cannot be
-  #    reused either: it shares *out*, and receiving a share needs an Android
-  #    intent filter and an iOS Share Extension — platform-native configuration
-  #    that still would not answer a button press with a chooser.
-  #
-  # Nothing above the port depends on it: `NotebookFileStore` is unchanged in
-  # shape, the file the tests drive is a fake, and it is reached only through
-  # `lib/data/notebook_import_choice.dart`, which is compiled on the `dart:io`
-  # side of the conditional import. The browser's own chooser is untouched — it
-  # builds an `<input type="file">` and calls click() itself — but the package is
-  # *not* absent from the web bundle: it declares a web implementation, so Flutter
-  # registers it for that target and compiles it, exactly as `share_plus` is
-  # registered today. Measured, not assumed, in `README.md`, which also says which
-  # build to read so a stale registrant does not answer the question backwards.
-  file_selector: ^1.1.0
-
-  # The rich-text body, and nothing else. Ticket 0057's second half turns the
-  # note's body from a Markdown `TextField` into a document the reader formats,
-  # while `notes.body` stays the canonical Markdown string (decision D1-B: no
-  # new column, no schema bump, no migration).
-  #
-  # Approved by the owner **conditionally**: decision Q3/D2 answered "yes, and
-  # only after a spike proves it", and ticket 0055 is that spike. Its Q1 says
-  # 11.6.0 resolves against this lock file, and it brings exactly what it says:
-  # `quill_native_bridge*`, `url_launcher` and `markdown`.
-  #
-  # Chosen over the alternatives rather than by default:
-  #
-  #  * The brief's formatting checklist (0052, Q14) is bold, italic, inline
-  #    code, headings, lists and inline images. `TextField` cannot hold any of
-  #    them — it is one string with one style — so D1-A cannot satisfy the
-  #    brief, and the only hand-rolled option is a second text model beside the
-  #    one the framework already ships.
-  #  * It is the package the spike measured, and its document model is
-  #    Delta/JSON, which is serialisable, so the in-memory-only rule is a
-  #    property this app can keep tests about rather than a hope.
-  #
-  # What it costs, measured rather than assumed, before the editor was wired:
-  #
-  #  * Its own Markdown converters are **not** used. `MarkdownToDelta` never
-  #    returns for `Some **bold** and *italic* text.` (a 240 s wrapped run was
-  #    killed at exit 137), and `DeltaToMarkdown` escapes every `.` and `-` and
-  #    doubles every blank line — a rewrite of a note nobody edited. The body
-  #    bridge (`lib/core/note_body_projection.dart`) builds the document from
-  #    the projection's own blocks instead, which is what keeps a clean block
-  #    character for character.
-  #  * `QuillEditor.basic` is a factory that writes
-  #    `scrollController ?? ScrollController()` and `focusNode ?? FocusNode()`,
-  #    so it must not be built on a rebuild path; the screen owns one of each in
-  #    `State` and disposes them.
-  #
-  # Nothing above the editor screen depends on it: the bridge is the boundary,
-  # and the save path still writes the Markdown string it always wrote.
-  flutter_quill: 11.6.0
-
-  # Localization, and the framework's own answer to it.
-  #
-  # Both are first-party: `flutter_localizations` ships with the SDK and carries
-  # the Material, Cupertino and widget localizations a Material app needs before
-  # any string of its own is translated; `intl` is what `gen-l10n` generates
-  # against and what formats plurals, dates and numbers per locale.
-  #
-  # Chosen over the alternatives rather than by default: the alternative is a
-  # hand-written string table plus a hand-written delegate, which is the same
-  # machine with fewer checks — no plural syntax, no placeholder contract, and no
-  # parity test for free. ARB plus `gen-l10n` keeps one source of truth.
-  #
-  # `any` is deliberate for `intl`: `flutter_localizations` pins it, and a caret
-  # range here would be a second opinion that can only disagree. The lock file is
-  # what fixes it, which is the file a review should read.
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  auto_route: ^11.2.0
+  crypto: ^3.0.7
+  # Kept for the glyphs Flutter's own fallback widgets still reference.
+  cupertino_icons: ^1.0.8
+  drift: ^2.35.1
+  drift_flutter: ^0.3.1
+  file_selector: ^1.1.0
+  flutter_lucide: ^1.56.0
+  flutter_quill: 11.6.0
+  flutter_riverpod: ^3.4.3
+  flutter_secure_storage: ^11.2.0
+  google_mlkit_text_recognition: ^1.0.1
+  http: ^1.5.0
+  image_picker: ^1.2.4
   intl: any
+  lottie: ^3.6.1
+  path_provider: ^2.1.6
+  share_plus: ^13.3.1
+  sqlite3: ^3.7.0
+  synapse_core:
+    path: ../packages/synapse_core
+  uuid: ^4.6.0
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^6.0.0
-  build_runner: ^2.16.1
-  drift_dev: ^2.35.1
   auto_route_generator: ^10.6.0
-
-  # The cross-platform file handle `file_selector` is typed in, declared here
-  # because `test/notebook_file_store_io_test.dart` builds one directly: the file
-  # chooser cannot be opened on a host, so the seam it is injected into is driven
-  # with a handle constructed from bytes. It already arrives transitively with
-  # `file_selector` and with `image_picker`; this is the declaration that says the
-  # import is intended rather than incidental.
+  build_runner: ^2.16.1
   cross_file: ^0.3.5
+  drift_dev: ^2.35.1
+  flutter_lints: ^6.0.0
 
 flutter:
-  # True, and the brief asked whether it could go. It cannot, and the reason is
-  # measured rather than argued.
-  #
-  # Nothing in `lib/` names a Material glyph any more — `test/type_and_icons_test.dart`
-  # scans for one, and the two the *framework* supplies (the app bar's
-  # `BackButton` drawing `Icons.arrow_back`, `DropdownButtonFormField` drawing
-  # `Icons.arrow_drop_down`) are now supplied by the app as Lucide. Setting this
-  # false was tried and built: it removes `MaterialIcons-Regular.otf` from
-  # `build/web/assets/` and saves **7,736 bytes** — the tree-shaken subset, not
-  # the 1.6 MB font — and costs two warnings, one of them the icon tree-shaker's
-  # own `Expected to find fonts for (MaterialIcons, …)`, which is the framework
-  # saying it still holds const `IconData` values for glyphs it may draw. That
-  # warning is the blank box this ticket exists to prevent, and `flutter_lucide`
-  # declares this flag true in its own pubspec, so false is not even a clean
-  # state. 7,736 bytes is the price of the framework's own affordances keeping a
-  # font to draw with; the numbers are in `README.md`.
   uses-material-design: true
-
-  # `flutter gen-l10n` runs as part of the build, and the output is committed.
-  # `l10n.yaml` says where it comes from and where it goes.
   generate: true
-
-  # The action feedback animations, and the app's **first** `assets:` block:
-  # before ticket 0046 every non-code file this app ships was a font or a
-  # licence, and both arrived through the `fonts:` block below rather than
-  # through here.
-  #
-  # The directory is declared rather than the two files, on purpose: the ticket
-  # fixes the pair the card's two actions play — `trash_lottie.json` for Delete
-  # and `share_lottie.json` for Share — and a directory keeps a third animation
-  # from being *published* without being declared, while the component's own
-  # token file is what names the two that are *drawn*. Declaring files one at a
-  # time would make an animation reachable from `rootBundle` before anything
-  # says which action it belongs to.
-  #
-  # Both files are the owner's supplied bytes, unmodified, and `README.md`
-  # records their SHA-256 so that claiming so is a check rather than a memory.
   assets:
     - assets/animations/
-
-  # The app's text face, bundled rather than fetched: the web demo is a portfolio
-  # link and must draw its own type with no network dependency and no flash of a
-  # fallback face.
-  #
-  # The four static instances come from Google Fonts (Manrope is OFL; the licence
-  # is beside them) — regular 400, medium 500, semi-bold 600 and bold 700, one
-  # entry per weight. `test/support/golden_support.dart` loads what this block
-  # declares, read from the build's own `FontManifest.json`: declaring a family
-  # here is **necessary but not sufficient**, and the test engine draws every
-  # glyph as a filled box for a family that is declared but not loaded.
+    - assets/fonts/LICENSE-Manrope-OFL.txt
   fonts:
     - family: Manrope
       fonts:

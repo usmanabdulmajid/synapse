@@ -203,7 +203,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAnswerGenerationOnePartCanUse =>
-      'Answer generation is the one part that can use the network. Without a key, answers are extracted on this device. With a key saved, your question and the passages used to answer it are sent to the model provider you chose.';
+      'Answer generation can use the network. Without a key, answers are extracted on this device. With a key saved and answer generation on, your question and the passages used to answer it are sent to Groq. Image text recognition uses Google ML Kit, which can send usage and performance data to Google.';
 
   @override
   String get settingsApiKey => 'API key';
@@ -293,15 +293,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeepEveryNoteSearchableByMeaning =>
-      'Keep every note searchable by meaning.';
+      'Keep every note ready for word-vector search.';
 
   @override
   String get settingsKeyKeptDevicesSecureStorage =>
-      'The key is kept in this device\'s secure storage. On the web there is no secure storage available to a page, so a key typed into the demo is readable by anything running on that page.';
+      'On Android and iOS, the key is kept in this device\'s secure storage. On the web, it is kept in session storage and is readable by anything running on that page. It is removed when the tab closes.';
 
   @override
   String get settingsKeySentOnlyProviderChooseSaving =>
-      'The key is sent only to the provider you choose, and saving an empty key removes it from this device.';
+      'The key is sent only to Groq. Saving an empty key removes it from this device.';
 
   @override
   String get settingsLight => 'Light';
@@ -314,7 +314,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsNewNotesAreSearchableByKeyword =>
-      'New notes are searchable by keyword immediately. Indexing adds meaning-based search, so a passage can be found by what it says even when the words differ.';
+      'New notes are searchable by keyword immediately. Indexing adds a word-vector ranking that compares shared words. It does not understand meaning.';
 
   @override
   String get settingsNotebookCanLeaveAsOneFile =>
@@ -377,11 +377,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSearchMatchesWordsMeaning =>
-      'Search matches words and meaning.';
+      'Search combines keyword and word-vector rankings.';
 
   @override
   String get settingsStoredDeviceOnlyNeverSentAnywhere =>
-      'Stored on this device only. Never sent anywhere but the provider you choose.';
+      'Stored on this device only. Sent only to Groq when you ask a question.';
 
   @override
   String get settingsSynapseAnswersFromNotesNoKey =>
@@ -389,7 +389,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSynapseLocalFirstNotebookKeptDevice =>
-      'Synapse is local-first. Your notebook is kept on this device, there is no Synapse account, and nothing is uploaded to us.';
+      'Synapse works locally first. Your notebook is kept on this device. There is no Synapse account, and Synapse does not upload your notebook.';
 
   @override
   String get settingsSystem => 'System';
@@ -408,7 +408,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsWebThereNoSecureStorageAvailable =>
-      'On the web there is no secure storage available to a page, so a key typed into the demo is readable by anything running on that page. That is why the demo needs no key at all, and why a restricted key, or none, is the safer choice there.';
+      'On the web, there is no secure storage available to a page. The key is kept in session storage and is readable by anything running on that page. It is removed when the tab closes. Use a restricted key, or no key, on the web.';
 
   @override
   String get settingsWhereApiKeyLives => 'Where your API key lives';
@@ -428,7 +428,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get askEmptyBody =>
-      'Answers are based solely on your notes, with links to the passages that support them. If your notes don’t contain enough information to answer a question, you’ll be told rather than given a guess.';
+      'Answers are based solely on your notes, with links to the passages an answer used. If your notes do not contain enough information to answer a question, you will be told instead of given a guess.';
 
   @override
   String get notesSearchLabel => 'Search your notes';
@@ -467,7 +467,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notesEmptyBody =>
-      'Write your first note. It stays on this device and is indexed here, so you can search it by word or by meaning — and ask questions about it, with links to the passages an answer used.';
+      'Write your first note. It stays on this device and is indexed here, so you can search it by keyword or by word-vector similarity, and ask questions about it with links to the passages an answer used.';
 
   @override
   String get settingsDemoAddsSamples =>
@@ -896,6 +896,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notesCloseSearch => 'Close search';
 
   @override
+  String get notesDeleteFailed =>
+      'Could not delete that note. Your note is still here.';
+
+  @override
   String get notesDeselectNote => 'Deselect note';
 
   @override
@@ -906,7 +910,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDeviceWritingReadingSearchingNotes =>
-      'On this device. Writing, reading and searching your notes work without a network, and nothing is uploaded.';
+      'On this device. Writing, reading and searching your notes work without a network. Your notes are not uploaded.';
 
   @override
   String get settingsHideKey => 'Hide key';
@@ -971,7 +975,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsNothingUploadedBody => 'Nothing is uploaded.';
+  String get settingsNothingUploadedBody => 'Your notes are not uploaded.';
 
   @override
   String get editorBold => 'Bold';
@@ -1035,7 +1039,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get matchByKeywords => 'Matched by keywords';
 
   @override
-  String get matchByMeaning => 'Matched by meaning';
+  String get matchByMeaning => 'Matched by word vectors';
 
   @override
   String get matchByBoth => 'Matched by both';
@@ -1080,7 +1084,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get howItWorksDataBody =>
-      'There is no account and nothing is uploaded. The only thing that leaves the device is a question you ask, sent to the provider you chose, and only when a key is set.';
+      'There is no account, and Synapse does not upload your notebook. With answer generation on and a key saved, your question and the selected passages go to Groq. Image text recognition uses Google ML Kit, which can send usage and performance data to Google.';
 
   @override
   String get howItWorksSeePrivacy => 'Where your notes and key are kept';

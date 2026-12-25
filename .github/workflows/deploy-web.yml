@@ -14,6 +14,7 @@ on:
     branches: [main]
     paths:
       - 'app/**'
+      - 'packages/synapse_core/**'
       - '.github/workflows/deploy-web.yml'
   workflow_dispatch:
 
@@ -60,7 +61,7 @@ jobs:
       # runtime failure in the browser rather than a build failure, so verify
       # them before publishing.
       - name: Verify web assets
-        run: ./tool/fetch_web_assets.sh
+        run: ./tool/fetch_web_assets.sh --check
 
       - name: Test
         run: flutter test
@@ -69,7 +70,7 @@ jobs:
       # matching base href the app loads and then 404s every asset, which looks
       # like a broken deploy rather than a configuration mistake.
       - name: Build web release
-        run: flutter build web --release --base-href "/${GITHUB_REPOSITORY#*/}/"
+        run: flutter build web --release --no-web-resources-cdn --base-href "/${GITHUB_REPOSITORY#*/}/"
 
       - uses: actions/configure-pages@v5
         with:

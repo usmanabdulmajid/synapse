@@ -10,6 +10,7 @@ import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/data/note_repository_impl.dart';
 import 'package:synapse_app/data/providers.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
+import 'package:synapse_app/domain/attachments.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/text_extraction.dart';
 import 'package:synapse_app/injection.dart';
@@ -64,7 +65,7 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  Future<Result<String>> attach(Uint8List bytes) async {
+  Future<Result<StoredAttachment>> attach(Uint8List bytes) async {
     await repositoryOf(container).saveNote(theNote());
     return repositoryOf(container)
         .attachImage(noteId: theNote().id, picked: PickedImage(bytes));
@@ -78,7 +79,7 @@ void main() {
   group('criterion one — recognised text is findable, and names its attachment', () {
     test('a word that appears only in the attachment is found', () async {
       final attached = await attach(pngWithText(attachmentText));
-      final attachmentId = attached.valueOrNull;
+      final attachmentId = attached.valueOrNull?.id;
       expect(attachmentId, isNotNull, reason: 'the image must be stored first');
 
       final passages = await search('expansion vessel');
@@ -120,7 +121,7 @@ void main() {
   group('criterion two — offsets point inside the attachment', () {
     test('the offsets cut the passage out of the attachment\'s own bytes', () async {
       final attached = await attach(pngWithText(attachmentText));
-      final attachmentId = attached.valueOrNull!;
+      final attachmentId = attached.valueOrNull!.id;
 
       final passages = await search('expansion vessel');
       expect(passages, isNotEmpty);
@@ -176,7 +177,7 @@ void main() {
       'the passage can be opened: its attachment is readable by id',
       () async {
         final attached = await attach(pngWithText(attachmentText));
-        final attachmentId = attached.valueOrNull!;
+        final attachmentId = attached.valueOrNull!.id;
 
         final passages = await search('expansion vessel');
         final passage = passages.first;
@@ -198,7 +199,7 @@ void main() {
   group('the recognised passages are readable, with their own offsets', () {
     test('they come back attributed, with attachment coordinates', () async {
       final attached = await attach(pngWithText(attachmentText));
-      final attachmentId = attached.valueOrNull!;
+      final attachmentId = attached.valueOrNull!.id;
 
       final result = await repositoryOf(container)
           .recognisedTextOn(theNote().id, attachmentId);
@@ -265,7 +266,7 @@ void main() {
           reason: 'a blank attachment contributes no passages',
         );
         expect(
-          await database.attachmentChunkCount(attached.valueOrNull!),
+          await database.attachmentChunkCount(attached.valueOrNull!.id),
           0,
           reason: 'a blank attachment is simply not indexed',
         );
@@ -309,7 +310,13 @@ void main() {
           picked: ImagePickResult.picked(tinyPng()),
         );
 
-        final failure = attached.failureOrNull;
+        expect(
+          attached.isOk,
+          isTrue,
+          reason: 'a recognition failure must not undo the stored image',
+        );
+        final stored = attached.valueOrNull!;
+        final failure = stored.recognitionFailure;
         expect(
           failure,
           isA<TextRecognitionFailure>(),
@@ -321,6 +328,12 @@ void main() {
           (failure! as TextRecognitionFailure).detail,
           isNotEmpty,
           reason: 'the failure must be renderable',
+        );
+        final images = await refusing.attachmentsOn(theNote().id);
+        expect(
+          images.valueOrNull?.showable.map((image) => image.id),
+          contains(stored.id),
+          reason: 'the stored image must remain reachable in the note',
         );
 
         final passages = await search('spare set');

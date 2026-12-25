@@ -208,6 +208,52 @@ void main() {
       expect(results.first.chunkId, 'b');
     });
 
+    test('a zero vector weight leaves lexical results alone', () {
+      final keyword = _FakeKeywordSearch({
+        'a': ['b'],
+      });
+      final retriever = HybridRetriever(
+        vectorIndex: _index(vectors),
+        keywordSearch: keyword,
+        vectorWeight: 0,
+      );
+
+      final results = retriever.search(queryEmbedding: [1, 0], queryText: 'a');
+
+      expect(results.map((result) => result.chunkId), ['b']);
+      expect(results.single.vectorRank, isNull);
+    });
+
+    test('a zero keyword weight leaves vector results alone', () {
+      final keyword = _FakeKeywordSearch({
+        'a': ['b'],
+      });
+      final retriever = HybridRetriever(
+        vectorIndex: _index(vectors),
+        keywordSearch: keyword,
+        keywordWeight: 0,
+      );
+
+      final results = retriever.search(queryEmbedding: [1, 0], queryText: 'a');
+
+      expect(results.map((result) => result.chunkId), ['a', 'c', 'b']);
+      expect(results.every((result) => result.keywordRank == null), isTrue);
+    });
+
+    test('zero weights on both retrievers return nothing', () {
+      final keyword = _FakeKeywordSearch({
+        'a': ['b'],
+      });
+      final retriever = HybridRetriever(
+        vectorIndex: _index(vectors),
+        keywordSearch: keyword,
+        vectorWeight: 0,
+        keywordWeight: 0,
+      );
+
+      expect(retriever.search(queryEmbedding: [1, 0], queryText: 'a'), isEmpty);
+    });
+
     test('rejects a non-positive candidate count', () {
       final retriever = HybridRetriever(vectorIndex: _index(vectors));
 

@@ -200,7 +200,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAnswerGenerationOnePartCanUse =>
-      'ネットワークを使えるのは回答の生成だけです。キーがなければ、回答はこの端末内で抽出されます。キーを保存すると、質問と回答に使う抜粋が、選択したモデルプロバイダーに送信されます。';
+      '回答生成はネットワークを使用できます。キーがなければ、回答はこの端末内で抽出されます。キーを保存して回答生成をオンにすると、質問と回答に使用した抜粋が Groq に送信されます。画像のテキスト認識には Google ML Kit を使用し、ML Kit は使用状況とパフォーマンスのデータを Google に送信する場合があります。';
 
   @override
   String get settingsApiKey => 'API キー';
@@ -286,15 +286,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsKeepEveryNoteSearchableByMeaning =>
-      'すべてのノートを意味で検索できる状態に保ちます。';
+      'すべてのノートを単語ベクトル検索の準備状態に保ちます。';
 
   @override
   String get settingsKeyKeptDevicesSecureStorage =>
-      'キーはこの端末のセキュアストレージに保存されます。ウェブではページが使えるセキュアストレージがないため、デモに入力したキーは、そのページで動くものなら何でも読めます。';
+      'Android と iOS では、キーはこの端末のセキュアストレージに保存されます。ウェブではセッションストレージに保存され、そのページで動くコードから読めます。タブを閉じると削除されます。';
 
   @override
   String get settingsKeySentOnlyProviderChooseSaving =>
-      'キーは選択したプロバイダーにのみ送信されます。空のキーを保存すると、この端末から削除されます。';
+      'キーは Groq にのみ送信されます。空のキーを保存すると、この端末から削除されます。';
 
   @override
   String get settingsLight => 'ライト';
@@ -307,7 +307,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsNewNotesAreSearchableByKeyword =>
-      '新しいノートはすぐにキーワードで検索できます。インデックスを加えると意味に基づく検索もできるため、言葉が違っても書かれている内容から抜粋を見つけられます。';
+      '新しいノートはすぐにキーワードで検索できます。インデックスを加えると、共通する単語を比較する単語ベクトルの順位付けも使います。意味を理解するものではありません。';
 
   @override
   String get settingsNotebookCanLeaveAsOneFile =>
@@ -365,11 +365,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSearchIndexing => '検索とインデックス';
 
   @override
-  String get settingsSearchMatchesWordsMeaning => '検索は言葉と意味の両方に一致します。';
+  String get settingsSearchMatchesWordsMeaning => '検索はキーワードと単語ベクトルの順位を組み合わせます。';
 
   @override
   String get settingsStoredDeviceOnlyNeverSentAnywhere =>
-      'この端末にのみ保存されます。送信先は、選択したプロバイダーだけです。';
+      'この端末にのみ保存されます。質問したときだけ Groq に送信されます。';
 
   @override
   String get settingsSynapseAnswersFromNotesNoKey =>
@@ -377,7 +377,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsSynapseLocalFirstNotebookKeptDevice =>
-      'Synapse はローカルファーストです。ノートブックはこの端末に保存され、Synapse のアカウントはなく、私たちのところに何かがアップロードされることもありません。';
+      'Synapse はローカルを優先します。ノートブックはこの端末に置かれます。Synapse のアカウントはなく、Synapse はノートブックをアップロードしません。';
 
   @override
   String get settingsSystem => 'システム';
@@ -394,7 +394,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsWebThereNoSecureStorageAvailable =>
-      'ウェブではページが使えるセキュアストレージがないため、デモに入力したキーは、そのページで動くものなら何でも読めます。そのためデモにはキーが不要で、制限付きのキーを使うか、キーを使わないほうが安全です。';
+      'ウェブではページが使える安全なストレージがありません。キーはセッションストレージに保存され、そのページで動くコードから読めます。タブを閉じると削除されます。ウェブでは制限付きのキーか、キーなしを使ってください。';
 
   @override
   String get settingsWhereApiKeyLives => 'API キーの保存場所';
@@ -413,7 +413,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get askEmptyBody =>
-      '回答はノートだけに基づいて作られ、根拠となる抜粋へのリンクが付きます。ノートに答えるだけの情報がないときは、推測で答える代わりにその旨をお伝えします。';
+      '回答はあなたのノートだけに基づき、使った抜粋へリンクします。ノートに十分な情報がなければ、推測せずにその旨を伝えます。';
 
   @override
   String get notesSearchLabel => 'ノートを検索';
@@ -450,7 +450,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get notesEmptyBody =>
-      '最初のノートを書いてください。このデバイスに残り、ここで索引付けされるので、言葉でも意味でも検索できます。さらに、答えが使った箇所へのリンク付きで質問もできます。';
+      '最初のノートを書いてください。この端末に残り、ここで索引付けされるので、キーワードでも単語ベクトルの類似度でも検索できます。答えが使った箇所へのリンク付きで質問もできます。';
 
   @override
   String get settingsDemoAddsSamples => '空のノートブックにサンプルを追加します。';
@@ -853,6 +853,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notesCloseSearch => '検索を閉じる';
 
   @override
+  String get notesDeleteFailed => 'そのノートを削除できませんでした。ノートは残っています。';
+
+  @override
   String get notesDeselectNote => 'ノートの選択を解除';
 
   @override
@@ -863,7 +866,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsDeviceWritingReadingSearchingNotes =>
-      'この端末内で完結します。ノートの作成・閲覧・検索はネットワークなしで動作し、何もアップロードされません。';
+      'この端末で動きます。ノートの書き込み、読み取り、検索はネットワークなしで動きます。ノートはアップロードされません。';
 
   @override
   String get settingsHideKey => 'キーを隠す';
@@ -923,7 +926,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get settingsNothingUploadedBody => '何もアップロードされません。';
+  String get settingsNothingUploadedBody => 'ノートはアップロードされません。';
 
   @override
   String get editorBold => '太字';
@@ -984,7 +987,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get matchByKeywords => 'キーワードで一致';
 
   @override
-  String get matchByMeaning => '意味で一致';
+  String get matchByMeaning => '単語ベクトルで一致';
 
   @override
   String get matchByBoth => '両方で一致';
@@ -1028,7 +1031,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get howItWorksDataBody =>
-      'アカウントはなく、何もアップロードされません。デバイスの外に出るのは、あなたが尋ねた質問だけです。選んだプロバイダーに送られ、キーが設定されているときだけ送信されます。';
+      'アカウントはなく、Synapse はノートブックをアップロードしません。回答生成がオンでキーが保存されている場合、質問と選ばれた抜粋が Groq に送信されます。画像のテキスト認識には Google ML Kit を使用し、ML Kit は使用状況とパフォーマンスのデータを Google に送信する場合があります。';
 
   @override
   String get howItWorksSeePrivacy => 'ノートとキーの保存場所';

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/usmanabdulmajid/synapse/security/advisories/new
+    about: Report the problem privately. Do not disclose it in a public issue.

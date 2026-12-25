@@ -76,6 +76,25 @@ void main() {
       }
     });
 
+    test('mechanical cuts do not split a UTF-16 surrogate pair', () {
+      final text = '😀' * 100;
+      const small = TextChunker(
+        ChunkingConfig(targetChars: 50, maxChars: 81, overlapChars: 10),
+      );
+      final chunks = small.chunk(text);
+
+      expect(chunks, isNotEmpty);
+      for (final chunk in chunks) {
+        if (chunk.start > 0) {
+          expect(_splitsPair(text, chunk.start), isFalse);
+        }
+        if (chunk.end < text.length) {
+          expect(_splitsPair(text, chunk.end), isFalse);
+        }
+        expect(text.substring(chunk.start, chunk.end), chunk.text);
+      }
+    });
+
     test('splits mechanically with overlap when punctuation is absent', () {
       final chunks = chunker.chunk('a' * 5000);
 
@@ -242,6 +261,13 @@ void main() {
       expect(chunk.text, equals(bullets.substring(chunk.start, chunk.end)));
     });
   });
+}
+
+bool _splitsPair(String text, int offset) {
+  if (offset <= 0 || offset >= text.length) return false;
+  final before = text.codeUnitAt(offset - 1);
+  final at = text.codeUnitAt(offset);
+  return before >= 0xD800 && before <= 0xDBFF && at >= 0xDC00 && at <= 0xDFFF;
 }
 
 String _longNote() => List<String>.generate(

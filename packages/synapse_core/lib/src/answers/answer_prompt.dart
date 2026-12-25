@@ -80,7 +80,11 @@ class ValidatedAnswer {
 
   bool get hasCitations => citations.isNotEmpty;
 
-  bool get isAcceptable => saysNotInNotes || (isGrounded && hasCitations);
+  bool get isAcceptable =>
+      saysNotInNotes ||
+      (isGrounded &&
+          hasCitations &&
+          !text.trim().toUpperCase().contains(notInNotesSentinel));
 
   @override
   String toString() =>
@@ -116,7 +120,7 @@ ValidatedAnswer validateAnswer({
     text: answer,
     citations: citations,
     rejectedMarkers: rejected,
-    saysNotInNotes: answer.trim().toUpperCase().contains(notInNotesSentinel),
+    saysNotInNotes: answer.trim().toUpperCase() == notInNotesSentinel,
   );
 }
 

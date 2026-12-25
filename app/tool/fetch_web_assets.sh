@@ -2,6 +2,7 @@
 # Fetches the two files the web build cannot run without, and verifies them.
 #
 #   ./tool/fetch_web_assets.sh          # verify what is present, download if missing
+#   ./tool/fetch_web_assets.sh --check  # verify only, never write
 #   ./tool/fetch_web_assets.sh --force  # re-download regardless
 #
 # Why this exists: a browser has no sqlite3 of its own, so drift on the web needs
@@ -35,7 +36,16 @@ declare -a HASHES=(
 )
 
 FORCE=0
-[[ "${1:-}" == "--force" ]] && FORCE=1
+CHECK=0
+case "${1:-}" in
+  --force) FORCE=1 ;;
+  --check) CHECK=1 ;;
+  "") ;;
+  *)
+    echo "Usage: $0 [--check | --force]" >&2
+    exit 2
+    ;;
+esac
 
 verify() {
   local file="$1" expected="$2" actual
@@ -49,9 +59,22 @@ for i in "${!NAMES[@]}"; do
   expected="${HASHES[$i]}"
   target="web/${name}"
 
+  if [[ ! -f "$target" ]]; then
+    if [[ $CHECK -eq 1 ]]; then
+      echo "MISSING   web/${name}" >&2
+      status=1
+      continue
+    fi
+  fi
+
   if [[ -f "$target" && $FORCE -eq 0 ]]; then
     if verify "$target" "$expected"; then
       echo "ok        web/${name}"
+      continue
+    fi
+    if [[ $CHECK -eq 1 ]]; then
+      echo "MISMATCH  web/${name}" >&2
+      status=1
       continue
     fi
     echo "MISMATCH  web/${name} — re-downloading"

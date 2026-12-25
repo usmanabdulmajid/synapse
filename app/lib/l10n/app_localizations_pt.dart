@@ -204,7 +204,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsAnswerGenerationOnePartCanUse =>
-      'A geração de respostas é a única parte que pode usar a rede. Sem uma chave, as respostas são extraídas neste dispositivo. Com uma chave guardada, a sua pergunta e as passagens usadas para a responder são enviadas para o fornecedor de modelos que escolheu.';
+      'A geração de respostas pode usar a rede. Sem chave, as respostas são extraídas neste dispositivo. Com uma chave guardada e a geração ativada, a sua pergunta e as passagens usadas para responder são enviadas para a Groq. O reconhecimento de texto em imagens usa o Google ML Kit, que pode enviar dados de utilização e desempenho para a Google.';
 
   @override
   String get settingsApiKey => 'Chave API';
@@ -295,15 +295,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsKeepEveryNoteSearchableByMeaning =>
-      'Mantenha todas as notas pesquisáveis por significado.';
+      'Mantenha todas as notas prontas para a pesquisa por vetores de palavras.';
 
   @override
   String get settingsKeyKeptDevicesSecureStorage =>
-      'A chave é guardada no armazenamento seguro deste dispositivo. Na web não existe armazenamento seguro disponível para uma página, por isso uma chave introduzida na demonstração pode ser lida por qualquer coisa que esteja a correr nessa página.';
+      'No Android e no iOS, a chave é guardada no armazenamento seguro deste dispositivo. Na web, fica no armazenamento de sessão e pode ser lida por qualquer código da página. É removida quando o separador fecha.';
 
   @override
   String get settingsKeySentOnlyProviderChooseSaving =>
-      'A chave é enviada apenas ao fornecedor que escolher; guardar uma chave vazia remove-a deste dispositivo.';
+      'A chave só é enviada para a Groq. Guardar uma chave vazia remove-a deste dispositivo.';
 
   @override
   String get settingsLight => 'Claro';
@@ -316,7 +316,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsNewNotesAreSearchableByKeyword =>
-      'As notas novas ficam logo pesquisáveis por palavra-chave. A indexação acrescenta a pesquisa por significado, para que uma passagem possa ser encontrada pelo que diz mesmo quando as palavras são diferentes.';
+      'As notas novas ficam logo pesquisáveis por palavra-chave. A indexação acrescenta uma ordenação por vetores de palavras que compara palavras em comum. Não compreende o significado.';
 
   @override
   String get settingsNotebookCanLeaveAsOneFile =>
@@ -379,11 +379,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsSearchMatchesWordsMeaning =>
-      'A pesquisa corresponde a palavras e a significados.';
+      'A pesquisa combina ordenações por palavra-chave e por vetores de palavras.';
 
   @override
   String get settingsStoredDeviceOnlyNeverSentAnywhere =>
-      'Guardada apenas neste dispositivo. Nunca enviada para outro lado que não o fornecedor que escolher.';
+      'Guardada apenas neste dispositivo. Só é enviada para a Groq quando coloca uma pergunta.';
 
   @override
   String get settingsSynapseAnswersFromNotesNoKey =>
@@ -391,7 +391,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsSynapseLocalFirstNotebookKeptDevice =>
-      'O Synapse é local-first. O seu caderno fica neste dispositivo, não existe conta Synapse e nada é enviado para nós.';
+      'O Synapse dá prioridade ao armazenamento local. O seu caderno fica neste dispositivo. Não há conta Synapse e o Synapse não envia o seu caderno.';
 
   @override
   String get settingsSystem => 'Sistema';
@@ -410,7 +410,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsWebThereNoSecureStorageAvailable =>
-      'Na web não existe armazenamento seguro disponível para uma página, por isso uma chave introduzida na demonstração pode ser lida por qualquer coisa que esteja a correr nessa página. É por isso que a demonstração não precisa de nenhuma chave e que uma chave restrita, ou nenhuma, é a escolha mais segura aí.';
+      'Na web não existe armazenamento seguro disponível para uma página. A chave fica no armazenamento de sessão e pode ser lida por qualquer código da página. É removida quando o separador fecha. Use uma chave restrita, ou nenhuma, na web.';
 
   @override
   String get settingsWhereApiKeyLives => 'Onde fica a sua chave API';
@@ -430,7 +430,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get askEmptyBody =>
-      'As respostas baseiam-se apenas nas suas notas, com ligações às passagens que as sustentam. Se as suas notas não tiverem informação suficiente para responder a uma pergunta, será informado, em vez de receber um palpite.';
+      'As respostas baseiam-se apenas nas suas notas e ligam aos excertos usados. Se as suas notas não contiverem informação suficiente, ser-lhe-á dito em vez de ser dada uma suposição.';
 
   @override
   String get notesSearchLabel => 'Pesquisar nas suas notas';
@@ -469,7 +469,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get notesEmptyBody =>
-      'Escreva a sua primeira nota. Fica neste dispositivo e é indexada aqui, por isso pode pesquisá-la por palavra ou por significado — e fazer-lhe perguntas, com ligações aos excertos que uma resposta usou.';
+      'Escreva a sua primeira nota. Fica neste dispositivo e é indexada aqui, por isso pode pesquisá-la por palavra-chave ou por semelhança de vetores de palavras e fazer perguntas sobre ela, com ligações aos excertos que uma resposta usou.';
 
   @override
   String get settingsDemoAddsSamples =>
@@ -904,6 +904,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get notesCloseSearch => 'Fechar pesquisa';
 
   @override
+  String get notesDeleteFailed =>
+      'Não foi possível apagar essa nota. A sua nota continua aqui.';
+
+  @override
   String get notesDeselectNote => 'Desselecionar nota';
 
   @override
@@ -915,7 +919,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsDeviceWritingReadingSearchingNotes =>
-      'Neste dispositivo. Escrever, ler e pesquisar as suas notas funciona sem rede e nada é enviado.';
+      'Neste dispositivo. Escrever, ler e pesquisar as suas notas funciona sem rede. As suas notas não são enviadas.';
 
   @override
   String get settingsHideKey => 'Ocultar chave';
@@ -981,7 +985,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get settingsNothingUploadedBody => 'Nada é enviado.';
+  String get settingsNothingUploadedBody => 'As suas notas não são enviadas.';
 
   @override
   String get editorBold => 'Negrito';
@@ -1045,7 +1049,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get matchByKeywords => 'Encontrado por palavras-chave';
 
   @override
-  String get matchByMeaning => 'Encontrado pelo significado';
+  String get matchByMeaning => 'Encontrado por vetores de palavras';
 
   @override
   String get matchByBoth => 'Encontrado por ambos';
@@ -1090,7 +1094,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get howItWorksDataBody =>
-      'Não há conta e nada é enviado. A única coisa que sai do dispositivo é uma pergunta que faz, enviada ao fornecedor que escolheu, e só quando há uma chave definida.';
+      'Não há conta e o Synapse não envia o seu caderno. Com a geração ativada e uma chave guardada, a sua pergunta e as passagens selecionadas são enviadas para a Groq. O reconhecimento de texto em imagens usa o Google ML Kit, que pode enviar à Google dados de utilização e desempenho.';
 
   @override
   String get howItWorksSeePrivacy => 'Onde ficam as suas notas e a sua chave';

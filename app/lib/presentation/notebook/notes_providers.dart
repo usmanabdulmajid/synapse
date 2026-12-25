@@ -56,15 +56,6 @@ class NotesNotifier extends AsyncNotifier<List<Note>> {
     return note;
   }
 
-  Future<void> save(Note note) async {
-    await ref.read(noteRepositoryProvider).saveNote(note);
-    requestReindex(
-      indexer: ref.read(backgroundIndexerProvider),
-      refreshPendingCount: () => refreshPendingCount(ref),
-    );
-    await reload();
-  }
-
   Future<bool> delete(String id) async {
     final result = await ref.read(noteRepositoryProvider).deleteNote(id);
     if (result.failureOrNull != null) {

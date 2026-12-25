@@ -5,12 +5,14 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:synapse_app/core/failure.dart';
 import 'package:synapse_app/core/result.dart';
 import 'package:synapse_app/data/app_database.dart';
 import 'package:synapse_app/domain/attachment_picker.dart';
 import 'package:synapse_app/domain/attachments.dart';
 import 'package:synapse_app/domain/entities.dart';
 import 'package:synapse_app/domain/repositories.dart';
+import 'package:synapse_app/domain/text_extraction.dart';
 import 'package:synapse_app/presentation/notebook/note_attachments.dart';
 import 'package:synapse_app/presentation/notebook/notes_providers.dart';
 
@@ -54,6 +56,20 @@ class GatedEmbedder implements EmbeddingProvider {
       for (final _ in batch) Float32List.fromList([1, 0, 0, 0]),
     ]);
   }
+}
+
+class _RefusingExtractor implements TextExtractor {
+  const _RefusingExtractor();
+
+  @override
+  String get recogniserId => 'refusing-test-recogniser';
+
+  @override
+  bool get isAvailable => true;
+
+  @override
+  Future<Result<ImageText>> extract(Uint8List bytes) async =>
+      const Err(TextRecognitionFailure('the test recogniser refused this one'));
 }
 
 Future<void> waitFor(
@@ -142,6 +158,42 @@ void main() {
     );
 
     embedder.answer();
+  });
+
+  test('a failed read still hands the editor the stored attachment', () async {
+    final ownContainer = createTestContainer(
+      database,
+      embedder: embedder,
+      imagePicker: picker,
+      textExtractor: const _RefusingExtractor(),
+    );
+    final ownRepository = repositoryOf(ownContainer);
+    await ownRepository.saveNote(
+      Note(
+        id: 'n',
+        title: 'A note',
+        body: bodyText,
+        updatedAt: DateTime(2026, 10, 3, 12),
+        createdAt: DateTime(2026, 10, 3, 12),
+      ),
+    );
+
+    final outcome = await ownContainer
+        .read(attachmentActionsProvider)
+        .attach('n');
+
+    expect(outcome.failure, isA<TextRecognitionFailure>());
+    expect(
+      outcome.attachmentId,
+      isNotNull,
+      reason: 'the stored image needs an id so the editor can reference it',
+    );
+    final stored = await ownRepository.attachmentsOn('n');
+    expect(
+      stored.valueOrNull?.showable.map((image) => image.id),
+      contains(outcome.attachmentId),
+    );
+    ownContainer.dispose();
   });
 
   test('the pending count reflects the passages an image added', () async {

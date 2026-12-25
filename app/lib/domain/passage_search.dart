@@ -35,7 +35,11 @@ class PassageSearch {
       throw ArgumentError.value(take, 'limit', 'must be positive');
     }
 
-    final keywordResult = await repository.searchKeyword(trimmed, limit: take);
+    final keywordResult = await repository.searchKeyword(
+      trimmed,
+      limit: take,
+      noteIds: noteIds,
+    );
     if (keywordResult.isErr) {
       throw FailureException(keywordResult.failureOrNull!);
     }
@@ -47,7 +51,11 @@ class PassageSearch {
     if (embedding.isOk) {
       final vector = embedding.valueOrNull;
       if (vector != null && vector.isNotEmpty) {
-        final hits = await vectorSearch.search(vector, limit: take);
+        final hits = await vectorSearch.search(
+          vector,
+          limit: take,
+          noteIds: noteIds,
+        );
         vectorHits = [
           for (final hit in hits)
             RetrievedPassage(

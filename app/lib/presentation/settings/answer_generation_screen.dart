@@ -46,7 +46,7 @@ class _AnswerGenerationScreenState
   }
 
   Future<void> _loadExisting() async {
-    final key = await ref.read(secretStoreProvider).read(apiKeyStorageKey);
+    final key = await ref.read(apiKeyStoreProvider).read(apiKeyStorageKey);
 
     await ref.read(answerGenerationEnabledProvider.future);
     if (!mounted) return;
@@ -59,7 +59,7 @@ class _AnswerGenerationScreenState
 
   Future<void> _save() async {
     final key = _controller.text.trim();
-    final store = ref.read(secretStoreProvider);
+    final store = ref.read(apiKeyStoreProvider);
     if (key.isEmpty) {
       await store.delete(apiKeyStorageKey);
     } else {

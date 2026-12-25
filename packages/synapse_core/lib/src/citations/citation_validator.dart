@@ -55,7 +55,7 @@ List<int> markersInBracket(String body) {
       .replaceAll('、', ',');
 
   final markers = <int>[];
-  for (final part in normalized.split(',')) {
+  for (final part in normalized.split(RegExp(r'[,\s]+'))) {
     final value = int.tryParse(part.trim());
     if (value != null && value > 0) markers.add(value);
   }

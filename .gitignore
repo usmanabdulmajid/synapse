@@ -19,3 +19,18 @@ packages/*/pubspec.lock
 
 # Internal notes
 NOTES.md
+
+# Credentials and local build configuration
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+key.properties
+google-services.json
+GoogleService-Info.plist
+
+# Local tooling and coverage
+.fvm/
+.coverage

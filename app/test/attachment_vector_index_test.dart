@@ -73,7 +73,7 @@ void main() {
       picked: PickedImage(pngWithText(text)),
     );
     expect(result.isOk, isTrue, reason: 'the store must succeed: $result');
-    return result.valueOrNull!;
+    return result.valueOrNull!.id;
   }
 
   test('a removed image is not returned by the vector half of search', () async {
@@ -113,6 +113,49 @@ void main() {
       reason:
           'a removed image must not stay findable by the words inside it, and '
           'the vector half answered from a cache nobody invalidated: $hits',
+    );
+  });
+
+  test('a deleted note is not returned by the vector half of search', () async {
+    await repository.saveNote(theNote());
+    await indexNow();
+
+    final before = await search('kettle');
+    expect(before.map((passage) => passage.noteId), contains('n'));
+
+    final deleted = await repository.deleteNote('n');
+    expect(deleted.isOk, isTrue);
+
+    final after = await search('kettle');
+    expect(
+      after.where((passage) => passage.noteId == 'n'),
+      isEmpty,
+      reason: 'the vector cache still held the deleted note: $after',
+    );
+  });
+
+  test('saving new note text invalidates its old vector', () async {
+    await repository.saveNote(theNote());
+    await indexNow();
+
+    final before = await search('kettle');
+    expect(before.map((passage) => passage.noteId), contains('n'));
+
+    await repository.saveNote(
+      Note(
+        id: 'n',
+        title: 'A note',
+        body: 'The bicycle is in the shed.',
+        updatedAt: DateTime(2026, 10, 4, 12),
+        createdAt: DateTime(2026, 10, 3, 12),
+      ),
+    );
+
+    final after = await search('kettle');
+    expect(
+      after.where((passage) => passage.noteId == 'n'),
+      isEmpty,
+      reason: 'the old passage text and vector survived the save: $after',
     );
   });
 
@@ -169,7 +212,7 @@ void main() {
         noteId: 'n',
         picked: PickedImage(pngWithText(recognisedParagraph)),
       );
-      final attachmentId = attached.valueOrNull!;
+      final attachmentId = attached.valueOrNull!.id;
       final second = await indexer.indexPending();
       expect(second.isOk, isTrue, reason: 'indexing must succeed: $second');
 

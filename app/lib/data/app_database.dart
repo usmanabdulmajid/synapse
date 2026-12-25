@@ -285,6 +285,7 @@ class AppDatabase extends _$AppDatabase {
       await (delete(chunkFts)..where((t) => t.noteId.equals(id))).go();
       await (delete(attachments)..where((t) => t.noteId.equals(id))).go();
       await (delete(notes)..where((t) => t.id.equals(id))).go();
+      await _pruneUnusedTags();
     });
   }
 
@@ -414,7 +415,22 @@ class AppDatabase extends _$AppDatabase {
     ).map((row) => row.read<String>('note_id')).get();
   }
 
-  Future<List<KeywordHit>> searchKeyword(String ftsQuery, int limit) {
+  Future<List<KeywordHit>> searchKeyword(
+    String ftsQuery,
+    int limit, {
+    Set<String>? noteIds,
+  }) {
+    if (noteIds != null && noteIds.isEmpty) {
+      return Future.value(const <KeywordHit>[]);
+    }
+    final scope = noteIds == null
+        ? ''
+        : ' AND c.note_id IN (${[for (var index = 0; index < noteIds.length; index++) '?${index + 3}'].join(', ')})';
+    final variables = <Variable>[
+      Variable.withString(ftsQuery),
+      Variable.withInt(limit),
+      if (noteIds != null) ...noteIds.map(Variable.withString),
+    ];
     return customSelect(
           '''
       SELECT c.id     AS chunk_id,
@@ -425,11 +441,11 @@ class AppDatabase extends _$AppDatabase {
              bm25(chunk_fts) AS score
       FROM chunk_fts
       JOIN chunks c ON c.rowid = chunk_fts.rowid
-      WHERE chunk_fts MATCH ?1
+      WHERE chunk_fts MATCH ?1$scope
       ORDER BY score
       LIMIT ?2
       ''',
-          variables: [Variable.withString(ftsQuery), Variable.withInt(limit)],
+          variables: variables,
           readsFrom: {chunks, chunkFts},
         )
         .map(
@@ -446,7 +462,17 @@ class AppDatabase extends _$AppDatabase {
         .get();
   }
 
-  Future<List<KeywordHit>> searchKeywordLike(String term, int limit) {
+  Future<List<KeywordHit>> searchKeywordLike(
+    String term,
+    int limit, {
+    Set<String>? noteIds,
+  }) {
+    if (noteIds != null && noteIds.isEmpty) {
+      return Future.value(const <KeywordHit>[]);
+    }
+    final scope = noteIds == null
+        ? ''
+        : ' AND c.note_id IN (${[for (var index = 0; index < noteIds.length; index++) '?${index + 3}'].join(', ')})';
     return customSelect(
           '''
       SELECT c.id     AS chunk_id,
@@ -455,10 +481,14 @@ class AppDatabase extends _$AppDatabase {
              c.start_offset AS start_offset,
              c.end_offset   AS end_offset
       FROM chunks c
-      WHERE c.content LIKE ?1
+      WHERE c.content LIKE ?1$scope
       LIMIT ?2
       ''',
-          variables: [Variable.withString('%$term%'), Variable.withInt(limit)],
+          variables: [
+            Variable.withString('%$term%'),
+            Variable.withInt(limit),
+            if (noteIds != null) ...noteIds.map(Variable.withString),
+          ],
           readsFrom: {chunks},
         )
         .map(

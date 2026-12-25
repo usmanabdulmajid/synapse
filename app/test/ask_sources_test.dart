@@ -56,7 +56,7 @@ void main() {
       );
       expect(
         AskSource(passage: ranked(vectorRank: 2)).matchLabelIn(englishStrings),
-        'Matched by meaning',
+        'Matched by word vectors',
       );
       expect(
         AskSource(passage: ranked(keywordRank: 1, vectorRank: 3))
@@ -113,6 +113,22 @@ void main() {
     );
 
     expect(citedSources(state, notes), hasLength(1));
+  });
+
+  test('a cited passage from an image keeps the attachment in its address', () {
+    const recognized = RetrievedPassage(
+      chunkId: 'boiler#img-1#0',
+      noteId: 'boiler',
+      text: 'The pressure was set to 1.2 bar.',
+      start: 12,
+      end: 45,
+      attachmentId: 'img-1',
+      score: 1,
+    );
+    final source = AskSource(passage: recognized);
+
+    expect(source.location, contains('?start=12&end=45'));
+    expect(source.location, contains('&attachment=img-1'));
   });
 
   test('two cited chunks from one note stay two cards', () {

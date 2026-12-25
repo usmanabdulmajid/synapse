@@ -203,7 +203,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsAnswerGenerationOnePartCanUse =>
-      'توليد الإجابات هو الجزء الوحيد الذي يمكنه استخدام الشبكة. بدون مفتاح، تُستخرج الإجابات على هذا الجهاز. وعند حفظ مفتاح، يُرسل سؤالك والمقاطع المستخدمة للإجابة إلى مزوّد النموذج الذي اخترته.';
+      'يمكن أن يستخدم توليد الإجابات الشبكة. بدون مفتاح، تُستخرج الإجابات على هذا الجهاز. عند حفظ مفتاح وتشغيل توليد الإجابات، يُرسل سؤالك والمقاطع المستخدمة للإجابة إلى Groq. يستخدم التعرف على النص في الصور Google ML Kit، وقد يرسل ML Kit بيانات الاستخدام والأداء إلى Google.';
 
   @override
   String get settingsApiKey => 'مفتاح API';
@@ -292,15 +292,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsKeepEveryNoteSearchableByMeaning =>
-      'أبقِ كل ملاحظة قابلة للبحث بالمعنى.';
+      'أبقِ كل ملاحظة جاهزة للبحث بمتجهات الكلمات.';
 
   @override
   String get settingsKeyKeptDevicesSecureStorage =>
-      'يُحفظ المفتاح في التخزين الآمن لهذا الجهاز. على الويب لا يتوفر تخزين آمن لأي صفحة، لذا يمكن لأي شيء يعمل على تلك الصفحة قراءة المفتاح المكتوب في العرض التجريبي.';
+      'على Android و iOS يُحفظ المفتاح في التخزين الآمن لهذا الجهاز. على الويب يُحفظ في تخزين الجلسة، ويمكن لأي شيء يعمل على الصفحة قراءته. يُحذف عند إغلاق علامة التبويب.';
 
   @override
   String get settingsKeySentOnlyProviderChooseSaving =>
-      'لا يُرسل المفتاح إلا إلى المزوّد الذي تختاره، وحفظ مفتاح فارغ يزيله من هذا الجهاز.';
+      'لا يُرسل المفتاح إلا إلى Groq. حفظ مفتاح فارغ يحذفه من هذا الجهاز.';
 
   @override
   String get settingsLight => 'فاتح';
@@ -313,7 +313,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsNewNotesAreSearchableByKeyword =>
-      'الملاحظات الجديدة قابلة للبحث بالكلمات المفتاحية فورًا. وتضيف الفهرسة بحثًا بالمعنى، فيُعثر على المقطع بما يقوله حتى عندما تختلف الألفاظ.';
+      'الملاحظات الجديدة قابلة للبحث بالكلمات المفتاحية فورًا. تضيف الفهرسة ترتيبًا بمتجهات الكلمات يقارن الكلمات المشتركة. لا يفهم المعنى.';
 
   @override
   String get settingsNotebookCanLeaveAsOneFile =>
@@ -375,11 +375,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsSearchMatchesWordsMeaning =>
-      'يطابق البحث الكلمات والمعنى.';
+      'يجمع البحث بين ترتيب الكلمات المفتاحية وترتيب متجهات الكلمات.';
 
   @override
   String get settingsStoredDeviceOnlyNeverSentAnywhere =>
-      'مخزّن على هذا الجهاز فقط. لا يُرسل إلى أي مكان سوى المزوّد الذي تختاره.';
+      'مخزّن على هذا الجهاز فقط. يُرسل إلى Groq فقط عندما تطرح سؤالًا.';
 
   @override
   String get settingsSynapseAnswersFromNotesNoKey =>
@@ -387,7 +387,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsSynapseLocalFirstNotebookKeptDevice =>
-      'Synapse محلي أولًا. يُحفظ دفتر ملاحظاتك على هذا الجهاز، ولا يوجد حساب Synapse، ولا يُرفع أي شيء إلينا.';
+      'يعطي Synapse الأولوية للتخزين المحلي. يبقى دفترك على هذا الجهاز. لا يوجد حساب Synapse، ولا يرفع Synapse دفترك.';
 
   @override
   String get settingsSystem => 'النظام';
@@ -406,7 +406,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsWebThereNoSecureStorageAvailable =>
-      'على الويب لا يتوفر تخزين آمن لأي صفحة، لذا يمكن لأي شيء يعمل على تلك الصفحة قراءة المفتاح المكتوب في العرض التجريبي. ولهذا لا يحتاج العرض التجريبي إلى أي مفتاح، ولهذا يكون المفتاح المقيّد، أو عدم وجود مفتاح، الخيار الأكثر أمانًا هناك.';
+      'على الويب لا يتوفر تخزين آمن للصفحة. يُحفظ المفتاح في تخزين الجلسة، ويمكن لأي شيء يعمل على الصفحة قراءته. يُحذف عند إغلاق علامة التبويب. استخدم مفتاحًا مقيّدًا أو بلا مفتاح على الويب.';
 
   @override
   String get settingsWhereApiKeyLives => 'أين يُحفظ مفتاح API الخاص بك';
@@ -425,7 +425,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get askEmptyBody =>
-      'تُبنى الإجابات على ملاحظاتك وحدها، مع روابط إلى المقاطع التي تدعمها. وإذا لم تكن ملاحظاتك تحتوي على معلومات كافية للإجابة عن سؤال، فسيُخبرك بذلك بدلًا من تقديم تخمين.';
+      'تعتمد الإجابات على ملاحظاتك فقط، وتضع روابط للمقاطع التي استخدمتها. إذا لم تحتوِ ملاحظاتك على معلومات كافية، فستُخبرك بدلًا من التخمين.';
 
   @override
   String get notesSearchLabel => 'البحث في ملاحظاتك';
@@ -464,7 +464,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get notesEmptyBody =>
-      'اكتب ملاحظتك الأولى. تبقى على هذا الجهاز وتُفهرَس هنا، فيمكنك البحث عنها بالكلمة أو بالمعنى — وطرح أسئلة حولها، مع روابط إلى المقاطع التي استخدمتها الإجابة.';
+      'اكتب ملاحظتك الأولى. تبقى على هذا الجهاز وتُفهرَس هنا، فيمكنك البحث عنها بالكلمة المفتاحية أو بتشابه متجهات الكلمات، وطرح أسئلة حولها، مع روابط إلى المقاطع التي استخدمتها الإجابة.';
 
   @override
   String get settingsDemoAddsSamples => 'يضيف النماذج إلى دفتر ملاحظات فارغ.';
@@ -960,6 +960,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notesCloseSearch => 'إغلاق البحث';
 
   @override
+  String get notesDeleteFailed =>
+      'تعذّر حذف تلك الملاحظة. ملاحظتك لا تزال هنا.';
+
+  @override
   String get notesDeselectNote => 'إلغاء تحديد الملاحظة';
 
   @override
@@ -970,7 +974,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsDeviceWritingReadingSearchingNotes =>
-      'على هذا الجهاز. الكتابة والقراءة والبحث في ملاحظاتك تعمل دون شبكة، ولا يُرفع أي شيء.';
+      'على هذا الجهاز. يعمل كتابة ملاحظاتك وقراءتها والبحث فيها من دون شبكة. لا تُرفع ملاحظاتك.';
 
   @override
   String get settingsHideKey => 'إخفاء المفتاح';
@@ -1047,7 +1051,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get settingsNothingUploadedBody => 'لا يُرفع أي شيء.';
+  String get settingsNothingUploadedBody => 'لا تُرفع ملاحظاتك.';
 
   @override
   String get editorBold => 'عريض';
@@ -1115,7 +1119,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get matchByKeywords => 'وُجد بالكلمات المفتاحية';
 
   @override
-  String get matchByMeaning => 'وُجد بالمعنى';
+  String get matchByMeaning => 'وُجد بمتجهات الكلمات';
 
   @override
   String get matchByBoth => 'وُجد بالاثنين';
@@ -1160,7 +1164,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get howItWorksDataBody =>
-      'لا يوجد حساب ولا يُرفَع أي شيء. الشيء الوحيد الذي يغادر الجهاز هو سؤال تطرحه، يُرسَل إلى المزوّد الذي اخترته، وفقط عند تعيين مفتاح.';
+      'لا يوجد حساب، ولا يرفع Synapse دفترك. عند تشغيل توليد الإجابات وحفظ مفتاح، يُرسل سؤالك والمقاطع المختارة إلى Groq. يستخدم التعرف على النص في الصور Google ML Kit، وقد يرسل ML Kit بيانات الاستخدام والأداء إلى Google.';
 
   @override
   String get howItWorksSeePrivacy => 'أين تُحفظ ملاحظاتك ومفتاحك';

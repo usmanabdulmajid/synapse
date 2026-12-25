@@ -43,13 +43,20 @@ class DeclaredVectorSearch implements VectorSearch {
     List<double> queryVector, {
     int limit = 20,
     double minScore = 0.0,
+    Set<String>? noteIds,
   }) async {
     calls++;
     lastLimit = limit;
     lastMinScore = minScore;
     if (failure case final message?) throw StateError(message);
 
-    final hits = byVector[queryVector.join(',')] ?? const <VectorHit>[];
+    var hits = byVector[queryVector.join(',')] ?? const <VectorHit>[];
+    if (noteIds != null) {
+      hits = [
+        for (final hit in hits)
+          if (noteIds.contains(hit.noteId)) hit,
+      ];
+    }
 
     return calls.isEven ? hits.reversed.toList() : hits;
   }

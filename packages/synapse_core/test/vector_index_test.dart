@@ -35,6 +35,17 @@ void main() {
       expect(index.search([1, 0], k: 99), hasLength(3));
     });
 
+    test('filters ids before limiting the result set', () {
+      final index = VectorIndex()
+        ..upsert('best', [1, 0])
+        ..upsert('second', [0.8, 0.6])
+        ..upsert('third', [0, 1]);
+
+      final hits = index.search([1, 0], k: 1, ids: {'second', 'third'});
+
+      expect(hits.map((hit) => hit.id), ['second']);
+    });
+
     test('drops results below minScore', () {
       final index = VectorIndex()
         ..upsert('aligned', [1, 0])

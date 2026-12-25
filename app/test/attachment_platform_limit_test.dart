@@ -83,7 +83,7 @@ void main() {
         );
 
         expect(attached.isOk, isTrue);
-        final attachmentId = attached.valueOrNull!;
+        final attachmentId = attached.valueOrNull!.id;
         expect(
           (await repository.attachmentsOn('n')).valueOrNull!.summary.showable,
           1,

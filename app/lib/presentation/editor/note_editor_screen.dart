@@ -24,11 +24,12 @@ import '../../injection.dart';
 import '../notebook/indexing_providers.dart';
 import '../notebook/library_providers.dart';
 import '../notebook/note_attachments.dart';
+import '../notebook/note_actions.dart';
 import '../notebook/note_tag_picker.dart';
 import '../notebook/notes_providers.dart';
 import '../notebook/save_failure_notice.dart';
 import '../notebook/related_notes_providers.dart';
-import '../notebook/note_delete.dart';
+import 'attachment_source_view.dart';
 import 'note_color_picker.dart';
 import 'note_editing_toolbar.dart';
 import 'note_inline_image.dart';
@@ -87,6 +88,7 @@ class NoteEditorScreen extends ConsumerStatefulWidget {
     @PathParam('id') required this.noteId,
     @QueryParam('start') this.highlightStart,
     @QueryParam('end') this.highlightEnd,
+    @QueryParam('attachment') this.highlightAttachmentId,
     super.key,
   });
 
@@ -95,6 +97,8 @@ class NoteEditorScreen extends ConsumerStatefulWidget {
   final int? highlightStart;
 
   final int? highlightEnd;
+
+  final String? highlightAttachmentId;
 
   static bool isNew(String noteId) => noteId == newNoteSegment;
 
@@ -132,7 +136,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _title = TextEditingController();
     _title.addListener(_scheduleSave);
     _body.addListener(_scheduleSave);
-    unawaited(_load());
+    if (widget.highlightAttachmentId == null) unawaited(_load());
   }
 
   @override
@@ -415,11 +419,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Future<void> _delete() async {
     final note = _note;
     if (note == null) return;
-    final confirmed = await confirmNoteDeletion(context, note);
-    if (!confirmed || !mounted) return;
+    final deleted = await confirmAndDeleteNote(context, ref, note);
+    if (!deleted || !mounted) return;
     _debounce?.cancel();
-    await ref.read(notesProvider.notifier).delete(note.id);
-    if (!mounted) return;
     context.router.root.navigatePath(const NotesListDestination().location);
   }
 
@@ -465,6 +467,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.highlightAttachmentId case final attachmentId?) {
+      return AttachmentSourceView(
+        noteId: widget.noteId,
+        attachmentId: attachmentId,
+        start: widget.highlightStart,
+        end: widget.highlightEnd,
+      );
+    }
+
     final tone = _state == _LoadState.ready
         ? _paper
         : SynapsePaperTone.fallback;

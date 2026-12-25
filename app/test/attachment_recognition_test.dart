@@ -202,7 +202,7 @@ void main() {
         noteId: 'n',
         picked: PickedImage(pngWithText(recognisedParagraph)),
       );
-      final attachmentId = attached.valueOrNull!;
+      final attachmentId = attached.valueOrNull!.id;
       await quick.removeAttachment(attachmentId);
 
       final written = await database.storeAttachmentChunksIfLive(
@@ -236,7 +236,7 @@ void main() {
         noteId: 'n',
         picked: PickedImage(tinyPng()),
       );
-      final attachmentId = attached.valueOrNull!;
+      final attachmentId = attached.valueOrNull!.id;
       expect(
         await database.attachmentChunkCount(attachmentId),
         0,
@@ -271,7 +271,7 @@ void main() {
         noteId: 'n',
         picked: PickedImage(pngWithText(recognisedParagraph)),
       );
-      final attachmentId = attached.valueOrNull!;
+      final attachmentId = attached.valueOrNull!.id;
       expect(
         await finds(quick, onlyInTheImage),
         isTrue,

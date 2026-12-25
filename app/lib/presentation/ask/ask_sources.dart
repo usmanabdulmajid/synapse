@@ -38,9 +38,12 @@ class AskSource {
 
   String matchLabelIn(AppLocalizations l10n) => matchLabelFor(l10n, passage);
 
-  String get location =>
-      '${NoteDestination(id: passage.noteId).location}'
-      '?start=${passage.start}&end=${passage.end}';
+  String get location {
+    final attachment = passage.attachmentId;
+    return '${NoteDestination(id: passage.noteId).location}'
+        '?start=${passage.start}&end=${passage.end}'
+        '${attachment == null ? '' : '&attachment=${Uri.encodeQueryComponent(attachment)}'}';
+  }
 
   AnswerSource toAnswerSource(AppLocalizations l10n, {VoidCallback? onTap}) =>
       AnswerSource(

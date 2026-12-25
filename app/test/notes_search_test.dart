@@ -101,6 +101,7 @@ class FailingSearchRepository implements NoteRepository {
   Future<Result<List<RetrievedPassage>>> searchKeyword(
     String query, {
     int limit = 20,
+    Set<String>? noteIds,
   }) async => const Err(StorageFailure('the keyword index could not be read'));
 
   @override
@@ -128,6 +129,7 @@ class NeverAnsweringSearchRepository implements NoteRepository {
   Future<Result<List<RetrievedPassage>>> searchKeyword(
     String query, {
     int limit = 20,
+    Set<String>? noteIds,
   }) async {
     await _never.future;
     return const Ok(<RetrievedPassage>[]);
@@ -162,7 +164,7 @@ void main() {
       );
       expect(
         matchLabelFor(englishStrings, passageWith(vectorRank: 2)),
-        'Matched by meaning',
+        'Matched by word vectors',
       );
       expect(
         matchLabelFor(
@@ -221,7 +223,7 @@ void main() {
 
       expect(
         tester.widget<NoteCard>(resultCards()).caption,
-        contains('Matched by meaning'),
+        contains('Matched by word vectors'),
       );
       expect(tester.widget<NoteCard>(resultCards()).semanticsHint, isNull);
     });

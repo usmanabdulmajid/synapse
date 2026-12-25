@@ -15,6 +15,12 @@ const String _savedKey = 'gsk_test_key';
 
 const String _enabledKey = 'answer_generation_enabled';
 
+class _ReadFailingStore extends InMemorySecretStore {
+  @override
+  Future<String?> read(String key) async =>
+      throw StateError('the test store could not be read');
+}
+
 Future<InMemorySecretStore> storeWith({String? key, String? enabled}) async {
   final store = InMemorySecretStore();
   if (key != null) await store.write(apiKeyStorageKey, key);
@@ -67,6 +73,26 @@ void main() {
       final llm = await container.read(activeLlmProvider.future);
 
       expect(llm, isA<ExtractiveLlmProvider>());
+    });
+
+    test('a storage read error does not turn generation on', () async {
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          secretStoreProvider.overrideWithValue(_ReadFailingStore()),
+          isPublicDemoProvider.overrideWithValue(false),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      expect(
+        await container.read(answerGenerationEnabledProvider.future),
+        isFalse,
+        reason:
+            'a read failure must choose local answers, not an external call',
+      );
     });
   });
 

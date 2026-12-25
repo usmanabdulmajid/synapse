@@ -8,6 +8,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'app/app_router.dart';
 import 'app/destinations.dart';
 import 'app/url_strategy.dart';
+import 'app/web_base_path.dart'
+    if (dart.library.js_interop) 'app/web_base_path_web.dart';
 import 'design/design.dart';
 import 'l10n/l10n.dart';
 import 'presentation/settings/appearance_providers.dart';
@@ -28,7 +30,9 @@ Future<void> main() async {
   runApp(
     UncontrolledProviderScope(
       container: container,
-      child: SynapseApp(initialLocation: initialLocationFor(Uri.base)),
+      child: SynapseApp(
+        initialLocation: initialLocationFor(Uri.base, basePath: webBasePath()),
+      ),
     ),
   );
 }

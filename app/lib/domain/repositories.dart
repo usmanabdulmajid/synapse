@@ -20,6 +20,7 @@ abstract interface class NoteRepository {
   Future<Result<List<RetrievedPassage>>> searchKeyword(
     String query, {
     int limit,
+    Set<String>? noteIds,
   });
 
   Future<Result<List<Chunk>>> pendingChunks({int limit});
@@ -42,7 +43,7 @@ abstract interface class NoteRepository {
 
   Future<Result<NoteAttachments>> attachmentsOn(String noteId);
 
-  Future<Result<String>> attachImage({
+  Future<Result<StoredAttachment>> attachImage({
     required String noteId,
     required ImagePickResult picked,
   });
@@ -86,6 +87,7 @@ abstract interface class VectorSearch {
     List<double> queryVector, {
     int limit,
     double minScore,
+    Set<String>? noteIds,
   });
 
   void invalidate();

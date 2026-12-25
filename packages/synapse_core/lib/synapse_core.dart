@@ -6,7 +6,6 @@ export 'src/citations/citation_validator.dart';
 export 'src/context/context_builder.dart';
 export 'src/eval/metrics.dart';
 export 'src/images/image_format.dart';
-export 'src/indexing/indexing_planner.dart';
 export 'src/markdown/markdown.dart';
 export 'src/markdown/markdown_projection.dart';
 export 'src/markdown/note_preview.dart';

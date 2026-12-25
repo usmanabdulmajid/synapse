@@ -200,7 +200,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAnswerGenerationOnePartCanUse =>
-      '回答生成是唯一会使用网络的部分。没有密钥时，回答在本机提取。保存密钥后，你的问题和用于回答的段落会发送给你选择的模型提供商。';
+      '回答生成可以使用网络。没有密钥时，回答在本机提取。保存密钥并开启回答生成后，你的问题和用于回答的段落会发送给 Groq。图片文字识别使用 Google ML Kit，它可能会向 Google 发送使用情况和性能数据。';
 
   @override
   String get settingsApiKey => 'API 密钥';
@@ -283,15 +283,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsIndexing => '索引中';
 
   @override
-  String get settingsKeepEveryNoteSearchableByMeaning => '让每条笔记都能按含义被检索。';
+  String get settingsKeepEveryNoteSearchableByMeaning => '让每条笔记都可以按词向量检索。';
 
   @override
   String get settingsKeyKeptDevicesSecureStorage =>
-      '密钥保存在本机的安全存储中。网页没有可供页面使用的安全存储，因此在演示中输入的密钥，页面上运行的任何内容都能读取。';
+      '在 Android 和 iOS 上，密钥保存在本机的安全存储中。在网页上，密钥保存在会话存储中，页面上的任何代码都能读取。关闭标签页后密钥会被删除。';
 
   @override
   String get settingsKeySentOnlyProviderChooseSaving =>
-      '密钥只会发送给你选择的提供商；保存空密钥会将其从本机移除。';
+      '密钥只会发送给 Groq。保存空密钥会将其从本机删除。';
 
   @override
   String get settingsLight => '浅色';
@@ -304,7 +304,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsNewNotesAreSearchableByKeyword =>
-      '新笔记立即可按关键词检索。索引会增加按含义检索，因此即使措辞不同，也能凭内容找到段落。';
+      '新笔记立即可按关键词检索。索引会增加词向量排序，用来比较共同的词。它不理解为含义。';
 
   @override
   String get settingsNotebookCanLeaveAsOneFile =>
@@ -361,11 +361,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSearchIndexing => '搜索与索引';
 
   @override
-  String get settingsSearchMatchesWordsMeaning => '搜索同时匹配词语和含义。';
+  String get settingsSearchMatchesWordsMeaning => '搜索结合关键词排序和词向量排序。';
 
   @override
   String get settingsStoredDeviceOnlyNeverSentAnywhere =>
-      '仅保存在本机。除你选择的提供商外，不会发送到任何地方。';
+      '仅保存在本机。只有你提问时才会发送给 Groq。';
 
   @override
   String get settingsSynapseAnswersFromNotesNoKey =>
@@ -373,7 +373,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSynapseLocalFirstNotebookKeptDevice =>
-      'Synapse 是本地优先的。笔记本保存在本机，没有 Synapse 账号，也不会向我们上传任何内容。';
+      'Synapse 优先使用本地存储。你的笔记本保存在本机。没有 Synapse 账户，Synapse 不会上传你的笔记本。';
 
   @override
   String get settingsSystem => '跟随系统';
@@ -390,7 +390,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsWebThereNoSecureStorageAvailable =>
-      '网页没有可供页面使用的安全存储，因此在演示中输入的密钥，页面上运行的任何内容都能读取。所以演示完全不需要密钥，使用受限密钥或者干脆不填，都是更稳妥的选择。';
+      '网页没有可供页面使用的安全存储。密钥保存在会话存储中，页面上的任何代码都能读取。关闭标签页后密钥会被删除。在网页上请使用受限密钥或不使用密钥。';
 
   @override
   String get settingsWhereApiKeyLives => 'API 密钥的存放位置';
@@ -408,8 +408,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shellDeleteSelectedNotes => '删除所选笔记';
 
   @override
-  String get askEmptyBody =>
-      '回答完全依据你的笔记，并附上支持该回答的段落链接。如果笔记中的信息不足以回答某个问题，你会被告知，而不会得到一个猜测。';
+  String get askEmptyBody => '回答只基于你的笔记，并链接到使用的段落。如果笔记中的信息不足，应用会直接说明，而不会猜测。';
 
   @override
   String get notesSearchLabel => '搜索你的笔记';
@@ -443,7 +442,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notesEmptyBody =>
-      '写下你的第一条笔记。它留在本设备上并在此建立索引，因此你可以按词语或按含义搜索它——还可以就它提问，并附上答案所用段落的链接。';
+      '写下你的第一条笔记。它留在本机并在这里建立索引，因此你可以按关键词或词向量相似度搜索它，也可以就它提问，并附上答案所用段落的链接。';
 
   @override
   String get settingsDemoAddsSamples => '将示例添加到空的笔记本中。';
@@ -844,6 +843,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notesCloseSearch => '关闭搜索';
 
   @override
+  String get notesDeleteFailed => '无法删除该笔记。你的笔记仍在。';
+
+  @override
   String get notesDeselectNote => '取消选择笔记';
 
   @override
@@ -854,7 +856,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsDeviceWritingReadingSearchingNotes =>
-      '在本机上。撰写、阅读和搜索笔记都无需网络，也不会上传任何内容。';
+      '在本机运行。编写、阅读和搜索笔记不需要网络。笔记不会上传。';
 
   @override
   String get settingsHideKey => '隐藏密钥';
@@ -909,7 +911,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get settingsNothingUploadedBody => '不会上传任何内容。';
+  String get settingsNothingUploadedBody => '笔记不会上传。';
 
   @override
   String get editorBold => '粗体';
@@ -970,7 +972,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get matchByKeywords => '按关键词匹配';
 
   @override
-  String get matchByMeaning => '按含义匹配';
+  String get matchByMeaning => '按词向量匹配';
 
   @override
   String get matchByBoth => '按两者匹配';
@@ -1012,7 +1014,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get howItWorksDataBody =>
-      '没有账号，也不会上传任何内容。唯一离开本设备的是你提出的问题，它会被发送到你选择的提供商，且仅当设置了密钥时。';
+      '没有账户，Synapse 不会上传你的笔记本。开启回答生成并保存密钥后，你的问题和选中的段落会发送给 Groq。图片文字识别使用 Google ML Kit，它可能会向 Google 发送使用情况和性能数据。';
 
   @override
   String get howItWorksSeePrivacy => '你的笔记和密钥保存在哪里';

@@ -262,6 +262,25 @@ void main() {
       expect((read as ReadNotebookExport).export.notes.single.body, body);
     });
 
+    test('a note body with CRLF line endings comes back byte for byte', () {
+      const body = 'First line.\r\nSecond line.\r\n';
+      final notebook = NotebookExport(
+        notes: [
+          PortableNote(
+            id: 'n-crlf',
+            title: 'Windows line endings',
+            body: body,
+            updatedAt: DateTime.utc(2026, 1, 1),
+          ),
+        ],
+      );
+
+      final read = readNotebookExport(writeNotebookExport(notebook));
+
+      expect(read, isA<ReadNotebookExport>());
+      expect((read as ReadNotebookExport).export.notes.single.body, body);
+    });
+
     test('an empty body survives as an empty body', () {
       final notebook = NotebookExport(
         notes: [
@@ -499,6 +518,32 @@ void main() {
       final read = readNotebookExport(text);
       expect(read, isA<UnreadableNotebookExport>());
       expect((read as UnreadableNotebookExport).reason, contains('id'));
+    });
+
+    test('two notes with one id are refused, not imported twice', () {
+      final text = writeNotebookExport(
+        NotebookExport(
+          notes: [
+            PortableNote(
+              id: 'same-id',
+              title: 'First',
+              body: 'First body.',
+              updatedAt: DateTime.utc(2026, 1, 1),
+            ),
+            PortableNote(
+              id: 'same-id',
+              title: 'Second',
+              body: 'Second body.',
+              updatedAt: DateTime.utc(2026, 1, 2),
+            ),
+          ],
+        ),
+      );
+
+      final read = readNotebookExport(text);
+
+      expect(read, isA<UnreadableNotebookExport>());
+      expect((read as UnreadableNotebookExport).reason, contains('same-id'));
     });
   });
 

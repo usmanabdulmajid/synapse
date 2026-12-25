@@ -1,17 +1,16 @@
 name: synapse_core
 description: >-
-  Pure-Dart retrieval core: offset-accurate chunking, vector similarity,
-  brute-force search, hybrid rank fusion, citation validation, retrieval
-  evaluation and incremental indexing. No Flutter dependency.
+  Pure-Dart core for Synapse: offset-accurate chunking, word-vector retrieval,
+  reciprocal rank fusion, citation validation, retrieval evaluation, and the
+  portable notebook format.
 version: 0.1.0
 publish_to: none
+homepage: https://github.com/usmanabdulmajid/synapse
+repository: https://github.com/usmanabdulmajid/synapse
+issue_tracker: https://github.com/usmanabdulmajid/synapse/issues
 
 environment:
   sdk: ^3.9.0
-
-dependencies:
-  # Content hashing for change detection. Pure Dart, works on web.
-  crypto: ^3.0.0
 
 dev_dependencies:
   test: ^1.25.0

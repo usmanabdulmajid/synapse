@@ -1,4 +1,3 @@
-# Pure-Dart package: no Flutter, no analyzer plugins beyond the SDK defaults.
 analyzer:
   language:
     strict-casts: true

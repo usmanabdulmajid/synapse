@@ -206,7 +206,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get settingsAnswerGenerationOnePartCanUse =>
-      'Uzalishaji wa majibu ni sehemu pekee inayoweza kutumia mtandao. Bila ufunguo, majibu hutolewa kwenye kifaa hiki. Ufunguo ukiwa umehifadhiwa, swali lako na vifungu vinavyotumika kulijibu hutumwa kwa mtoa huduma wa modeli uliyemchagua.';
+      'Uzalishaji wa majibu unaweza kutumia mtandao. Bila ufunguo, majibu hutolewa kwenye kifaa hiki. Ufunguo ukiwa umehifadhiwa na uzalishaji umewashwa, swali lako na vifungu vinavyotumika kujibu hutumwa kwa Groq. Utambuzi wa maandishi kwenye picha hutumia Google ML Kit, ambayo inaweza kutuma data ya matumizi na utendaji kwa Google.';
 
   @override
   String get settingsApiKey => 'Ufunguo wa API';
@@ -296,15 +296,15 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get settingsKeepEveryNoteSearchableByMeaning =>
-      'Hakikisha kila dokezo linatafutika kwa maana.';
+      'Weka kila dokezo tayari kwa utafutaji wa vekta za maneno.';
 
   @override
   String get settingsKeyKeptDevicesSecureStorage =>
-      'Ufunguo huhifadhiwa kwenye hifadhi salama ya kifaa hiki. Kwenye wavuti hakuna hifadhi salama inayopatikana kwa ukurasa, kwa hivyo ufunguo ulioandikwa kwenye demo unaweza kusomwa na kitu chochote kinachofanya kazi kwenye ukurasa huo.';
+      'Kwenye Android na iOS, ufunguo huhifadhiwa kwenye hifadhi salama ya kifaa hiki. Kwenye wavuti huhifadhiwa kwenye hifadhi ya kipindi, na kitu chochote kinachofanya kazi kwenye ukurasa kinaweza kuusoma. Huondolewa tabo ikifungwa.';
 
   @override
   String get settingsKeySentOnlyProviderChooseSaving =>
-      'Ufunguo hutumwa kwa mtoa huduma unayemchagua pekee, na kuhifadhi ufunguo tupu huondoa ufunguo huo kwenye kifaa hiki.';
+      'Ufunguo hutumwa kwa Groq pekee. Kuhifadhi ufunguo tupu huondoa kwenye kifaa hiki.';
 
   @override
   String get settingsLight => 'Mwanga';
@@ -317,7 +317,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get settingsNewNotesAreSearchableByKeyword =>
-      'Madokezo mapya yanatafutika kwa neno muhimu mara moja. Uwekaji faharasa huongeza utafutaji wa maana, hivyo kifungu kinaweza kupatikana kwa kile kinachosema hata maneno yakitofautiana.';
+      'Madokezo mapya yanatafutika kwa neno muhimu mara moja. Uwekaji faharasa huongeza mpangilio wa vekta za maneno unaolinganisha maneno yanayoshirikiana. Haufahamu maana.';
 
   @override
   String get settingsNotebookCanLeaveAsOneFile =>
@@ -380,11 +380,11 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get settingsSearchMatchesWordsMeaning =>
-      'Utafutaji hulinganisha maneno na maana.';
+      'Utafutaji huchanganya mpangilio wa maneno muhimu na vekta za maneno.';
 
   @override
   String get settingsStoredDeviceOnlyNeverSentAnywhere =>
-      'Huhifadhiwa kwenye kifaa hiki pekee. Hayatumwa popote isipokuwa kwa mtoa huduma unayemchagua.';
+      'Huhifadhiwa kwenye kifaa hiki pekee. Hutumwa kwa Groq pekee unapouliza swali.';
 
   @override
   String get settingsSynapseAnswersFromNotesNoKey =>
@@ -392,7 +392,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get settingsSynapseLocalFirstNotebookKeptDevice =>
-      'Synapse hutanguliza kifaa. Daftari lako huhifadhiwa kwenye kifaa hiki, hakuna akaunti ya Synapse, na hakuna kinachopakiwa kwetu.';
+      'Synapse inatanguliza uhifadhi wa hapa kwenye kifaa. Kitabu chako kinabaki kwenye kifaa hiki. Hakuna akaunti ya Synapse, na Synapse hairushi kitabu chako.';
 
   @override
   String get settingsSystem => 'Mfumo';
@@ -411,7 +411,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get settingsWebThereNoSecureStorageAvailable =>
-      'Kwenye wavuti hakuna hifadhi salama inayopatikana kwa ukurasa, kwa hivyo ufunguo ulioandikwa kwenye demo unaweza kusomwa na kitu chochote kinachofanya kazi kwenye ukurasa huo. Ndiyo sababu demo haihitaji ufunguo wowote, na kwa nini ufunguo wenye mipaka, au kutokuwa nao, ndiyo chaguo salama zaidi hapo.';
+      'Kwenye wavuti hakuna hifadhi salama inayopatikana kwa ukurasa. Ufunguo huhifadhiwa kwenye hifadhi ya kipindi, na kitu chochote kwenye ukurasa kinaweza kuusoma. Huondolewa tabo ikifungwa. Tumia ufunguo wenye kikomo, au usitumie ufunguo, kwenye wavuti.';
 
   @override
   String get settingsWhereApiKeyLives =>
@@ -432,7 +432,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get askEmptyBody =>
-      'Majibu yanatokana na madokezo yako pekee, yakiwa na viungo vya vifungu vinavyounga mkono. Ikiwa madokezo yako hayana taarifa za kutosha kujibu swali, utaambiwa badala ya kupewa jibu la kubahatisha.';
+      'Majibu hutegemea madokezo yako pekee, na huweka viungo vya vifungu yaliyotumia. Ikiwa madokezo yako hayana taarifa za kutosha, utaelezwa badala ya kupata kubuni.';
 
   @override
   String get notesSearchLabel => 'Tafuta madokezo yako';
@@ -472,7 +472,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get notesEmptyBody =>
-      'Andika nota yako ya kwanza. Inabaki kwenye kifaa hiki na huorodheshwa hapa, kwa hivyo unaweza kuitafuta kwa neno au kwa maana — na kuiuliza maswali, na viungo vya vifungu ambavyo jibu lilitumia.';
+      'Andika nota yako ya kwanza. Inabaki kwenye kifaa hiki na huorodheshwa hapa, kwa hivyo unaweza kuitafuta kwa neno muhimu au kwa ufanano wa vekta za maneno, na kuiuliza maswali, na viungo vya vifungu ambavyo jibu lilitumia.';
 
   @override
   String get settingsDemoAddsSamples =>
@@ -905,6 +905,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String get notesCloseSearch => 'Funga utafutaji';
 
   @override
+  String get notesDeleteFailed =>
+      'Imeshindwa kufuta dokezo hilo. Dokezo lako bado lipo.';
+
+  @override
   String get notesDeselectNote => 'Ondoa uteuzi wa dokezo';
 
   @override
@@ -915,7 +919,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get settingsDeviceWritingReadingSearchingNotes =>
-      'Kwenye kifaa hiki. Unaweza kuandika, kusoma na kutafuta madokezo yako bila mtandao, na hakuna kinachopakiwa.';
+      'Kwenye kifaa hiki. Kuandika, kusoma na kutafuta madokezo yako hufanya kazi bila mtandao. Madokezo yako hayarushiwi.';
 
   @override
   String get settingsHideKey => 'Ficha ufunguo';
@@ -981,7 +985,7 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String get settingsNothingUploadedBody => 'Hakuna kinachopakiwa.';
+  String get settingsNothingUploadedBody => 'Madokezo yako hayarushiwi.';
 
   @override
   String get editorBold => 'Herufi nene';
@@ -1045,7 +1049,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get matchByKeywords => 'Imepatikana kwa maneno muhimu';
 
   @override
-  String get matchByMeaning => 'Imepatikana kwa maana';
+  String get matchByMeaning => 'Imepatikana kwa vekta za maneno';
 
   @override
   String get matchByBoth => 'Imepatikana kwa zote mbili';
@@ -1090,7 +1094,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get howItWorksDataBody =>
-      'Hakuna akaunti na hakuna kinachopakiwa. Kitu pekee kinachotoka kwenye kifaa ni swali unalouliza, linalotumwa kwa mtoa huduma uliyemchagua, na tu ukiwa umeweka ufunguo.';
+      'Hakuna akaunti, na Synapse hairushi kitabu chako. Uzalishaji ukiwa umewashwa na ufunguo umehifadhiwa, swali lako na vifungu vilivyochaguliwa hutumwa kwa Groq. Utambuzi wa maandishi kwenye picha hutumia Google ML Kit, ambayo inaweza kutuma data ya matumizi na utendaji kwa Google.';
 
   @override
   String get howItWorksSeePrivacy =>

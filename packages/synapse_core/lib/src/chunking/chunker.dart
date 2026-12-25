@@ -135,13 +135,27 @@ class TextChunker {
         bounded.add(span);
         continue;
       }
-      for (var position = span.start; position < span.end; position += step) {
-        bounded.add(
-          _Span(position, math.min(position + config.maxChars, span.end)),
-        );
+      var position = span.start;
+      while (position < span.end) {
+        var end = math.min(position + config.maxChars, span.end);
+        if (end < span.end && _splitsSurrogateAt(text, end)) end--;
+        if (end <= position) end = math.min(position + 2, span.end);
+        bounded.add(_Span(position, end));
+        if (end >= span.end) break;
+
+        var next = math.min(position + step, end);
+        if (_splitsSurrogateAt(text, next)) next++;
+        position = next > position ? next : end;
       }
     }
     return bounded;
+  }
+
+  static bool _splitsSurrogateAt(String text, int offset) {
+    if (offset <= 0 || offset >= text.length) return false;
+    final before = text.codeUnitAt(offset - 1);
+    final at = text.codeUnitAt(offset);
+    return before >= 0xD800 && before <= 0xDBFF && at >= 0xDC00 && at <= 0xDFFF;
   }
 
   void _addSpan(List<_Span> spans, String text, int start, int end) {

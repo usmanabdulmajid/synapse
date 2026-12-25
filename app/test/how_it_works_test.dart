@@ -52,7 +52,7 @@ void main() {
       reason: 'the generated mode is not explained',
     );
 
-    expect(find.textContaining('leaves the device'), findsOneWidget);
+    expect(find.textContaining('go to Groq'), findsOneWidget);
   });
 
   testWidgets('the key is offered, never required', (tester) async {

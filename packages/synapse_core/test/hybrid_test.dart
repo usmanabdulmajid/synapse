@@ -65,6 +65,40 @@ void main() {
       expect(duplicated.first.score, closeTo(single.first.score, 1e-12));
     });
 
+    test('a duplicated id does not consume the next id’s rank', () {
+      final fused = reciprocalRankFusion([
+        ['a', 'a', 'b'],
+      ]);
+      final b = fused.firstWhere((result) => result.id == 'b');
+
+      expect(b.score, closeTo(1 / (60 + 2), 1e-12));
+    });
+
+    test('a zero weight contributes no candidates', () {
+      final fused = reciprocalRankFusion(
+        [
+          ['vector'],
+          ['keyword'],
+        ],
+        weights: [1, 0],
+      );
+
+      expect(fused.map((result) => result.id), ['vector']);
+    });
+
+    test('all zero weights return no candidates', () {
+      expect(
+        reciprocalRankFusion(
+          [
+            ['a'],
+            ['b'],
+          ],
+          weights: [0, 0],
+        ),
+        isEmpty,
+      );
+    });
+
     test('respects the limit', () {
       final fused = reciprocalRankFusion([
         ['a', 'b', 'c', 'd'],

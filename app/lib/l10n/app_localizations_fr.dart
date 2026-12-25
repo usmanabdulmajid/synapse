@@ -205,7 +205,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsAnswerGenerationOnePartCanUse =>
-      'La génération des réponses est la seule partie qui peut utiliser le réseau. Sans clé, les réponses sont extraites sur cet appareil. Avec une clé enregistrée, votre question et les passages qui servent à y répondre sont envoyés au fournisseur de modèle que vous avez choisi.';
+      'La génération de réponses peut utiliser le réseau. Sans clé, les réponses sont extraites sur cet appareil. Avec une clé enregistrée et la génération activée, votre question et les passages utilisés pour répondre sont envoyés à Groq. La reconnaissance de texte dans les images utilise Google ML Kit, qui peut envoyer à Google des données d’utilisation et de performance.';
 
   @override
   String get settingsApiKey => 'Clé API';
@@ -296,15 +296,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsKeepEveryNoteSearchableByMeaning =>
-      'Gardez chaque note trouvable par le sens.';
+      'Gardez chaque note prête pour la recherche par vecteurs de mots.';
 
   @override
   String get settingsKeyKeptDevicesSecureStorage =>
-      'La clé est conservée dans le stockage sécurisé de cet appareil. Sur le web, aucune page ne dispose d’un stockage sécurisé : une clé saisie dans la démo est donc lisible par tout ce qui s’exécute sur cette page.';
+      'Sur Android et iOS, la clé est conservée dans le stockage sécurisé de cet appareil. Sur le web, elle est conservée dans le stockage de session et tout code de la page peut la lire. Elle est supprimée à la fermeture de l’onglet.';
 
   @override
   String get settingsKeySentOnlyProviderChooseSaving =>
-      'La clé n’est envoyée qu’au fournisseur que vous choisissez ; enregistrer une clé vide la supprime de cet appareil.';
+      'La clé est envoyée uniquement à Groq. Enregistrer une clé vide la supprime de cet appareil.';
 
   @override
   String get settingsLight => 'Clair';
@@ -317,7 +317,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsNewNotesAreSearchableByKeyword =>
-      'Les nouvelles notes sont trouvables par mot-clé immédiatement. L’indexation ajoute la recherche par le sens : un passage peut être trouvé d’après ce qu’il dit, même quand les mots diffèrent.';
+      'Les nouvelles notes sont trouvables par mot-clé immédiatement. L’indexation ajoute un classement par vecteurs de mots qui compare les mots en commun. Il ne comprend pas le sens.';
 
   @override
   String get settingsNotebookCanLeaveAsOneFile =>
@@ -380,11 +380,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsSearchMatchesWordsMeaning =>
-      'La recherche tient compte des mots et du sens.';
+      'La recherche combine le classement par mots-clés et par vecteurs de mots.';
 
   @override
   String get settingsStoredDeviceOnlyNeverSentAnywhere =>
-      'Stockée sur cet appareil uniquement. Jamais envoyée ailleurs qu’au fournisseur que vous choisissez.';
+      'Stockée sur cet appareil uniquement. Envoyée à Groq uniquement lorsque vous posez une question.';
 
   @override
   String get settingsSynapseAnswersFromNotesNoKey =>
@@ -392,7 +392,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsSynapseLocalFirstNotebookKeptDevice =>
-      'Synapse privilégie le local. Votre carnet est conservé sur cet appareil, il n’y a pas de compte Synapse, et rien ne nous est envoyé.';
+      'Synapse privilégie le stockage local. Votre carnet est conservé sur cet appareil. Il n’y a pas de compte Synapse et Synapse n’envoie pas votre carnet.';
 
   @override
   String get settingsSystem => 'Système';
@@ -411,7 +411,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsWebThereNoSecureStorageAvailable =>
-      'Sur le web, aucune page ne dispose d’un stockage sécurisé : une clé saisie dans la démo est donc lisible par tout ce qui s’exécute sur cette page. C’est pourquoi la démo n’a besoin d’aucune clé, et pourquoi une clé restreinte, ou aucune, y est le choix le plus sûr.';
+      'Sur le web, une page ne dispose pas d’un stockage sécurisé. La clé est conservée dans le stockage de session et tout code de la page peut la lire. Elle est supprimée à la fermeture de l’onglet. Utilisez une clé limitée, ou aucune clé, sur le web.';
 
   @override
   String get settingsWhereApiKeyLives => 'Où est conservée votre clé API';
@@ -431,7 +431,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get askEmptyBody =>
-      'Les réponses s’appuient uniquement sur vos notes, avec des liens vers les passages qui les étayent. Si vos notes ne contiennent pas assez d’informations pour répondre à une question, vous serez prévenu plutôt que de recevoir une supposition.';
+      'Les réponses s’appuient uniquement sur vos notes et renvoient aux passages utilisés. Si vos notes ne contiennent pas assez d’informations, on vous le dira au lieu de deviner.';
 
   @override
   String get notesSearchLabel => 'Rechercher dans vos notes';
@@ -471,7 +471,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get notesEmptyBody =>
-      'Écrivez votre première note. Elle reste sur cet appareil et y est indexée, vous pouvez donc la rechercher par mot ou par sens — et poser des questions à son sujet, avec des liens vers les passages utilisés.';
+      'Écrivez votre première note. Elle reste sur cet appareil et y est indexée : vous pouvez la rechercher par mot-clé ou par similarité de vecteurs de mots et poser des questions à son sujet, avec des liens vers les passages utilisés.';
 
   @override
   String get settingsDemoAddsSamples => 'Ajoute les exemples à un carnet vide.';
@@ -905,6 +905,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get notesCloseSearch => 'Fermer la recherche';
 
   @override
+  String get notesDeleteFailed =>
+      'Impossible de supprimer cette note. Votre note est toujours là.';
+
+  @override
   String get notesDeselectNote => 'Désélectionner la note';
 
   @override
@@ -915,7 +919,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsDeviceWritingReadingSearchingNotes =>
-      'Sur cet appareil. Écrire, lire et chercher vos notes fonctionnent sans réseau, et rien n’est envoyé.';
+      'Sur cet appareil. Écrire, lire et chercher vos notes fonctionne sans réseau. Vos notes ne sont pas envoyées.';
 
   @override
   String get settingsHideKey => 'Masquer la clé';
@@ -980,7 +984,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get settingsNothingUploadedBody => 'Rien n’est envoyé.';
+  String get settingsNothingUploadedBody => 'Vos notes ne sont pas envoyées.';
 
   @override
   String get editorBold => 'Gras';
@@ -1044,7 +1048,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get matchByKeywords => 'Trouvé par mots-clés';
 
   @override
-  String get matchByMeaning => 'Trouvé par le sens';
+  String get matchByMeaning => 'Trouvé par vecteurs de mots';
 
   @override
   String get matchByBoth => 'Trouvé par les deux';
@@ -1089,7 +1093,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get howItWorksDataBody =>
-      'Il n’y a pas de compte et rien n’est envoyé. La seule chose qui quitte l’appareil est une question que vous posez, envoyée au fournisseur que vous avez choisi, et seulement si une clé est définie.';
+      'Il n’y a pas de compte et Synapse n’envoie pas votre carnet. Avec la génération activée et une clé enregistrée, votre question et les passages sélectionnés sont envoyés à Groq. La reconnaissance de texte dans les images utilise Google ML Kit, qui peut envoyer à Google des données d’utilisation et de performance.';
 
   @override
   String get howItWorksSeePrivacy => 'Où sont conservés vos notes et votre clé';

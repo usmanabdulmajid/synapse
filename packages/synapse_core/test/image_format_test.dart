@@ -55,6 +55,19 @@ void main() {
       );
     });
 
+    test('requires the full GIF signature, including the trailing a', () {
+      expect(
+        ImageFormat.detect(Uint8List.fromList([0x47, 0x49, 0x46, 0x38, 0x39])),
+        isNull,
+      );
+      expect(
+        ImageFormat.detect(
+          Uint8List.fromList([0x47, 0x49, 0x46, 0x38, 0x39, 0x62]),
+        ),
+        isNull,
+      );
+    });
+
     test('recognises a WebP from RIFF plus the WEBP form type', () {
       final bytes = Uint8List.fromList([
         0x52,

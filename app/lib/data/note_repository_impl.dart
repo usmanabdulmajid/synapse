@@ -46,11 +46,11 @@ class DriftNoteRepository implements NoteRepository {
   });
 
   @override
-  Future<Result<Note>> getNote(String id) async {
+  Future<Result<Note>> getNote(String id) => guardAsync(() async {
     final row = await database.noteById(id);
-    if (row == null) return Err(NoteNotFoundFailure(id));
-    return Ok(_toNote(row));
-  }
+    if (row == null) throw NoteNotFoundFailure(id);
+    return _toNote(row);
+  });
 
   @override
   Future<Result<Note>> saveNote(Note note) => guardAsync(() async {
@@ -87,6 +87,7 @@ class DriftNoteRepository implements NoteRepository {
       ),
       companions,
     );
+    vectorSearch?.invalidate();
 
     return Note(
       id: note.id,
@@ -103,22 +104,32 @@ class DriftNoteRepository implements NoteRepository {
     await database.deleteNoteCascade(id);
 
     await database.pruneOrphanEmbeddings();
+    vectorSearch?.invalidate();
   });
 
   @override
   Future<Result<List<RetrievedPassage>>> searchKeyword(
     String query, {
     int limit = 20,
+    Set<String>? noteIds,
   }) => guardAsync(() async {
     final sanitized = FtsQuery.sanitize(query);
     if (sanitized == null) {
       final term = FtsQuery.fallbackTerm(query);
       if (term == null) return const <RetrievedPassage>[];
-      final fallback = await database.searchKeywordLike(term, limit);
+      final fallback = await database.searchKeywordLike(
+        term,
+        limit,
+        noteIds: noteIds,
+      );
       return _toPassages(fallback, isKeyword: true);
     }
 
-    final hits = await database.searchKeyword(sanitized, limit);
+    final hits = await database.searchKeyword(
+      sanitized,
+      limit,
+      noteIds: noteIds,
+    );
     return _toPassages(hits, isKeyword: true);
   });
 
@@ -274,7 +285,7 @@ class DriftNoteRepository implements NoteRepository {
       });
 
   @override
-  Future<Result<String>> attachImage({
+  Future<Result<StoredAttachment>> attachImage({
     required String noteId,
     required ImagePickResult picked,
   }) => guardAsync(() async {
@@ -315,8 +326,21 @@ class DriftNoteRepository implements NoteRepository {
       ),
     );
 
-    await _indexRecognisedText(noteId: noteId, attachmentId: id, bytes: bytes);
-    return id;
+    Failure? recognitionFailure;
+    try {
+      await _indexRecognisedText(
+        noteId: noteId,
+        attachmentId: id,
+        bytes: bytes,
+      );
+    } on Failure catch (failure) {
+      recognitionFailure = failure;
+    } on Object catch (error) {
+      recognitionFailure = StorageFailure(
+        'the image was stored, but its text could not be read: $error',
+      );
+    }
+    return StoredAttachment(id: id, recognitionFailure: recognitionFailure);
   });
 
   Future<void> _indexRecognisedText({

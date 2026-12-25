@@ -15,10 +15,12 @@ class VectorSearchService implements VectorSearch {
 
   VectorIndex? _index;
   Map<String, EmbeddedChunk> _chunksById = const {};
+  int _generation = 0;
 
   int get size => _index?.length ?? 0;
 
   Future<void> refresh() async {
+    final generation = _generation;
     final rows = await database.embeddedChunksFor(providerId);
     final index = VectorIndex();
     final byId = <String, EmbeddedChunk>{};
@@ -33,12 +35,14 @@ class VectorSearchService implements VectorSearch {
       byId[row.chunkId] = row;
     }
 
+    if (generation != _generation) return;
     _index = index;
     _chunksById = byId;
   }
 
   @override
   void invalidate() {
+    _generation++;
     _index = null;
     _chunksById = const {};
   }
@@ -48,6 +52,7 @@ class VectorSearchService implements VectorSearch {
     List<double> queryVector, {
     int limit = 20,
     double minScore = 0.0,
+    Set<String>? noteIds,
   }) async {
     var index = _index;
     if (index == null) {
@@ -56,7 +61,18 @@ class VectorSearchService implements VectorSearch {
     }
     if (index == null || index.isEmpty) return const <VectorHit>[];
 
-    final scored = index.search(queryVector, k: limit, minScore: minScore);
+    final allowed = noteIds == null
+        ? null
+        : {
+            for (final entry in _chunksById.values)
+              if (noteIds.contains(entry.noteId)) entry.chunkId,
+          };
+    final scored = index.search(
+      queryVector,
+      k: limit,
+      minScore: minScore,
+      ids: allowed,
+    );
 
     final hits = <VectorHit>[];
     for (var i = 0; i < scored.length; i++) {

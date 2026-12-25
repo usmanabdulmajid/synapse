@@ -2,6 +2,8 @@ library;
 
 import 'dart:typed_data';
 
+import '../core/failure.dart';
+
 class ImageAttachment {
   const ImageAttachment({
     required this.id,
@@ -34,6 +36,18 @@ class ImageAttachment {
   @override
   String toString() =>
       'ImageAttachment($id on $noteId, $byteLength bytes, $mimeType)';
+}
+
+class StoredAttachment {
+  const StoredAttachment({required this.id, this.recognitionFailure});
+
+  final String id;
+
+  final Failure? recognitionFailure;
+
+  @override
+  String toString() =>
+      'StoredAttachment($id, recognitionFailure: $recognitionFailure)';
 }
 
 sealed class AttachmentOutcome {

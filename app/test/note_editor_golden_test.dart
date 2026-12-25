@@ -229,7 +229,7 @@ void main() {
     final attached = await repositoryOf(
       createTestContainer(database),
     ).attachImage(noteId: 'basil', picked: ImagePickResult.picked(tinyPng()));
-    final attachmentId = attached.valueOrNull;
+    final attachmentId = attached.valueOrNull?.id;
     expect(attachmentId, isNotNull, reason: 'the image must be stored first');
 
     await seedNote(

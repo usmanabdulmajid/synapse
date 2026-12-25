@@ -11,8 +11,8 @@ import 'notes_providers.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final attachmentsOnNoteProvider =
-    FutureProvider.family<NoteAttachments, String>((ref, noteId) async {
+final attachmentsOnNoteProvider = FutureProvider.autoDispose
+    .family<NoteAttachments, String>((ref, noteId) async {
       ref.watch(libraryRevisionProvider);
       final result = await ref
           .watch(noteRepositoryProvider)
@@ -52,10 +52,16 @@ class AttachmentActions {
           refreshPendingCount: () => refreshPendingCount(_ref),
         );
       }
+      if (result.valueOrNull case final stored?) {
+        return AttachOutcome(
+          attachmentId: stored.id,
+          failure: stored.recognitionFailure,
+        );
+      }
       return switch (result.failureOrNull) {
-        null => AttachOutcome(attachmentId: result.valueOrNull),
         final ImagePickCancelled _ => const AttachOutcome(),
-        final failure => AttachOutcome(failure: failure),
+        final failure? => AttachOutcome(failure: failure),
+        null => const AttachOutcome(),
       };
     } finally {
       if (reading) jobs.finished(noteId);

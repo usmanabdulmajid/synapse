@@ -113,6 +113,7 @@ class _AskScreenState extends ConsumerState<AskScreen> {
         noteId: source.passage.noteId,
         highlightStart: source.passage.start,
         highlightEnd: source.passage.end,
+        highlightAttachmentId: source.passage.attachmentId,
       ),
     );
   }
