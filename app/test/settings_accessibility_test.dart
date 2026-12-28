@@ -121,6 +121,8 @@ void main() {
       expectMinimumTarget(tester, reveal);
 
       final save = find.widgetWithText(FilledButton, 'Save key');
+      await tester.enterText(field, 'gsk_test_key');
+      await tester.pump();
       expectAnnounced(tester, save, 'Save key');
       expectMinimumTarget(tester, save);
 

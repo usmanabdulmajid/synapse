@@ -29,9 +29,13 @@ class _AnswerGenerationScreenState
 
   bool _hasStoredKey = false;
 
+  String _savedKey = '';
+
   String? _status;
 
   bool get _showStoredNotice => _status == null && _hasStoredKey;
+
+  bool get _canSave => _controller.text.trim() != _savedKey;
 
   @override
   void initState() {
@@ -52,6 +56,7 @@ class _AnswerGenerationScreenState
     if (!mounted) return;
     setState(() {
       _controller.text = key ?? '';
+      _savedKey = key?.trim() ?? '';
       _hasStoredKey = key != null && key.trim().isNotEmpty;
       _loading = false;
     });
@@ -59,6 +64,7 @@ class _AnswerGenerationScreenState
 
   Future<void> _save() async {
     final key = _controller.text.trim();
+    FocusScope.of(context).unfocus();
     final store = ref.read(apiKeyStoreProvider);
     if (key.isEmpty) {
       await store.delete(apiKeyStorageKey);
@@ -68,15 +74,28 @@ class _AnswerGenerationScreenState
     ref.invalidate(apiKeyProvider);
     if (!mounted) return;
     final enabled = ref.read(answerGenerationEnabledProvider).value ?? true;
+    final message = key.isEmpty
+        ? context.l10n.settingsKeyRemovedAnswersWillExtractedFrom
+        : enabled
+        ? context.l10n.settingsKeySavedModel(llmModel)
+        : context.l10n.settingsKeySavedDevice;
     setState(() {
+      _savedKey = key;
       _hasStoredKey = key.isNotEmpty;
-
-      _status = key.isEmpty
-          ? context.l10n.settingsKeyRemovedAnswersWillExtractedFrom
-          : enabled
-          ? context.l10n.settingsKeySavedModel(llmModel)
-          : context.l10n.settingsKeySavedDevice;
+      _status = message;
     });
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(MaterialLocalizations.of(context).okButtonLabel),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _setEnabled(bool enabled) async {
@@ -87,7 +106,6 @@ class _AnswerGenerationScreenState
   }
 
   void _edited(String _) {
-    if (_status == null) return;
     setState(() => _status = null);
   }
 
@@ -158,7 +176,7 @@ class _AnswerGenerationScreenState
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: FilledButton.icon(
-              onPressed: _save,
+              onPressed: _canSave ? _save : null,
               icon: const Icon(LucideIcons.save),
               label: Text(context.l10n.settingsSaveKey),
               style: ButtonStyle(

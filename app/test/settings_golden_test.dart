@@ -220,6 +220,27 @@ void main() {
     await record(tester, 'settings_answer_dark.png');
   });
 
+  testWidgets('saving a key shows a confirmation dialog', (tester) async {
+    final database = createTestDatabase();
+    addTearDown(database.close);
+
+    await openPage(tester, database, '/settings/answer');
+
+    await tester.enterText(find.byType(TextField), 'gsk_test_key');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save key'));
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(AlertDialog);
+    expect(dialog, findsOneWidget);
+    expect(
+      find.descendant(of: dialog, matching: find.textContaining('Key saved')),
+      findsOneWidget,
+    );
+
+    await record(tester, 'settings_answer_saved_light.png');
+  });
+
   testWidgets('search & indexing shows the status and the action', (
     tester,
   ) async {
