@@ -8,12 +8,6 @@ A local-first notebook with hybrid word search, cited answers, and optional host
 
 </div>
 
-<p align="center">
-  <img src="docs/demo-notebook.png" width="250" alt="Synapse notes list with sample notes">
-  <img src="docs/demo-editor.png" width="250" alt="The Synapse note editor">
-  <img src="docs/answer-cited.png" width="250" alt="A cited answer with a source card">
-</p>
-
 Synapse is a Flutter application for writing notes, searching them, and asking questions about them. It runs on Android, iOS, and the web. The notebook stays on your device and needs no account. Search and answers work without a network. You can optionally add a Groq API key to use a hosted model for answer generation.
 
 ## Key features
@@ -201,7 +195,6 @@ The browser harnesses in [`app/tool`](app/tool) drive Chrome through the DevTool
 | [`app/lib/presentation/`](app/lib/presentation) | Feature-first screens and state for notes, editor, ask, settings, and shell. |
 | [`app/lib/design/`](app/lib/design) | Theme tokens and shared components. |
 | [`packages/synapse_core/`](packages/synapse_core) | Pure-Dart chunking, retrieval, citations, evaluation, and portable format. |
-| [`docs/`](docs) | Product screenshots. |
 | [`app/test/`](app/test) | Repository, widget, accessibility, migration, and golden tests. |
 | [`packages/synapse_core/test/`](packages/synapse_core/test) | Unit tests for the pure core. |
 

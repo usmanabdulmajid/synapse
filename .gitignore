@@ -20,6 +20,12 @@ packages/*/pubspec.lock
 # Internal notes
 NOTES.md
 
+# Local documentation and working material
+/docs/
+/plan/
+/reference/
+/tool/
+
 # Credentials and local build configuration
 .env
 .env.*
