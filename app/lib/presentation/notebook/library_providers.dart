@@ -66,7 +66,9 @@ class LibraryActions {
 
     try {
       await _ref.read(searchProvider.notifier).rerun();
-    } on Object {}
+    } on Object {
+      // The library change still stands when a search refresh fails.
+    }
   }
 }
 

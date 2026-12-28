@@ -170,7 +170,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
     try {
       if (await _discardIfBornBlank(container)) return;
-    } on Object {}
+    } on Object {
+      // Continue to the edit write even when the discard fails.
+    }
     SaveOutcome outcome;
     try {
       outcome = await _write(container);
@@ -186,7 +188,9 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         case NothingToSave():
           break;
       }
-    } on Object {}
+    } on Object {
+      // The page is leaving and has no live widget to show this failure.
+    }
   }
 
   @override

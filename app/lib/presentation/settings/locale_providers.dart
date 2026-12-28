@@ -48,7 +48,9 @@ class AppLocaleController extends AsyncNotifier<Locale?> {
         } else {
           await store.write(appLanguageStorageKey, locale.languageCode);
         }
-      } on Object {}
+      } on Object {
+        // Keep the selected language for this session.
+      }
     });
     await _writes;
   }

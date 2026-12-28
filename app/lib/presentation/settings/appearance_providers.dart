@@ -37,7 +37,9 @@ class ThemeModeController extends AsyncNotifier<ThemeMode> {
     _writes = _writes.then((_) async {
       try {
         await store.write(appearanceThemeStorageKey, _encode(mode));
-      } on Object {}
+      } on Object {
+        // Keep the selected appearance for this session.
+      }
     });
     await _writes;
   }

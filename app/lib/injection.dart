@@ -166,7 +166,9 @@ class AnswerGenerationEnabledController extends AsyncNotifier<bool> {
           answerGenerationEnabledStorageKey,
           enabled ? 'true' : 'false',
         );
-      } on Object {}
+      } on Object {
+        // A failed write does not undo the choice for this session.
+      }
     });
     await _writes;
   }
