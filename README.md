@@ -10,6 +10,37 @@ A local-first notebook with hybrid word search, cited answers, and optional host
 
 Synapse is a Flutter application for writing notes, searching them, and asking questions about them. It runs on Android, iOS, and the web. The notebook stays on your device and needs no account. Search and answers work without a network. You can optionally add a Groq API key to use a hosted model for answer generation.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/notes-library.png" alt="Synapse notes library showing seven sample notes as colored paper cards" width="280"><br>
+      <sub>Notes library</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/foldable-card.png" alt="A note card folded at the corner to reveal delete and share action buttons" width="280"><br>
+      <sub>Fold a card corner to reveal quick actions</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/note-editor.png" alt="Synapse note editor showing the Coffee at home note on peach paper" width="280"><br>
+      <sub>Note editor</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/hybrid-search.png" alt="Search results for espresso with highlighted matches and ranking labels" width="280"><br>
+      <sub>Hybrid search</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="screenshots/cited-answer.png" alt="Ask screen showing a cited local answer about green tea from the Tea temperatures note" width="280"><br>
+      <sub>Local answer with a cited source</sub>
+    </td>
+  </tr>
+</table>
+
 ## Key features
 
 | Feature | What it does | Platforms |
