@@ -116,7 +116,7 @@ The web build bundles its Flutter runtime, but the browser engine can request fa
 
 The Android release build uses the debug signing key for local installation. Produce and protect a release key before distributing a signed APK or publishing to an app store.
 
-See [`SECURITY.md`](SECURITY.md) for the reporting process and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for bundled assets and services that are not covered by Synapse's MIT license.
+See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for bundled assets and services that are not covered by Synapse's MIT license.
 
 ## Supported platforms and limits
 
@@ -213,7 +213,7 @@ node tool/verify_web_url.mjs
 node tool/verify_static_host_fallback.mjs
 ```
 
-The browser harnesses in [`app/tool`](app/tool) drive Chrome through the DevTools Protocol. Browser behavior is not covered by `flutter test --platform chrome` because the storage layer uses native libraries in the test host. See [`app/README.md`](app/README.md) for the full development and testing guide.
+The browser harnesses in [`app/tool`](app/tool) drive Chrome through the DevTools Protocol. Browser behavior is not covered by `flutter test --platform chrome` because the storage layer uses native libraries in the test host. See [`app/README.md`](app/README.md) for app-specific data invariants and platform notes.
 
 ## Project structure
 
@@ -231,9 +231,9 @@ The browser harnesses in [`app/tool`](app/tool) drive Chrome through the DevTool
 
 ## Contributing
 
-Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a pull request. Issues and pull requests are welcome. For a large change, open an issue first so the scope and the trade-offs can be discussed.
+Issues and pull requests are welcome. For a large change, open an issue first so the scope and the trade-offs can be discussed.
 
-Report security-sensitive findings through the process in [`SECURITY.md`](SECURITY.md), not in a public issue.
+Report security-sensitive findings through [GitHub's private vulnerability reporting](https://github.com/usmanabdulmajid/synapse/security/advisories/new), not in a public issue.
 
 ## License
 
