@@ -19,6 +19,8 @@ The drift schema is version 6. Notes are the source of truth. Passages, the FTS5
 
 The committed generated files are `lib/data/app_database.g.dart`, `lib/app/app_router.gr.dart`, and the files generated from `lib/l10n/*.arb`. Regenerate them with the commands in the root README after changing drift tables, routes, or localization messages. Do not edit generated files by hand. If the schema changes, tests compare the database against the snapshots in `test/drift_schemas/`.
 
+Run `python3 tool/launcher_icons/generate_launcher_icons.py` on macOS with Pillow installed to regenerate the launcher icons from `tool/launcher_icons/synapse-icon.svg`. Commit the generated iOS and Android files. Do not edit the generated icons by hand.
+
 ## Browser verification
 
 `flutter test --platform chrome` does not compile this app because drift's native database path uses `dart:ffi`. The browser harnesses in `tool/` build the app and drive Chrome through the DevTools Protocol. Both check navigation, titles, rendered text, and the browser console. The root README lists the commands.
