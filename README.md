@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="app/tool/launcher_icons/synapse-icon.svg" alt="Synapse app icon with a folded note and spark badge" width="128">
+
 # Synapse
 
 A local-first notebook with hybrid word search, cited answers, and optional hosted generation.
